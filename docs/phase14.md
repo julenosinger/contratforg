@@ -193,6 +193,11 @@ limits, shared counter configuration).
 
 ## Fora do escopo / achados novos
 
+- **E (first-visit notice) — skipped.** The item is gated on "all UI and header suites green". On this machine the
+  header browser suite `header-layout-stability.mjs` still has its pre-existing failure (`mobile: large balance`,
+  from the sidebar/theme commit `2f3676f`), so the gate is not met. The change is deliberately not entered; no UI or
+  header code was touched in Phase 14. Re-enter only once that suite is green.
+
 - **Pre-existing locale bug (not fixed).** `contractforge-deploy/app.js` has seven `toLocaleString()` calls without
   an explicit locale (`g_units`, `g_bytecode`, the estimate log line, and the Analytics tab cards for transactions,
   events, native/USDC balance and blocks), while ~15 other calls already pass `'en-US'`. On a non-en-US host (e.g.
