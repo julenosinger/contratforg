@@ -57,6 +57,72 @@ Already enforced and kept green: `tests/auth-wallet.mjs` requires `api/auth/_aut
 `api/ai.js` and `functions/api/ai.js` to be identical. Phase B and C extend this to the new session/logout core and
 the daily-token cap.
 
+## B. Wallet-authentication hardening
+
+Additive; the success path and every existing response are byte-for-byte unchanged (the existing `auth-wallet` suite
+still passes 56).
+
+### B1. Rate limiting (challenge and verify)
+
+- Fixed windows per **IP** and per **address**, configurable via `AUTH_RATE_LIMIT_PER_MINUTE` (default 10) and
+  `AUTH_RATE_LIMIT_PER_HOUR` (default 60). A 429 carries `Retry-After`. The client IP is `cf-connecting-ip` on
+  Cloudflare and `x-real-ip`/`x-forwarded-for` on Vercel — never the other platform's header, so it cannot be spoofed
+  across them (the same rule as the AI proxy).
+- The limit is enforced before any store write and before the nonce is consumed in `verify`, so a rate-limited verify
+  does not burn the nonce.
+- The rate store is always configured by the platform handlers: a shared Redis counter when
+  `UPSTASH_REDIS_REST_URL`/`_TOKEN` (or `KV_REST_API_URL`/`_TOKEN`) is set, else per-instance memory. When the
+  configured store **throws**, the core falls back to the memory store, so login never breaks on a rate-store outage
+  (mirroring the AI proxy). When no rate store is injected (the original tests call the core directly), the limit is
+  skipped — backward compatible.
+
+### B2. Bounded maintenance (D1)
+
+`d1Store.putChallenge` now runs, before the insert, three bounded statements (never a full table scan):
+
+1. delete expired challenges — `DELETE … WHERE nonce IN (SELECT nonce … WHERE expires_at <= ?1 LIMIT ?2)`;
+2. delete expired sessions — `DELETE … WHERE token_hash IN (SELECT token_hash … WHERE expires_at <= ?1 LIMIT ?2)`;
+3. drop the oldest pending challenges for the address above `AUTH_MAX_PENDING_PER_ADDRESS` (5) —
+   `DELETE … WHERE address = ?1 AND nonce NOT IN (SELECT nonce … ORDER BY issued_at DESC, nonce DESC LIMIT ?2)`.
+
+The batch size is `AUTH_CLEANUP_BATCH` (100). The indexes that make these cheap are added by
+`migrations/0002_auth_maintenance.sql` (all `IF NOT EXISTS`, no existing table changes):
+
+```
+wrangler d1 execute <DATABASE_NAME> --file migrations/0002_auth_maintenance.sql
+```
+
+`<DATABASE_NAME>` is your D1 binding's database id; the repository does not hardcode a name.
+
+### B3. Session and logout endpoints (both platforms, shared core)
+
+- `GET /api/auth/session` — returns `{ address, expiresAt }`, never the raw token; 401 (and deletes the row) when
+  absent or expired; 403 on a missing/foreign Origin; 503 without a store; `Cache-Control: no-store`.
+- `POST /api/auth/logout` — deletes the session by its token hash and sets a clearing cookie (`Max-Age=0`); idempotent
+  (a missing cookie still answers 200 and clears); 403 on a missing/foreign Origin; `no-store`.
+- New handlers: `api/auth/session.js`, `api/auth/logout.js` (Vercel) and `functions/api/auth/session.js`,
+  `functions/api/auth/logout.js` (Cloudflare). The shared core in `_auth.mjs` stays byte-identical on both platforms.
+
+### B4. Decisions
+
+- **Vercel without storage keeps answering 503** (unchanged); the new endpoints do the same.
+- **ERC-1271 is not implemented.** Recovering a contract-wallet (ERC-1271) signature requires an on-chain
+  `isValidSignature` call (a new RPC dependency and a changed request surface). The core still accepts only v 27/28
+  (EOA) signatures and rejects the rest. Recorded, not implemented.
+- **`env.__authStore` (and the new `env.__rateStore`) test hooks are kept and evaluated safe**: they are read only
+  from `env` server-side (never client-controllable) and are used solely for test injection. No refactor was made;
+  the risk of regression outweighs any benefit.
+
+### B5. Tests
+
+`tests/auth-hardening.mjs` (65 checks, added to the chain): rate limit exceeded per IP and per address, `Retry-After`,
+store-failure → memory fallback, a rate-limited verify not consuming the nonce, bounded cleanup (LIMIT) and the
+per-address drop-oldest behaviour against a faithful D1 mock, session valid/expired/inexistent, logout idempotent +
+`Max-Age=0`, the raw token never in any response body, missing/foreign Origin, and Cloudflare/Vercel handler
+equivalence for the new endpoints. The existing `auth-wallet` suite (nonce replay, consumption race, byte-identity)
+is untouched and still green (56). Four new guard mutations in `tests/mutation-check.py` (rate limit off, missing
+Origin accepted, token leaked, cleanup LIMIT removed) are all caught.
+
 ## Fora do escopo / achados novos
 
 - **Pre-existing locale bug (not fixed).** `contractforge-deploy/app.js` has seven `toLocaleString()` calls without

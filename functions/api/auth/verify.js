@@ -1,5 +1,6 @@
-// Cloudflare Pages Function: POST /api/auth/verify. Thin wrapper over the shared core (_auth.mjs).
-import { handleVerify, d1Store } from './_auth.mjs';
+// Cloudflare Pages Function: POST /api/auth/verify. Thin wrapper over the shared core (_auth.mjs). The rate limiter is
+// always configured (shared Redis when set, else per-instance memory) and falls back to memory on failure.
+import { handleVerify, d1Store, authResolveRateStore } from './_auth.mjs';
 
 const json = (o, status = 200, extra = {}) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...extra } });
 
@@ -9,6 +10,11 @@ function resolveStore(env) {
   return null;                                             // not configured -> 503
 }
 
+function resolveRateStore(env) {
+  if (env && env.__rateStore) return env.__rateStore;      // test injection
+  return authResolveRateStore((k) => (env && env[k]) || undefined);
+}
+
 export async function onRequestPost({ request, env }) {
   const url = new URL(request.url);
   let body = null;
@@ -16,6 +22,7 @@ export async function onRequestPost({ request, env }) {
   const r = await handleVerify({
     host: url.host, uri: url.origin, origin: request.headers.get('origin'),
     now: Date.now(), getRandomValues: (b) => crypto.getRandomValues(b), store: resolveStore(env), body,
+    ip: (request.headers.get('cf-connecting-ip') || 'unknown').trim() || 'unknown', rateStore: resolveRateStore(env), read: (k) => (env && env[k]) || undefined,
   });
   return json(r.json, r.status, r.headers);
 }

@@ -137,6 +137,11 @@ M=[
  # ---- phase 11.2.3: decimal normalization, nonzero-cap guard
  ('vault: insignificant trailing zeros are preserved again','contractforge-deploy/app.js',"  const frac = (m[2] || '').replace(/0+$/, '');","  const frac = m[2] || '';",'vault-decimals.mjs'),
  ('vault: the nonzero-cap guard is removed','contractforge-deploy/app.js',"  lines.push(`require(${name} > 0, \"deposit cap is not representable\");`);","  // no nonzero guard",'vault-decimals.mjs'),
+  # ---- phase 14: wallet-auth hardening (detected by tests/auth-hardening.mjs)
+  ('auth: the challenge rate limit is removed','functions/api/auth/_auth.mjs',"  const rl = await authRateLimit(ctx, address);","  const rl = { ok: true };",'auth-hardening.mjs'),
+  ('auth: session accepts a missing Origin','functions/api/auth/_auth.mjs',"async function handleSession(ctx) {\n  if (!authOriginOk(ctx.origin, ctx.host)) return authResult(403, { error: 'Forbidden' });","async function handleSession(ctx) {\n  if (false) return authResult(403, { error: 'Forbidden' });",'auth-hardening.mjs'),
+  ('auth: session leaks the raw token','functions/api/auth/_auth.mjs',"return authResult(200, { address: session.address, expiresAt: new Date(session.expiresAtMs).toISOString() });","return authResult(200, { address: session.address, expiresAt: new Date(session.expiresAtMs).toISOString(), token });",'auth-hardening.mjs'),
+  ('auth: cleanup loses its LIMIT (full scan)','functions/api/auth/_auth.mjs',"expires_at <= ?1 LIMIT ?2","expires_at <= ?1",'auth-hardening.mjs'),
 ]
 if '--self-test' in sys.argv:
     # a harmless edit (a comment) that no test should notice: the run has to report it and exit 1

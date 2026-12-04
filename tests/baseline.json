@@ -8,6 +8,7 @@
   "ai-agent-tools.mjs": 153,
   "agent-exec.mjs": 42,
   "auth-wallet.mjs": 56,
+  "auth-hardening.mjs": 65,
   "multichain.mjs": 930,
   "ui.mjs": 376,
   "ai-chat-ui.mjs": 170,
