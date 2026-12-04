@@ -421,6 +421,38 @@ for (const [name, run] of PLATFORMS) {
   redis = null;
 }
 
+/* ---- Phase 14: daily output-token cap (core functions + handler wiring) ---- */
+{
+  const A = vercel.__aiTest;
+  const mk = () => { const m = new Map(); return { incrBy: async (k, amount) => { const n = (m.get(k) || 0) + amount; m.set(k, n); return n; } }; };
+
+  // per-IP cap
+  const s = mk();
+  const limits = { ip: 20, global: 1000000 };
+  eq((await A.aiDailyCheck(s, '203.0.113.50', limits, 1700000000000)).ok, true, 'daily: under the IP cap');
+  await A.aiDailyAdd(s, '203.0.113.50', 21, 1700000000000);
+  eq((await A.aiDailyCheck(s, '203.0.113.50', limits, 1700000000000)).ok, false, 'daily: over the IP cap');
+
+  // global cap applies across IPs
+  const s2 = mk();
+  await A.aiDailyAdd(s2, '203.0.113.51', 21, 1700000000000);
+  eq((await A.aiDailyCheck(s2, '203.0.113.99', { ip: 1000000, global: 20 }, 1700000000000)).ok, false, 'daily: the global cap applies across IPs');
+
+  // defaults are generous and never affect normal use
+  eq(A.aiDailyLimits(() => undefined).ip, 1000000, 'daily: default IP cap is generous');
+  eq(A.aiDailyLimits(() => undefined).global, 100000000, 'daily: default global cap is generous');
+
+  // the handler is wired: a low per-IP cap limits after the first response (7 tokens > 5)
+  upstream = { status: 200, body: { content: [{ type: 'text', text: 'hello' }], usage: { output_tokens: 7 } } };
+  const dip = fresh();
+  eq((await viaVercel(req({ ip: dip }), { ...key, AI_DAILY_MAX_OUTPUT_TOKENS_IP: '5' })).status, 200, 'daily: the handler passes the first request');
+  const dr = await viaVercel(req({ ip: dip }), { ...key, AI_DAILY_MAX_OUTPUT_TOKENS_IP: '5' });
+  eq(dr.status, 429, 'daily: the handler limits once the IP cap is reached');
+  eq(dr.json.error, 'Daily output token limit reached. Try again later.', 'daily: the handler says so, generically');
+  ok(Number(dr.headers['retry-after']) > 0, 'daily: Retry-After is set');
+  upstream = { status: 200, body: { content: [{ type: 'text', text: 'hello' }], usage: { output_tokens: 7 } } };
+}
+
 /* ---- Cloudflare bindings ---- */
 {
   let allowed = true; const seen = [];

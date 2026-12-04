@@ -142,6 +142,8 @@ M=[
   ('auth: session accepts a missing Origin','functions/api/auth/_auth.mjs',"async function handleSession(ctx) {\n  if (!authOriginOk(ctx.origin, ctx.host)) return authResult(403, { error: 'Forbidden' });","async function handleSession(ctx) {\n  if (false) return authResult(403, { error: 'Forbidden' });",'auth-hardening.mjs'),
   ('auth: session leaks the raw token','functions/api/auth/_auth.mjs',"return authResult(200, { address: session.address, expiresAt: new Date(session.expiresAtMs).toISOString() });","return authResult(200, { address: session.address, expiresAt: new Date(session.expiresAtMs).toISOString(), token });",'auth-hardening.mjs'),
   ('auth: cleanup loses its LIMIT (full scan)','functions/api/auth/_auth.mjs',"expires_at <= ?1 LIMIT ?2","expires_at <= ?1",'auth-hardening.mjs'),
+  # ---- phase 14: agent/billing lock (detected by tests/flags.mjs)
+  ('flags: the agent FLAG is turned on','contractforge-deploy/agent-exec.js',"const FLAG = false;","const FLAG = true;",'flags.mjs'),
 ]
 if '--self-test' in sys.argv:
     # a harmless edit (a comment) that no test should notice: the run has to report it and exit 1

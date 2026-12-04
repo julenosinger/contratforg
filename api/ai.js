@@ -145,30 +145,69 @@ async function aiRateCheck(store, ip, limits, nowMs) {
   }
   return { ok: true };
 }
+/* ---- daily output-token cap (Phase 14): per IP and global. Generous defaults never affect normal use; they only
+   bound runaway spend. The counters live in the same store as the rate limit, so with the memory store the cap is
+   per instance and best effort (documented). ---- */
+const AI_DAILY_MAX_OUTPUT_TOKENS_IP_DEFAULT = 1000000;      // per IP, per day
+const AI_DAILY_MAX_OUTPUT_TOKENS_GLOBAL_DEFAULT = 100000000; // across the whole deployment, per day
+
+function aiDailyLimits(read) {
+  const num = (v, d) => { const n = parseInt(v, 10); return n > 0 ? n : d; };
+  return {
+    ip: num(read('AI_DAILY_MAX_OUTPUT_TOKENS_IP'), AI_DAILY_MAX_OUTPUT_TOKENS_IP_DEFAULT),
+    global: num(read('AI_DAILY_MAX_OUTPUT_TOKENS_GLOBAL'), AI_DAILY_MAX_OUTPUT_TOKENS_GLOBAL_DEFAULT),
+  };
+}
+
+/* Read the current daily totals (`incrBy(..., 0, …)` reads without changing) and refuse once either cap is reached. */
+async function aiDailyCheck(store, ip, limits, nowMs) {
+  const day = Math.floor(nowMs / 86400000);
+  const ttl = 86400 + 60;
+  const ipUsed = await store.incrBy('ai:daily:' + day + ':ip:' + ip, 0, ttl);
+  const globalUsed = await store.incrBy('ai:daily:' + day + ':global', 0, ttl);
+  if (ipUsed >= limits.ip || globalUsed >= limits.global) {
+    return { ok: false, retryAfter: 86400 - (Math.floor(nowMs / 1000) % 86400) };
+  }
+  return { ok: true };
+}
+
+/* Add a response's output tokens to the daily totals (after a successful provider call). */
+async function aiDailyAdd(store, ip, outputTokens, nowMs) {
+  if (!Number.isFinite(outputTokens) || outputTokens <= 0) return;
+  const day = Math.floor(nowMs / 86400000);
+  const ttl = 86400 + 60;
+  await store.incrBy('ai:daily:' + day + ':ip:' + ip, outputTokens, ttl);
+  await store.incrBy('ai:daily:' + day + ':global', outputTokens, ttl);
+}
 /* Best effort only: each serverless instance has its own memory, so this limit is weak (see docs/mainnet-gate.md). */
 const AI_MEMORY = new Map();
 function aiMemoryStore(now) {
-  return { async incr(key, ttl) {
+  const bump = async (key, amount, ttl) => {
     const t = now ? now() : Date.now();
     if (AI_MEMORY.size > 5000) { AI_MEMORY.forEach((v, k) => { if (v.exp < t) AI_MEMORY.delete(k); }); if (AI_MEMORY.size > 5000) AI_MEMORY.clear(); }
     const e = AI_MEMORY.get(key);
-    if (e && e.exp >= t) { e.count += 1; return e.count; }
-    AI_MEMORY.set(key, { count: 1, exp: t + ttl * 1000 });
-    return 1;
-  } };
+    if (e && e.exp >= t) { e.count += amount; return e.count; }
+    AI_MEMORY.set(key, { count: amount, exp: t + ttl * 1000 });
+    return amount;
+  };
+  return { incr: (key, ttl) => bump(key, 1, ttl), incrBy: (key, amount, ttl) => bump(key, amount, ttl) };
 }
 /* Upstash Redis over its REST API (also what Vercel KV uses). Needs a URL and a token, nothing else. */
 function aiRedisStore(url, token, fetchFn) {
-  return { async incr(key, ttl) {
+  const run = async (cmds) => {
     const r = await fetchFn(url.replace(/\/$/, '') + '/pipeline', {
       method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
-      body: JSON.stringify([['INCR', key], ['EXPIRE', key, ttl]])
+      body: JSON.stringify(cmds)
     });
     const j = await r.json();
     const n = Number(j && j[0] && j[0].result);
     if (!Number.isFinite(n)) throw new Error('rate limit store error');
     return n;
-  } };
+  };
+  return {
+    incr: (key, ttl) => run([['INCR', key], ['EXPIRE', key, ttl]]),
+    incrBy: (key, amount, ttl) => run([['INCRBY', key, amount], ['EXPIRE', key, ttl]]),
+  };
 }
 
 function aiToInt(v) { return Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : 0; }
@@ -829,15 +868,27 @@ module.exports = async function handler(req, res) {
   if (!aiOriginOk(req.headers.origin, req.headers['sec-fetch-site'], host)) return res.status(403).json({ error: 'Forbidden' });
   if (!/^application\/json/i.test(String(req.headers['content-type'] || ''))) return res.status(415).json({ error: 'Unsupported media type' });
 
-  try {
-    const rl = await aiRateCheck(pickStore(), clientIp(req), aiLimits((k) => process.env[k]), Date.now());
-    if (!rl.ok) { res.setHeader('Retry-After', String(rl.retryAfter)); return res.status(429).json({ error: 'Too many requests. Try again later.' }); }
-  } catch (_) {
-    const rl = await aiRateCheck(aiMemoryStore(), clientIp(req), aiLimits((k) => process.env[k]), Date.now());   // the shared store failed: fall back to memory
-    if (!rl.ok) { res.setHeader('Retry-After', String(rl.retryAfter)); return res.status(429).json({ error: 'Too many requests. Try again later.' }); }
-  }
-
   const read = (k) => process.env[k];
+  const ip = clientIp(req);
+
+  let store = pickStore();
+  let rl;
+  try {
+    rl = await aiRateCheck(store, ip, aiLimits(read), Date.now());
+  } catch (_) {
+    store = aiMemoryStore();   // the shared store failed: fall back to memory
+    rl = await aiRateCheck(store, ip, aiLimits(read), Date.now());
+  }
+  if (!rl.ok) { res.setHeader('Retry-After', String(rl.retryAfter)); return res.status(429).json({ error: 'Too many requests. Try again later.' }); }
+
+  let daily;
+  try {
+    daily = await aiDailyCheck(store, ip, aiDailyLimits(read), Date.now());
+  } catch (_) {
+    daily = await aiDailyCheck(aiMemoryStore(), ip, aiDailyLimits(read), Date.now());   // store failed: fall back to memory
+  }
+  if (!daily.ok) { res.setHeader('Retry-After', String(daily.retryAfter)); return res.status(429).json({ error: 'Daily output token limit reached. Try again later.' }); }
+
   const provider = aiResolveProvider(read);
   if (provider === null) return res.status(503).json({ error: 'AI is not configured on this deployment.' });
   if (!read(AI_KEY_VARS[provider])) return res.status(503).json({ error: 'AI is not configured on this deployment.' });
@@ -853,6 +904,7 @@ module.exports = async function handler(req, res) {
     if (result.configError) return res.status(503).json({ error: 'AI is not configured on this deployment.' });
     return res.status(502).json({ error: 'AI request failed' });
   }
+  try { await aiDailyAdd(store, ip, result.outputTokens, Date.now()); } catch (_) { /* best effort only */ }
   return res.status(200).json({ text: result.text, outputTokens: result.outputTokens });
 };
 
@@ -862,6 +914,7 @@ module.exports.__aiTest = {
   AI_CATALOG, AI_OPERATIONS, AI_ACTION_OP, AI_PRICING_VERSION, AI_MICRO_PER_USDC,
   AI_PROVIDER_COST, AI_BILLING_STATES, AI_BILLING_TRANSITIONS,
   aiCatalogEntry, aiUsdcToMicro, aiMicroToUsdc, aiTokenCost, aiProviderCost, aiEffectiveOutputTokens, aiQuote, aiCanTransition,
+  AI_DAILY_MAX_OUTPUT_TOKENS_IP_DEFAULT, AI_DAILY_MAX_OUTPUT_TOKENS_GLOBAL_DEFAULT, aiDailyLimits, aiDailyCheck, aiDailyAdd,
   AGENT_SCHEMA_VERSION, AGENT_INTENTS, AGENT_ACTIONS,
   agentClassifyIntent, agentParseIntent, agentValidateIntent, agentPlanFromText, agentBuildContext, agentNeedsClarification, agentAutonomousIntent, agentProposedActions, agentTargetType, agentChatDirective,
   AGENT_SCHEMA_V2, AGENT_REQ_TYPES, agentValidateSemantic, agentCompressContext,

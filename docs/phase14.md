@@ -123,6 +123,58 @@ equivalence for the new endpoints. The existing `auth-wallet` suite (nonce repla
 is untouched and still green (56). Four new guard mutations in `tests/mutation-check.py` (rate limit off, missing
 Origin accepted, token leaked, cleanup LIMIT removed) are all caught.
 
+## C. AI proxy hardening
+
+### C1. Daily output-token cap
+
+`api/ai.js` and `functions/api/ai.js` (shared core, byte-identical) now cap the **output** tokens per day, per IP and
+globally, before any provider call, and add each response's `outputTokens` to the totals after a success. Overflow is a
+controlled 429 (`Daily output token limit reached. Try again later.`) with a `Retry-After` until the next UTC day.
+Defaults are generous and do not affect normal use: `AI_DAILY_MAX_OUTPUT_TOKENS_IP` (default 1,000,000) and
+`AI_DAILY_MAX_OUTPUT_TOKENS_GLOBAL` (default 100,000,000). Success responses are unchanged. The counters share the rate
+limit's store, so with the memory store the cap is per instance and best effort (documented); the store failure falls
+back to memory exactly like the rate limit.
+
+### C2. Environment variables read by the code (names only, no values)
+
+| Variable | Read by | Required |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | AI proxy | required when the provider is `anthropic` (the default) |
+| `OPENAI_API_KEY` | AI proxy | required when the provider is `openai` |
+| `DEEPSEEK_API_KEY` | AI proxy | required when the provider is `deepseek` |
+| `AI_PROVIDER` | AI proxy | optional (default `anthropic`) |
+| `AI_MODEL` | AI proxy | optional (default `claude-sonnet-4-6`) |
+| `OPENAI_MODEL` | AI proxy | optional (default `gpt-4o-mini`) |
+| `DEEPSEEK_MODEL` | AI proxy | optional (default `deepseek-flash`) |
+| `AI_TIMEOUT_MS` | AI proxy | optional (default 45000) |
+| `AI_RATE_LIMIT_PER_MINUTE` | AI proxy | optional (default 6) |
+| `AI_RATE_LIMIT_PER_HOUR` | AI proxy | optional (default 40) |
+| `AI_DAILY_MAX_OUTPUT_TOKENS_IP` | AI proxy | optional (default 1000000) |
+| `AI_DAILY_MAX_OUTPUT_TOKENS_GLOBAL` | AI proxy | optional (default 100000000) |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | AI proxy + auth rate limit | optional (shared counter) |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | AI proxy + auth rate limit | optional (Vercel KV alias) |
+| `AUTH_RATE_LIMIT_PER_MINUTE` | auth challenge/verify | optional (default 10) |
+| `AUTH_RATE_LIMIT_PER_HOUR` | auth challenge/verify | optional (default 60) |
+| `AGENT_TOOL_EXECUTION_ENABLED` | shared core helper only | optional (default false; not read by any production handler) |
+| `AGENT_WALLET_DEPLOY_ENABLED` | shared core helper only | optional (default false; not read by any production handler) |
+
+Bindings (not env vars): `AI_RATE_LIMITER`, `AI_RATE_LIMIT_KV` (Cloudflare); `AUTH_DB` (Cloudflare D1, required for
+durable auth storage).
+
+**Secrets checklist** (nothing is in the repository): keep every `*_API_KEY` / `*_TOKEN` out of the repo (`.gitignore`
+already excludes `.env*`); set a spend limit in each provider's dashboard (Anthropic, OpenAI, DeepSeek) as a backstop
+to the token cap; rotate the keys on a schedule and on any suspected leak.
+
+### C3. Lock tests (`tests/flags.mjs`)
+
+`tests/flags.mjs` (16 checks, in the chain) asserts: billing stays in shadow mode (a quote carries no billing state,
+provider cost is null, and neither production handler references the billing engine), and the agent FLAG is a trusted
+`const FLAG = false` with no URL/storage/window override, the browser flag and workflow are disabled, and the
+server-side `AGENT_TOOL_EXECUTION_ENABLED` / `AGENT_WALLET_DEPLOY_ENABLED` stay off. If the FLAG is flipped on,
+`flags.mjs` requires `docs/phase14-enable.md` (the enable checklist described in
+`docs/phase14-threat-model.md`) to exist — a deliberate, documented brake. A `mutation-check.py` guard (`flags: the
+agent FLAG is turned on`) is caught.
+
 ## Fora do escopo / achados novos
 
 - **Pre-existing locale bug (not fixed).** `contractforge-deploy/app.js` has seven `toLocaleString()` calls without
