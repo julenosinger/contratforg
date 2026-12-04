@@ -205,3 +205,9 @@ limits, shared counter configuration).
   `analytics-tab-ui` (1) fail; they pass on CI (`C.UTF-8`). This is out of scope for Phase 14 and is documented, not
   fixed: making the seven calls locale-explicit would change existing behaviour. The ratchet tracks totals so it is
   unaffected either way.
+
+- **Three stale mutation-check patterns (pre-existing, not from Phase 14).** `mutation-check.py` still carries three
+  guards whose `old` strings no longer match the code (the `payload.system` and `msgs.map(...)` patterns were
+  refactored in earlier phases), so they report `SKIP (pattern count 0)`: `proxy (Vercel/Cloudflare): client system
+  prompt honoured` and `chat: the client system prompt is honoured`. The behaviour they guard is still covered by
+  `tests/ai-proxy.mjs`; only the mutation patterns are stale. Left for a follow-up that re-anchors them.
