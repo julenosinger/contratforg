@@ -1,5 +1,5 @@
 # Switches the project's guards off one at a time and expects a test to fail each time.
-# The script edits source files and restores them with git checkout, so it does not run on every push.
+# The script mutates a throwaway copy of the repository (never the working tree), so it does not run on every push.
 name: Mutation check
 
 on:
