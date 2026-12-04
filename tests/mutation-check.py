@@ -1,8 +1,32 @@
 # Guard mutation check: switches each new guard off in turn and runs the tests that must notice.
-# Run from anywhere: python3 tests/mutation-check.py   (it restores each file with git checkout; commit your work first).
+# Run from anywhere: python3 tests/mutation-check.py
+# It runs against a throwaway COPY of the repository, never the working tree (a previous version mutated files in
+# place and restored them with `git checkout`, which could destroy uncommitted work). The copy shares
+# tests/node_modules via a symlink (or a junction on Windows) so nothing is reinstalled.
 import shutil, subprocess, sys
-import os
-REPO=os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+import os, tempfile
+
+NPM = 'npm.cmd' if os.name == 'nt' else 'npm'      # `npm` is a .cmd shim on Windows
+
+REAL_REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+_STATUS_BEFORE = subprocess.run(['git', 'status', '--porcelain'], cwd=REAL_REPO, capture_output=True, text=True).stdout
+
+def _working_copy():
+    tmp = tempfile.mkdtemp(prefix='contractforge-mutation-')
+    repo = os.path.join(tmp, 'repo')
+    def _ignore(d, names):
+        return {n for n in names if n in ('.git', 'node_modules', 'dist', 'slither-out', 'out', 'cache', 'lib', 'contracts')}
+    shutil.copytree(REAL_REPO, repo, ignore=_ignore)
+    src_nm = os.path.join(REAL_REPO, 'tests', 'node_modules')
+    dst_nm = os.path.join(repo, 'tests', 'node_modules')
+    if os.path.isdir(src_nm):
+        try:
+            os.symlink(src_nm, dst_nm, target_is_directory=True)
+        except OSError:
+            subprocess.run(['cmd', '/c', 'mklink', '/J', dst_nm, src_nm], check=False)
+    return tmp, repo
+
+_TMP, REPO = _working_copy()
 M=[
  ('gate: experimental level no longer opens the dialog','contractforge-deploy/maturity.js',"  if(info.level === 'experimental'){\n    const ok = (typeof uiExperimentalGate","  if(false){\n    const ok = (typeof uiExperimentalGate",'ui.mjs'),
  ('gate: compileAndDeploy skips the gate','contractforge-deploy/app.js',"if(!(await matGate([activeNetwork], pendingSource))){","if(false){",'ui.mjs'),
@@ -130,7 +154,7 @@ for name,f,old,new,test in M:
         print('SKIP (pattern count %d): %s'%(s.count(old),name)); bad+=1; continue
     open(path,'w',encoding='utf-8').write(s.replace(old,new))
     try:
-        cmd = ['npm','run','test:portable'] if test == 'forge' else ['node',test]    # 'forge' regenerates every source and runs the Foundry suite
+        cmd = [NPM,'run','test:portable'] if test == 'forge' else ['node',test]    # 'forge' regenerates every source and runs the Foundry suite
         r=subprocess.run(cmd,cwd=REPO+'/tests',capture_output=True,text=True,timeout=250)
         out = (r.stdout or '') + (r.stderr or '')
         failed = r.returncode!=0 and (test != 'forge' or '[FAIL' in out)    # for Foundry a compile error does not count: a test has to fail
@@ -139,8 +163,13 @@ for name,f,old,new,test in M:
     except subprocess.TimeoutExpired:
         print('CAUGHT (timeout) '+name)
     finally:
-        subprocess.run(['git','checkout','--',f],cwd=REPO)
+        open(path, 'w', encoding='utf-8').write(s)   # restore the original text from memory (never the working tree)
 # the Foundry mutations leave mutated generated sources behind (tests/solidity/src is not versioned): regenerate them
-subprocess.run(['npm','run','dump'],cwd=REPO+'/tests',capture_output=True)
+subprocess.run([NPM,'run','dump'],cwd=REPO+'/tests',capture_output=True)
+_status_after = subprocess.run(['git', 'status', '--porcelain'], cwd=REAL_REPO, capture_output=True, text=True).stdout
+shutil.rmtree(_TMP, ignore_errors=True)
+if _status_after != _STATUS_BEFORE:
+    print('WORKING TREE CHANGED by mutation-check.py — this must never happen.')
+    bad += 1
 print('uncaught mutations:',bad)
 sys.exit(1 if bad else 0)
