@@ -175,6 +175,22 @@ server-side `AGENT_TOOL_EXECUTION_ENABLED` / `AGENT_WALLET_DEPLOY_ENABLED` stay 
 `docs/phase14-threat-model.md`) to exist — a deliberate, documented brake. A `mutation-check.py` guard (`flags: the
 agent FLAG is turned on`) is caught.
 
+## D. Threat model
+
+Written as `docs/phase14-threat-model.md`: assets, trust boundaries, the six abuse cases (challenge flooding,
+session theft/replay, prompt injection, cost exhaustion, key leakage, provider failure) with their controls and gaps,
+the controls deliberately not implemented yet (ERC-1271, IP-bound sessions, shared daily store), and the enable
+checklist for the agent and billing (verified/sourced rates, threat-model review, invariant tests, provider spend
+limits, shared counter configuration).
+
+## F. Hygiene
+
+- `docs/README.md` indexes every document by theme and by phase.
+- `tests/docs-links.mjs` (in the chain, 100 links) fails if any relative markdown link in `docs/` or the root
+  README/CONTRIBUTING/SECURITY is broken; code fences and inline code are ignored.
+- `docs/mainnet-gate.md` — the stale status header (dated 2026-11-04, claiming "the DAO stays experimental") is
+  updated to 2026-12-04 and the current reviewed set, without touching any maturity level or rule.
+
 ## Fora do escopo / achados novos
 
 - **Pre-existing locale bug (not fixed).** `contractforge-deploy/app.js` has seven `toLocaleString()` calls without
