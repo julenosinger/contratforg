@@ -1,7 +1,7 @@
 // Phase 10.2: Verify on Explorer (section 12). verifyContract() and checkVerificationStatus() are unchanged: same fields, same request. The page now shows
 // an overview and real progress beside the form. These tests prove: the request is exactly the one the page always sent, nothing is sent until you press
 // Submit, the API key is never shown, stored or logged by the new code, the explorer support and compiler facts come from the application's own tables on
-// all 16 networks, "same code as your deployment" is only claimed for the exact source this page deployed, and the progress follows the explorer's real answers.
+// all 19 networks, "same code as your deployment" is only claimed for the exact source this page deployed, and the progress follows the explorer's real answers.
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadApp, root, addrFor } from './harness.mjs';
@@ -50,12 +50,12 @@ const NETS = (a) => JSON.parse(a.ev('JSON.stringify(Object.entries(NETWORKS).map
   eq(a.pageErrors.length, 0, 'no page errors');
 }
 
-/* 2. explorer support, mainnet and the compiler facts on all 16 networks */
+/* 2. explorer support, mainnet and the compiler facts on all 19 networks */
 {
   const a = fresh(); const { d } = a; a.gen(); await a.go('verify');
   const nets = NETS(a), supported = nets.filter((n) => n[3]).map((n) => n[1]);
-  eq([nets.length, supported.length], [16, 12], '16 networks, 12 with an explorer API (7 mainnets and 5 testnets)');
-  eq(nets.filter((n) => !n[3]).map((n) => n[0]).sort(), ['arc', 'arcMain', 'robinhood', 'robinhoodMain'], 'the four without one are the Arc and Robinhood networks');
+  eq([nets.length, supported.length], [19, 12], '19 networks, 12 with an explorer API (7 mainnets and 5 testnets)');
+  eq(nets.filter((n) => !n[3]).map((n) => n[0]).sort(), ['arc', 'arcMain', 'genlayerClarke', 'genlayerStudio', 'genlayerStudioDev', 'robinhood', 'robinhoodMain'], 'the seven without one are the Arc, Robinhood and GenLayer networks');
   for (const [k, label, main, api] of nets) {
     await a.net(k); const r = a.rows();
     eq([r.Network.text, !!r.Network.flag], [label + ' (' + a.ev(`NETWORKS.${k}.chainIdDec`) + ')', main], `${k}: the network and the mainnet warning`);

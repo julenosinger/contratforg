@@ -191,7 +191,7 @@ for (const mode of ['single', 'portable', 'multi', 'cross']) {
   const probs = {}, v2 = [];
   ev("setMultichainMode('single')");
   for (const k of nets) { ev(`activeNetwork = '${k}'; updateSideNet()`); gen(); probs[k] = ev('pendingSource.problems.length'); if (ev(`!!cctpV2('${k}')`)) v2.push(k); }
-  eq(Object.entries(probs).filter(([, n]) => n > 0).map(([k, n]) => k + ':' + n), ['bnb:2', 'robinhoodMain:3', 'arcMain:2', 'arc:2', 'robinhood:3'], 'crosschain (single): the networks missing from the CCTP V1 table are drafts: BNB, Arc (both), Robinhood (both)');
+  eq(Object.entries(probs).filter(([, n]) => n > 0).map(([k, n]) => k + ':' + n), ['bnb:2', 'robinhoodMain:3', 'arcMain:2', 'arc:2', 'robinhood:3', 'genlayerStudio:3', 'genlayerStudioDev:3', 'genlayerClarke:3'], 'crosschain (single): the networks missing from the CCTP V1 table are drafts: BNB, Arc (both), Robinhood (both) and GenLayer (all three)');
   eq(v2.length, 13, 'crosschain: CCTP V2 data exists for 13 networks, including both Arc networks and excluding BNB and the Robinhood networks');
   ev("setMultichainMode('portable')");
   for (const k of nets) { ev(`activeNetwork = '${k}'; updateSideNet()`); gen(); if (ev('pendingSource.template') !== 'bridge' || ev('pendingSource.problems.length') !== 0 || ev('pendingCtorArgs.length') !== 3) { ok(false, 'crosschain (portable): ' + k + ' is a bridge with three constructor arguments and no problem'); } }
@@ -274,7 +274,7 @@ for (const mode of ['single', 'portable', 'multi', 'cross']) {
 {
   const a = loadApp(); const { ev } = a;
   const sup = JSON.parse(ev('JSON.stringify(Object.entries(NETWORKS).filter(([k, n]) => n.explorerApi).map(([k]) => k))'));
-  eq([sup.length, ['arc', 'arcMain', 'robinhood', 'robinhoodMain'].some((k) => sup.includes(k))], [12, false], 'verify: 12 of 16 networks have an explorer API; Arc and Robinhood do not');
+  eq([sup.length, ['arc', 'arcMain', 'robinhood', 'robinhoodMain'].some((k) => sup.includes(k))], [12, false], 'verify: 12 of 19 networks have an explorer API; Arc and Robinhood do not');
   eq([ev('SOLC_VERSION'), a.w.document.getElementById('ver_compiler').value.startsWith('v' + ev('SOLC_VERSION')), a.w.document.getElementById('ver_runs').value], ['0.8.24', true, '200'], 'verify: the form defaults match the compiler the app uses');
   ok(/optimizer:\{enabled:true, runs:200\}/.test(fs.readFileSync(path.join(here, '../contractforge-deploy/app.js'), 'utf8')), 'verify: the app compiles with the optimizer on and 200 runs');
   eq([a.w.document.getElementById('ver_apikey').type, ev("typeof verifyContract + typeof checkVerificationStatus + typeof getExplorerApi")], ['password', 'functionfunctionfunction'], 'verify: the key is a password field and the three functions exist');

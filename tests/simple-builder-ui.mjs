@@ -203,7 +203,7 @@ async function w_try(a, expr) { try { await a.w.eval(expr); return ''; } catch (
   for (const id of IDS) { await a.go('simple'); await a.pick(id); await a.fill(GOOD[id]); await a.gen(id); eq(d.querySelectorAll('#ctorArgsPanel input').length, CTOR[id] ? CTOR[id].split(',').length : 0, `ctor (portable) ${id}: the deploy page asks for ${CTOR[id] || 'nothing'}`); }
   ev("setMultichainMode('multi')"); await a.go('simple'); await a.pick('erc20'); await a.gen('erc20');
   d.querySelector('#simpleForm .btnrow .btn-ghost').click(); await tick();
-  eq([d.getElementById('multiDeployPanel').style.display, d.querySelectorAll('#multiDeployPanel .md-chip.on').length, d.querySelectorAll('#multiDeployPanel .md-chip').length], ['block', 0, 16], 'multi-deploy: the panel is there, no network is pre-selected, all 16 are offered');
+  eq([d.getElementById('multiDeployPanel').style.display, d.querySelectorAll('#multiDeployPanel .md-chip.on').length, d.querySelectorAll('#multiDeployPanel .md-chip').length], ['block', 0, 19], 'multi-deploy: the panel is there, no network is pre-selected, all 19 are offered');
   ev("toggleMdNetwork('arc')"); await a.go('simple'); await a.set('s_name', 'Other');
   eq(d.querySelectorAll('#multiDeployPanel .md-chip.on').length, 1, 'multi-deploy: selection is explicit and editing the form leaves it alone');
   ok(![...d.querySelectorAll('#multiDeployPanel .md-chip.on')].some((c) => /LIVE/.test(c.textContent)), 'multi-deploy: no mainnet is selected');

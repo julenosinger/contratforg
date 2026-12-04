@@ -1,7 +1,7 @@
 // Phase 10.3: Share & Export (section 13). generateShareUrl, copyShareUrl, loadFromUrlHash and the artifact builders are unchanged. Two things were fixed: the QR
 // code no longer sends a link that cannot fit in a QR code (it holds the whole source) to the outside service, and an export of an ABI or bytecode that was never compiled
 // is refused instead of saved as an empty file. These tests prove the link round trip, the files' exact content, what the page says about each
-// (all 16 networks), and that the compiled artifact is only called "from this source" when a deployment made on this page proves it.
+// (all 19 networks), and that the compiled artifact is only called "from this source" when a deployment made on this page proves it.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -52,7 +52,7 @@ const NETS = (a) => JSON.parse(a.ev('JSON.stringify(Object.entries(NETWORKS).map
   eq(a.pageErrors.length, 0, 'no page errors');
 }
 
-/* 2. all 16 networks: the overview states the network, the mainnet warning, and what opening the link does */
+/* 2. all 19 networks: the overview states the network, the mainnet warning, and what opening the link does */
 {
   const a = fresh(); const { d } = a; a.gen(); await a.go('share');
   const nets = NETS(a);

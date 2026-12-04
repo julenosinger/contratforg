@@ -2,7 +2,7 @@
 // context line stays where it was. The tab now has an overview and a progress beside the form. These tests (no network: the contracts' nodes are never reached, the wallet
 // is a stand-in) prove: nothing is created or asked by drawing the overview, the overview describes the loaded contract (its network with the mainnet warning, the ABI's
 // source and counts, how it reads and what sending needs), the "last compiled ABI" is only called the deployment's own when a deployment made on this page proves it, the
-// wallet's chain is compared without asking the wallet, a watch or a subscription started for an earlier contract is reported as still running, and it all holds on all 16 networks.
+// wallet's chain is compared without asking the wallet, a watch or a subscription started for an earlier contract is reported as still running, and it all holds on all 19 networks.
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadApp, root, addrFor } from './harness.mjs';
@@ -60,10 +60,10 @@ const NETS = (a) => JSON.parse(a.ev('JSON.stringify(Object.entries(NETWORKS).map
   eq([Object.keys(a.ev('JSON.stringify(pgProviders)') === '{}' ? {} : { x: 1 }).length, a.fetches, a.alerts, a.w.__req, a.ev('typeof pgReadContract + String(pgReadContract)')], [0, [], [], 0, 'objectnull'], 'opening the tab, typing, changing networks and drawing the overview create no node connection, fetch nothing, alert nothing and never ask the wallet');
 }
 
-/* 3. a loaded contract on each of the 16 networks */
+/* 3. a loaded contract on each of the 19 networks */
 {
   const nets = NETS(fresh());
-  eq(nets.length, 16, '16 networks');
+  eq(nets.length, 19, '19 networks');
   for (const [k, label, main, chain, rpc] of nets) {
     const a = fresh(); const { d } = a; await a.net('sepolia');
     await a.load(A, ABI, k, 'history');

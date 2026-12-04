@@ -161,9 +161,9 @@ const gen = (a) => a.ev("renderSimpleForm('erc20'); genSimple('erc20')");
     const lines = [...a.d.querySelectorAll('#gasLog .line')].map((l) => l.className.replace('line ', '') + ':' + l.querySelector('.msg').textContent);
     eq(kind ? lines.includes(kind + ':' + text) : lines.every((x) => !/EIP-170|is large/.test(x)), true, `${bytes} bytes: ${kind ? 'the ' + kind + ' about the size' : 'no size warning'}`);
   }
-  // the dollar price on all 16 networks
+  // the dollar price on all 19 networks
   const nets = JSON.parse(fresh(true).ev('JSON.stringify(Object.entries(NETWORKS).map(([k, n]) => [k, n.gasSymbol, !!n.isMainnet]))'));
-  eq(nets.length, 16, '16 networks');
+  eq(nets.length, 19, '19 networks');
   for (const [k, sym] of nets) {
     a = fresh(true); a.ev(`activeNetwork = '${k}'`); setup(a);
     a.w.fetch = async (u) => { a.fetches.push(String(u)); return { json: async () => ({ ethereum: { usd: 2000 }, 'matic-network': { usd: 0.5 } }) }; };
@@ -203,7 +203,7 @@ const gen = (a) => a.ev("renderSimpleForm('erc20'); genSimple('erc20')");
   eq([a.ev('window.__f.fromBlock'), kpis(a)[1][2]], [0, 'last 100,000 blocks'], 'a look-back longer than the chain starts at block 0');
   const b = fresh(true); b.d.getElementById('an_address').value = addrFor('x'); prep(b, { throwLogs: true }); await b.w.eval('loadAnalytics()');
   ok(b.log('deployConsole').includes('Analytics error: query returned more than 10000 results') && b.d.getElementById('analyticsData').style.display !== 'block', 'a node that refuses the range: the error is shown as it is and no result is drawn');
-  // all 16 networks
+  // all 19 networks
   const nets = JSON.parse(fresh(true).ev('JSON.stringify(Object.entries(NETWORKS).map(([k, n]) => [k, n.label, n.gasSymbol, !!n.usdc]))'));
   for (const [k, label, sym, hasUsdc] of nets) {
     const c = fresh(true); c.ev(`activeNetwork = '${k}'`); c.d.getElementById('an_address').value = addrFor('x'); prep(c); await c.w.eval('loadAnalytics()');

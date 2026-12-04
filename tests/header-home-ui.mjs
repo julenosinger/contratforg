@@ -1,5 +1,5 @@
 // Phase 10.4: the unified header (level 1: network, deployment mode, wallet; level 2: the contract bar with an Actions menu) and the Home dashboard.
-// The elements keep their ids, handlers and state. These tests prove: the network card still opens the panel and warns on mainnets (16 networks), the mode
+// The elements keep their ids, handlers and state. These tests prove: the network card still opens the panel and warns on mainnets (19 networks), the mode
 // control is the shared one, the wallet controls are where they were, the Actions menu behaves as a menu and its items run the same handlers with the same
 // disabled states, DRAFT restrictions hold, nothing in the header or Home changes the contract, network or mode by itself, and Home shows real records only.
 import fs from 'node:fs';
@@ -53,7 +53,7 @@ const NETS = (a) => JSON.parse(a.ev('JSON.stringify(Object.entries(NETWORKS).map
   eq(a.pageErrors.length, 0, 'no page errors');
 }
 
-/* 2. the network card: all 16 networks, mainnet warnings, and the panel */
+/* 2. the network card: all 19 networks, mainnet warnings, and the panel */
 {
   const a = fresh(); const { d } = a; const nets = NETS(a);
   for (const [k, label, main, chain] of nets) {
@@ -190,7 +190,7 @@ const NETS = (a) => JSON.parse(a.ev('JSON.stringify(Object.entries(NETWORKS).map
   for (const s of ['simple', 'swap', 'treasury', 'vault', 'multisend', 'crosschain']) { await a.go('home'); home.querySelector(`.home-card[data-go="${s}"]`).click(); await a.settle(); eq(a.shown(), [s], `the ${s} card opens ${s}`); }
   await a.go('home');
   eq([...home.querySelectorAll('details.home-fold')].map((x) => x.open), [true, true], 'the modes and the networks sections are collapsible and open');
-  eq([home.querySelectorAll('#homeModes .home-card').length, home.querySelectorAll('#homeNetworks .home-net').length, home.querySelectorAll('#homeNetworks .home-net.current').length], [4, 16, 1], 'all four modes and all 16 networks, one current');
+  eq([home.querySelectorAll('#homeModes .home-card').length, home.querySelectorAll('#homeNetworks .home-net').length, home.querySelectorAll('#homeNetworks .home-net.current').length], [4, 19, 1], 'all four modes and all 19 networks, one current');
   const snap = () => JSON.stringify([a.ev('activeNetwork'), a.ev('multichainMode'), a.ev('[...mdState.selected]')]);
   const s0 = snap(); home.querySelectorAll('details.home-fold').forEach((x) => { x.open = false; x.open = true; }); a.ev('renderHome()'); eq(snap(), s0, 'collapsing and redrawing never changes the network, the mode or the selection');
   home.querySelector('#homeModes [data-mode="portable"]').click(); await a.settle(); eq(a.ev('multichainMode'), 'portable', 'a mode card still sets the mode (only when clicked)'); a.ev("setMultichainMode('single')");

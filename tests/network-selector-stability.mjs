@@ -90,7 +90,7 @@ for (const [name, vp] of [['mobile-390', { width: 390, height: 844 }], ['mobile-
     ok(s.btns.every((b) => !/LIVE/.test(b.t)), name + ': Testnets shows testnet networks only');
     await tab(page, 'All'); await page.waitForTimeout(60);
     s = await state();
-    ok(s.open && s.filter === 'all' && s.btns.length === 16, name + ': Testnets → All keeps the panel open and lists all 16 networks', String(s.btns.length));
+    ok(s.open && s.filter === 'all' && s.btns.length === 19, name + ': Testnets → All keeps the panel open and lists all 19 networks', String(s.btns.length));
     await tab(page, 'Mainnets'); await page.waitForTimeout(60);
     s = await state();
     ok(s.open && s.filter === 'mainnet' && s.net === 'arcMain', name + ': All → Mainnets keeps the panel open and the network unchanged', JSON.stringify({ open: s.open, net: s.net }));

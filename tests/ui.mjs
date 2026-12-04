@@ -59,9 +59,9 @@ eq(items.filter((i) => i.hasAttribute('aria-current')).length, 1, 'one current i
   const home = doc.getElementById('sec-home');
   eq(home.querySelector('h1').textContent, 'Build something powerful.', 'Home has the title');
   ok(/Create, audit and deploy Solidity contracts on testnets and mainnets/.test(home.textContent), 'Home has the introduction text');
-  ok(/16 NETWORKS/.test(home.querySelector('.head-meta').textContent), 'Home shows the network count');
+  ok(/19 NETWORKS/.test(home.querySelector('.head-meta').textContent), 'Home shows the network count');
   eq(home.querySelectorAll('.home-grid:not(.home-modes) .home-card').length, 6, 'six contract families');
-  eq(home.querySelectorAll('#homeNetworks .home-net').length, 16, 'every network is listed');
+  eq(home.querySelectorAll('#homeNetworks .home-net').length, 19, 'every network is listed');
   ok(home.querySelectorAll('#homeNetworks .home-net.current').length === 1, 'the active network is highlighted');
   for (const [go, sec] of [['wizard', 'sec-wizard'], ['nlai', 'sec-nlai'], ['simple', 'sec-simple'], ['swap', 'sec-swap'], ['crosschain', 'sec-crosschain']]) {
     doc.querySelector('.nav-item[data-section="home"]').click();
@@ -658,10 +658,10 @@ const consoleText = (d) => [...d.querySelectorAll('#deployConsole .line')].map((
 /* default daily limit per network */
 {
   const e = deployEnv(); const { d, ev, w } = e;
-  const want = { ETH: '0.1', POL: '100', AVAX: '2', BNB: '0.1', USDC: '100' };
-  const bad = JSON.parse(ev("JSON.stringify(Object.entries(NETWORKS).filter(([k,n]) => n.walletDailyDefault !== ({ETH:'0.1',POL:'100',AVAX:'2',BNB:'0.1',USDC:'100'})[n.gasSymbol]).map(([k]) => k))"));
+  const want = { ETH: '0.1', POL: '100', AVAX: '2', BNB: '0.1', USDC: '100', GEN: '10' };
+  const bad = JSON.parse(ev("JSON.stringify(Object.entries(NETWORKS).filter(([k,n]) => n.walletDailyDefault !== ({ETH:'0.1',POL:'100',AVAX:'2',BNB:'0.1',USDC:'100',GEN:'10'})[n.gasSymbol]).map(([k]) => k))"));
   eq(bad, [], 'every network has the default for its gas token');
-  ok(Object.keys(want).every((s) => ev(`Object.values(NETWORKS).some(n => n.gasSymbol === '${s}')`)), 'all five gas tokens are covered');
+  ok(Object.keys(want).every((s) => ev(`Object.values(NETWORKS).some(n => n.gasSymbol === '${s}')`)), 'all six gas tokens are covered');
   ev("renderSimpleForm('smartwallet')"); await tick();
   eq([d.getElementById('s_spendlimit').value, d.getElementById('s_limit_unit').textContent.split(',')[0]], ['100', 'USDC'], 'Arc: 100 USDC');
   ev("activeNetwork='ethereum'; updateSideNet()");
@@ -700,7 +700,7 @@ const consoleText = (d) => [...d.querySelectorAll('#deployConsole .line')].map((
 /* texts */
 ok(!/All features free|Tier gates/.test(doc.querySelector('.spine').textContent), 'stale tier text removed');
 ok(/multichain/.test(doc.getElementById('headVersion').textContent), 'version text updated');
-ok(/16 NETWORKS/.test(doc.querySelector('.head-meta').textContent), 'header counts networks', doc.querySelector('.head-meta').textContent);
+ok(/19 NETWORKS/.test(doc.querySelector('.head-meta').textContent), 'header counts networks', doc.querySelector('.head-meta').textContent);
 ok(!!doc.querySelector('#globalBar #themeBtn') && !doc.querySelector('.spine #themeBtn') && !!doc.querySelector('.spine #resetSavedBtn') && !!doc.getElementById('sidenet'), 'sidebar controls kept (the theme toggle now lives in the header)');
 ok(!doc.getElementById('mcSelector') && !doc.querySelector('.spine .mc-box, .spine .dm-mount'), 'the old multichain mode selector is gone from the sidebar');
 

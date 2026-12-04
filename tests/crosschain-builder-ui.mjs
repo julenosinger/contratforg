@@ -1,5 +1,5 @@
 // Phase 9.4: the Crosschain (CCTP) builder (section 06). The page is reorganised; genCrosschain(), genCrosschainV2(), the deploy buffer and the
-// deploy page are not. This is the screen where the network and the Deployment Mode matter most, so both are part of the test: all 16 networks,
+// deploy page are not. This is the screen where the network and the Deployment Mode matter most, so both are part of the test: all 19 networks,
 // every mode. What the audit recorded stays true: Single network mode writes the payments contract (CCTP V1 data per network, three
 // functionalities, resume, a DRAFT when an address is missing); every other mode writes the CCTP V2 bridge, which ignores the functionality and
 // the resume choice, takes the three addresses as constructor arguments, and has CCTP V2 data only for the networks in CCTP_DOMAINS.
@@ -57,8 +57,8 @@ async function w_try(a, expr) { try { await a.w.eval(expr); return ''; } catch (
   const a = fresh(); const { d, ev } = a;
   const nets = JSON.parse(ev('JSON.stringify(Object.keys(NETWORKS))'));
   const V2 = JSON.parse(ev('JSON.stringify(Object.keys(CCTP_DOMAINS))'));
-  eq(V2.length, 13, 'CCTP V2 data exists for 13 of the 16 networks');
-  eq(nets.filter((k) => !V2.includes(k)).sort(), ['bnb', 'robinhood', 'robinhoodMain'], 'and not for BNB Chain and the two Robinhood networks');
+  eq(V2.length, 13, 'CCTP V2 data exists for 13 of the 19 networks');
+  eq(nets.filter((k) => !V2.includes(k)).sort(), ['bnb', 'genlayerClarke', 'genlayerStudio', 'genlayerStudioDev', 'robinhood', 'robinhoodMain'], 'and not for BNB Chain, Robinhood and the GenLayer networks');
   const bridgeBodies = new Set();
   for (const dm of ['single', 'portable', 'multi', 'cross']) {
     ev(`setMultichainMode('${dm}')`);
@@ -159,7 +159,7 @@ async function w_try(a, expr) { try { await a.w.eval(expr); return ''; } catch (
   eq([...d.querySelectorAll('#ctorArgsPanel input')].map((i) => i.value).filter(Boolean), [TM, UC], 'ctor: what you typed in the form is the starting value');
   ev("setMultichainMode('multi')"); await a.gen();
   d.querySelector('#sec-crosschain .btnrow .btn-ghost').click(); await tick();
-  eq([d.getElementById('multiDeployPanel').style.display, d.querySelectorAll('#multiDeployPanel .md-chip.on').length, d.querySelectorAll('#multiDeployPanel .md-chip').length], ['block', 0, 16], 'multi-deploy: the panel is there, no network is pre-selected, all 16 are offered');
+  eq([d.getElementById('multiDeployPanel').style.display, d.querySelectorAll('#multiDeployPanel .md-chip.on').length, d.querySelectorAll('#multiDeployPanel .md-chip').length], ['block', 0, 19], 'multi-deploy: the panel is there, no network is pre-selected, all 19 are offered');
   ev("toggleMdNetwork('arc')"); a.set('cc_name', 'Other');
   eq(d.querySelectorAll('#multiDeployPanel .md-chip.on').length, 1, 'multi-deploy: selection is explicit and editing the form leaves it alone');
   ok(![...d.querySelectorAll('#multiDeployPanel .md-chip.on')].some((c) => /LIVE/.test(c.textContent)), 'multi-deploy: no mainnet is selected');

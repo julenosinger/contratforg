@@ -54,7 +54,7 @@ async function w_try(a, expr) { try { await a.w.eval(expr); return ''; } catch (
 {
   const a = fresh(); const { d, ev } = a;
   const nets = JSON.parse(ev('JSON.stringify(Object.keys(NETWORKS))'));
-  eq(nets.length, 16, 'there are 16 networks (8 mainnets, 8 testnets)');
+  eq(nets.length, 19, 'there are 19 networks (9 mainnets, 10 testnets)');
   for (const mode of ['single', 'portable']) {
     ev(`setMultichainMode('${mode}')`);
     for (const k of nets) {
@@ -168,7 +168,7 @@ async function w_try(a, expr) { try { await a.w.eval(expr); return ''; } catch (
   ev("setMultichainMode('multi')"); await a.gen();
   d.querySelector('#sec-vault .btnrow .btn-ghost').click(); await tick();
   eq([d.getElementById('multiDeployPanel').style.display, d.querySelectorAll('#multiDeployPanel .md-chip.on').length], ['block', 0], 'multi-deploy: the panel is there and no network is pre-selected');
-  eq(d.querySelectorAll('#multiDeployPanel .md-chip').length, 16, 'multi-deploy: every supported network is offered');
+  eq(d.querySelectorAll('#multiDeployPanel .md-chip').length, 19, 'multi-deploy: every supported network is offered');
   ev("toggleMdNetwork('arc')"); a.set('vault_perf', '500');
   eq(d.querySelectorAll('#multiDeployPanel .md-chip.on').length, 1, 'multi-deploy: selection is explicit and editing the form leaves it alone');
   ok(![...d.querySelectorAll('#multiDeployPanel .md-chip.on')].some((c) => /LIVE/.test(c.textContent)), 'multi-deploy: no mainnet is selected');

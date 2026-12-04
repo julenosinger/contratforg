@@ -1,7 +1,7 @@
 // Phase 12.1: Test Generator (section 17). generateTests(), copyTests() and downloadTests() are unchanged: same request, same output, same file names. The page
 // now shows an overview and a progress beside the form. These tests (AI answers are simulated; nothing real is called) prove: the request is exactly the one the page
 // always sent, nothing is sent until you press Generate, the overview says whether the tests on screen belong to the source and settings on screen, a failed or
-// unavailable AI is shown as what it is, nothing is claimed about running the tests, the Hardhat and "Both" cases are described truthfully, and it all holds on all 16 networks.
+// unavailable AI is shown as what it is, nothing is claimed about running the tests, the Hardhat and "Both" cases are described truthfully, and it all holds on all 19 networks.
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadApp, root, addrFor } from './harness.mjs';
@@ -157,7 +157,7 @@ const NETS = (a) => JSON.parse(a.ev('JSON.stringify(Object.entries(NETWORKS).map
   eq([a.ev('window.__ai.length'), a.prog()['Tests written'].state, a.prog()['Review and run'].state], [1, 'done', 'todo'], 'tests can still be written for a draft (as before)');
 }
 
-/* 8. all 16 networks and every mode */
+/* 8. all 19 networks and every mode */
 {
   const a = fresh(); const { d } = a; a.gen(); await a.go('tests'); await a.press();
   for (const [k, label, main] of NETS(a)) {

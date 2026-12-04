@@ -31,10 +31,13 @@ Lidas de `NETWORKS` em `contractforge-deploy/app.js`.
 | Optimism | 10 | | Arbitrum Sepolia | 421614 |
 | Avalanche C-Chain | 43114 | | Optimism Sepolia | 11155420 |
 | BNB Chain | 56 | | Robinhood Testnet | 46630 |
-| Robinhood Chain | 46623 | | | |
-| Arc Mainnet | 5042 | | | |
+| Robinhood Chain | 46623 | | GenLayer Studionet | 61999 |
+| Arc Mainnet | 5042 | | GenLayer Studio Dev | 61997 |
+| | | | GenLayer Clarke (Testnet) | 4221 |
 
 Nem todas têm USDC, CCTP ou verificação no explorer; veja `docs/multichain.md`.
+
+As redes GenLayer usam o gas token **GEN** (18 decimals). A **GenLayer Clarke (Testnet)** é a testnet pública recomendada (GenLayer Chain, Arbitrum Orbit L2); Bradbury compartilha o mesmo chain ID 4221 — para Solidity/EVM é a mesma rede.
 
 ## Rodar localmente
 

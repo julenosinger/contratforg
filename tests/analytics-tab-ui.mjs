@@ -2,7 +2,7 @@
 // cards, same bars, same events. The tab now has an overview and a progress beside the form. These tests (the wallet's node is simulated with the real ethers library; nothing real is
 // called) prove: nothing is asked until Load Analytics or Refresh is pressed, the overview says what the numbers were read through (the wallet's chain, not the network's own node),
 // whether they still match the address, network and look-back on screen, that the "Transactions" card is the account's nonce, that a deployment from another network is reported,
-// and that a failure keeps the earlier numbers (and says so), on all 16 networks.
+// and that a failure keeps the earlier numbers (and says so), on all 19 networks.
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadApp, root, addrFor } from './harness.mjs';
@@ -148,10 +148,10 @@ const cards = (a) => [...a.d.querySelectorAll('#an_kpis .an-card')].map((c) => [
   eq(a.w.__req, 0, 'and the wallet was never asked for anything');
 }
 
-/* 7. all 16 networks and every mode */
+/* 7. all 19 networks and every mode */
 {
   const nets = NETS(fresh());
-  eq(nets.length, 16, '16 networks');
+  eq(nets.length, 19, '19 networks');
   for (const [k, label, main, sym, chain, hasUsdc] of nets) {
     const a = fresh(); const { d } = a; await a.net(k); a.node(); await a.go('analytics'); await a.setv('an_address', A);
     let r = a.rows();

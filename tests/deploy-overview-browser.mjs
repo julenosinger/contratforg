@@ -53,7 +53,7 @@ for (const [name, vp] of [['desktop', { width: 1366, height: 800 }], ['tablet', 
   ok(await page.evaluate(() => { const c = document.getElementById('deployConsole'); return getComputedStyle(c).overflowY !== 'visible' && c.getBoundingClientRect().height <= 260; }), name + ': the activity log has its own height and scroll');
   ok(await page.evaluate(() => !document.getElementById('btnCompileDeploy').disabled && /Compile and deploy/.test(document.getElementById('btnCompileDeploy').textContent)), name + ': the original button is there and enabled for a valid contract');
   await page.evaluate(() => { setMultichainMode('multi'); }); await page.waitForTimeout(150);
-  ok(await page.evaluate(() => document.querySelectorAll('#multiDeployPanel .md-chip').length === 16 && document.querySelectorAll('#multiDeployPanel .md-chip.on').length === 0 && /none selected/.test(document.getElementById('dplNetCount').textContent)), name + ': Multi-deploy shows 16 networks and none is selected for you');
+  ok(await page.evaluate(() => document.querySelectorAll('#multiDeployPanel .md-chip').length === 19 && document.querySelectorAll('#multiDeployPanel .md-chip.on').length === 0 && /none selected/.test(document.getElementById('dplNetCount').textContent)), name + ': Multi-deploy shows 19 networks and none is selected for you');
   await noSideways('with the Multi-deploy panel');
   ok(await page.evaluate(() => [...document.querySelectorAll('#multiDeployPanel .md-chip')].every((c) => c.getBoundingClientRect().right <= window.innerWidth + 0.5)), name + ': every network chip is inside the screen');
   await page.evaluate(() => { setMultichainMode('single'); activeNetwork = 'ethereum'; updateSideNet(); }); await page.waitForTimeout(150);

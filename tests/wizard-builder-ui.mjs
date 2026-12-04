@@ -129,14 +129,14 @@ function alerts_len(a) { return a.alerts.length; }
   eq(a.pageErrors.length, 0, 'no page errors');
 }
 
-/* 5. the network step, on all 16 networks, with the mainnet confirmation */
+/* 5. the network step, on all 19 networks, with the mainnet confirmation */
 {
   const a = fresh(); const { d, ev } = a;
   const nets = JSON.parse(ev('JSON.stringify(Object.keys(NETWORKS))'));
   await a.choose('crosschain'); ev('wizardState.step = 2; renderWizardStep();'); await tick();
   const btns = [...d.querySelectorAll('#wz-netbar .netbtn')];
-  eq(btns.length, 16, 'the network step offers all 16 networks');
-  eq(btns.filter((b) => /LIVE/.test(b.textContent)).length, 9, 'and marks the 9 mainnets LIVE (7 testnets)');
+  eq(btns.length, 19, 'the network step offers all 19 networks');
+  eq(btns.filter((b) => /LIVE/.test(b.textContent)).length, 9, 'and marks the 9 mainnets LIVE (10 testnets)');
   let asked = 0, answer = false; ev('window.confirmMainnet = null;'); a.w.eval('confirmMainnet = async (label) => { window.__asked = (window.__asked || 0) + 1; window.__label = label; return window.__answer; }');
   for (const k of nets) {
     const N = JSON.parse(ev(`JSON.stringify(NETWORKS['${k}'])`));

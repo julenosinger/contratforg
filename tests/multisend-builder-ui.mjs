@@ -1,7 +1,7 @@
 // Phase 9.3: the MultiSend builder (section 05). The page is reorganised; genMultisend(), the deploy buffer and the deploy page are not.
 // What the audit recorded stays true: the contract has no token address and no network logic (the token is a call argument, the network is
 // only a comment), it is the SAME contract in every Deployment Mode (no constructor argument), a bad fee recipient writes a DRAFT, and the
-// max and the fee are written into the Solidity unchecked. The app is multichain and has mainnets, so all 16 networks are covered.
+// max and the fee are written into the Solidity unchecked. The app is multichain and has mainnets, so all 19 networks are covered.
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadApp, root, addrFor } from './harness.mjs';
@@ -51,7 +51,7 @@ async function w_try(a, expr) { try { await a.w.eval(expr); return ''; } catch (
   eq(a.pageErrors.length, 0, 'no page errors on load');
 }
 
-/* 2. the generator is untouched: three variants, 16 networks, every Deployment Mode */
+/* 2. the generator is untouched: three variants, 19 networks, every Deployment Mode */
 {
   const a = fresh(); const { d, ev } = a;
   const nets = JSON.parse(ev('JSON.stringify(Object.keys(NETWORKS))'));
@@ -127,7 +127,7 @@ async function w_try(a, expr) { try { await a.w.eval(expr); return ''; } catch (
   for (const dm of ['single', 'portable', 'multi', 'cross']) { ev(`setMultichainMode('${dm}')`); await a.gen(); eq(d.querySelectorAll('#ctorArgsPanel input').length, 0, `ctor (${dm}): the deploy page asks for no constructor argument`); }
   ev("setMultichainMode('multi')"); await a.gen();
   d.querySelector('#sec-multisend .btnrow .btn-ghost').click(); await tick();
-  eq([d.getElementById('multiDeployPanel').style.display, d.querySelectorAll('#multiDeployPanel .md-chip.on').length, d.querySelectorAll('#multiDeployPanel .md-chip').length], ['block', 0, 16], 'multi-deploy: the panel is there, no network is pre-selected, all 16 are offered');
+  eq([d.getElementById('multiDeployPanel').style.display, d.querySelectorAll('#multiDeployPanel .md-chip.on').length, d.querySelectorAll('#multiDeployPanel .md-chip').length], ['block', 0, 19], 'multi-deploy: the panel is there, no network is pre-selected, all 19 are offered');
   ev("toggleMdNetwork('arc')"); a.set('ms_fee', '25');
   eq(d.querySelectorAll('#multiDeployPanel .md-chip.on').length, 1, 'multi-deploy: selection is explicit and editing the form leaves it alone');
   ok(![...d.querySelectorAll('#multiDeployPanel .md-chip.on')].some((c) => /LIVE/.test(c.textContent)), 'multi-deploy: no mainnet is selected');

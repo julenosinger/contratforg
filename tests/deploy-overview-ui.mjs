@@ -1,7 +1,7 @@
 // Phase 9.7: the Compile & Deploy page (section 07). The page itself (compileAndDeploy, compilePending, deployCompiled, the constructor panel,
 // Multi-deploy, the results card, the console, the mainnet banner and every gate) is unchanged and keeps its place. A read-only overview card
 // was added above it. These tests prove the overview only reads (nothing is compiled, signed, sent or alerted), shows what the page really
-// holds on all 16 networks, never claims a deployment the page did not record, and leaves every existing control and gate as it was.
+// holds on all 19 networks, never claims a deployment the page did not record, and leaves every existing control and gate as it was.
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadApp, root, addrFor } from './harness.mjs';
@@ -258,9 +258,9 @@ async function w_try(a, expr) { try { await a.w.eval(expr); return ''; } catch (
   eq(d.getElementById('ctor_arg_0').value, A, 'the typed value is still in its original input');
   // networks
   ev("setMultichainMode('multi')"); await a.go('home'); await a.go('deploy');
-  eq([d.getElementById('dplNetCount').textContent, d.querySelectorAll('#multiDeployPanel .md-chip').length, d.querySelectorAll('#multiDeployPanel .md-chip.on').length], ['none selected', 16, 0], 'multi mode: 16 networks, none selected for you, and the card says none');
+  eq([d.getElementById('dplNetCount').textContent, d.querySelectorAll('#multiDeployPanel .md-chip').length, d.querySelectorAll('#multiDeployPanel .md-chip.on').length], ['none selected', 19, 0], 'multi mode: 19 networks, none selected for you, and the card says none');
   eq([...d.querySelectorAll('#multiDeployPanel .md-group-label')].map((l) => l.textContent), ['Testnets', 'Mainnets (real funds)'], 'the panel keeps its two groups');
-  eq([d.querySelectorAll('#multiDeployPanel .md-group')[0].querySelectorAll('.md-chip').length, d.querySelectorAll('#multiDeployPanel .md-group')[1].querySelectorAll('.md-chip').length], [7, 9], '7 testnets and 9 mainnets');
+  eq([d.querySelectorAll('#multiDeployPanel .md-group')[0].querySelectorAll('.md-chip').length, d.querySelectorAll('#multiDeployPanel .md-group')[1].querySelectorAll('.md-chip').length], [10, 9], '10 testnets and 9 mainnets');
   eq([...d.querySelectorAll('#multiDeployPanel .md-group')[1].querySelectorAll('.md-chip')].every((c) => /LIVE/i.test(c.textContent)), true, 'every mainnet is marked LIVE');
   ev("toggleMdNetwork('arc')"); await a.settle(); eq(d.getElementById('dplNetCount').textContent, '1 selected', 'one testnet: the count follows');
   ev("toggleMdNetwork('base')"); await a.settle(); eq(d.getElementById('dplNetCount').textContent, '2 selected · includes live networks', 'a mainnet: the card says live networks are included');

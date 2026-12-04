@@ -159,6 +159,30 @@ const NETWORKS = {
     cctp:{ tokenMessenger:'0x9f3B8679c73C2Fef8b59B4f3444d4e156fb70AA5', messageTransmitter:'0x7865fAfC2db2093669d92c0F33AeEF291086BEFD' },
     explorerApi:'https://api-sepolia-optimistic.etherscan.io/api',
   },
+  genlayerStudio: {
+    label:'GenLayer Studionet', chainIdHex:'0xF22F', chainIdDec:61999, isMainnet:false,
+    rpc:'https://studio.genlayer.com/api', explorer:'https://explorer-studio.genlayer.com',
+    gasSymbol:'GEN', gasDecimals:18, walletDailyDefault:'10',
+    usdc:'', eurc:'', usdcDecimals:6,
+    cctp:{ tokenMessenger:'', messageTransmitter:'' },
+    explorerApi:'',
+  },
+  genlayerStudioDev: {
+    label:'GenLayer Studio Dev', chainIdHex:'0xF22D', chainIdDec:61997, isMainnet:false,
+    rpc:'https://studio-dev.genlayer.com/api', explorer:'https://explorer-studio-dev.genlayer.com',
+    gasSymbol:'GEN', gasDecimals:18, walletDailyDefault:'10',
+    usdc:'', eurc:'', usdcDecimals:6,
+    cctp:{ tokenMessenger:'', messageTransmitter:'' },
+    explorerApi:'',
+  },
+  genlayerClarke: {
+    label:'GenLayer Clarke (Testnet)', chainIdHex:'0x107D', chainIdDec:4221, isMainnet:false,
+    rpc:'https://rpc.testnet-chain.genlayer.com', explorer:'https://scan.testnet-chain.genlayer.com',
+    gasSymbol:'GEN', gasDecimals:18, walletDailyDefault:'10',
+    usdc:'', eurc:'', usdcDecimals:6,
+    cctp:{ tokenMessenger:'', messageTransmitter:'' },
+    explorerApi:'',
+  },
 };
 
 let activeNetwork = 'arcMain';

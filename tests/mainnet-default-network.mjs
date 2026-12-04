@@ -56,7 +56,7 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
   eq(ev('activeNetwork'), 'base', 'confirming switches to Base');
   // every supported network is still present in the selector
   ev("netFilter = 'all'; renderNetBar();");
-  eq(d.querySelectorAll('#netbar .netbtn').length, 16, 'all 16 networks remain listed');
+  eq(d.querySelectorAll('#netbar .netbtn').length, 19, 'all 19 networks remain listed');
   // deployment modes are intact
   eq(['single', 'portable', 'multi', 'cross'].map((m) => { ev(`setMultichainMode('${m}')`); return ev('multichainMode'); }), ['single', 'portable', 'multi', 'cross'], 'all four deployment modes remain selectable');
 }

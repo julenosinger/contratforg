@@ -2,7 +2,7 @@
 // has an overview and a progress beside the form. These tests (the wallet's node, the wallet and CoinGecko are simulated with the real ethers library; nothing real is called) prove:
 // nothing is asked until Estimate Gas is pressed, the overview says where every number comes from (the node or the formula; the price yours, fixed, or CoinGecko), whether the
 // estimate still matches the contract, network and overrides on screen, that the constructor arguments are not in it, the wallet-chain mismatch, and the known wrong dollar
-// price for Avalanche and BNB Chain, on all 16 networks.
+// price for Avalanche and BNB Chain, on all 19 networks.
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadApp, root, addrFor } from './harness.mjs';
@@ -133,10 +133,10 @@ const NETS = (a) => JSON.parse(a.ev('JSON.stringify(Object.entries(NETWORKS).map
   eq(a.pageErrors.length, 0, 'no page errors');
 }
 
-/* 6. where the dollar price comes from, on all 16 networks (and the known wrong price for AVAX and BNB) */
+/* 6. where the dollar price comes from, on all 19 networks (and the known wrong price for AVAX and BNB) */
 {
   const nets = NETS(fresh());
-  eq(nets.length, 16, '16 networks');
+  eq(nets.length, 19, '19 networks');
   for (const [k, label, main, sym, chain] of nets) {
     const a = fresh(); const { d } = a; await a.net(k); a.gen(); a.node(); await a.go('gas');
     let r = a.rows();

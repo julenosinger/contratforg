@@ -17,7 +17,7 @@ const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), m, 'got ' + 
     sepolia: { g: 'ETH', d: 18, u: 6 }, amoy: { g: 'POL', d: 18, u: 6 }, basesep: { g: 'ETH', d: 18, u: 6 },
     arbsep: { g: 'ETH', d: 18, u: 6 }, opsep: { g: 'ETH', d: 18, u: 6 },
   };
-  ok(Object.keys(gas).length === 16, 'gas: exactly 16 networks in the registry', Object.keys(gas).length);
+  ok(Object.keys(gas).length === 19, 'gas: exactly 19 networks in the registry', Object.keys(gas).length);
   let all = true, bad = [];
   for (const [k, e] of Object.entries(expected)) {
     if (!gas[k] || gas[k].g !== e.g || gas[k].d !== e.d || gas[k].u !== e.u) { all = false; bad.push(k + '=' + JSON.stringify(gas[k])); }

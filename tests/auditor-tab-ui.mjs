@@ -2,7 +2,7 @@
 // The page now shows an overview and a progress beside the form. These tests (AI answers are simulated; nothing real is called) prove: the request is exactly the one the page
 // always sent, nothing is sent until you press Run AI Audit, the overview says whether the report on screen is about the source and focus on screen, a failed or unavailable
 // AI is shown as what it is (and the page's own alert still appears and alert() is put back), the score is called the AI's number, the known mislabelled download is described,
-// and it all holds on all 16 networks.
+// and it all holds on all 19 networks.
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadApp, root, addrFor } from './harness.mjs';
@@ -156,7 +156,7 @@ const NETS = (a) => JSON.parse(a.ev('JSON.stringify(Object.entries(NETWORKS).map
   await a.press(); eq(a.ev('window.__ai.length'), 2, 'the page still sends it (as before): the service decides');
 }
 
-/* 8. all 16 networks and every mode */
+/* 8. all 19 networks and every mode */
 {
   const a = fresh(); const { d } = a; a.gen(); await a.go('auditor'); await a.press();
   for (const [k, label, main] of NETS(a)) {
