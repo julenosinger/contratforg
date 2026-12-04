@@ -59,5 +59,6 @@
   "native-solc-bytecode.mjs": null,
   "native-solc-oracle.mjs": 9,
   "headers.mjs": 6,
-  "zip.mjs": 15
+  "zip.mjs": 15,
+  "docs-links.mjs": 100
 }

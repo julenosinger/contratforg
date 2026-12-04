@@ -1,6 +1,6 @@
 # Mainnet gate (phase 2)
 
-Status as of 2026-11-04 (phase 4: AMM with factory, NFT and MultiSend promoted to `reviewed`; the DAO stays `experimental`). Nothing here is an audit: no template has had an independent audit, and the
+Status as of 2026-12-04 (phase 14). Reviewed templates: smart wallet, AMM (single pool and factory), treasury, vault, NFT, MultiSend, and the DAO (promoted in phase 5). Everything else is `experimental`. Nothing here is an audit: no template has had an independent audit, and the
 generator version is stamped in every contract as `// ContractForge v3.1.0 | maturity: <level> | NOT AUDITED`.
 
 ## 1. Maturity of every template
