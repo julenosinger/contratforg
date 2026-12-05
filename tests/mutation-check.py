@@ -137,10 +137,13 @@ M=[
  # ---- phase 11.2.3: decimal normalization, nonzero-cap guard
  ('vault: insignificant trailing zeros are preserved again','contractforge-deploy/app.js',"  const frac = (m[2] || '').replace(/0+$/, '');","  const frac = m[2] || '';",'vault-decimals.mjs'),
  ('vault: the nonzero-cap guard is removed','contractforge-deploy/app.js',"  lines.push(`require(${name} > 0, \"deposit cap is not representable\");`);","  // no nonzero guard",'vault-decimals.mjs'),
-  # ---- phase 14: wallet-auth hardening (detected by tests/auth-hardening.mjs)
-  ('auth: the challenge rate limit is removed','functions/api/auth/_auth.mjs',"  const rl = await authRateLimit(ctx, address);","  const rl = { ok: true };",'auth-hardening.mjs'),
-  ('auth: session accepts a missing Origin','functions/api/auth/_auth.mjs',"async function handleSession(ctx) {\n  if (!authOriginOk(ctx.origin, ctx.host)) return authResult(403, { error: 'Forbidden' });","async function handleSession(ctx) {\n  if (false) return authResult(403, { error: 'Forbidden' });",'auth-hardening.mjs'),
+  # ---- phase 14.1: wallet-auth hardening (detected by tests/auth-hardening.mjs)
+  ('auth: the challenge rate limit is removed','functions/api/auth/_auth.mjs',"  const rl = await authRateLimitIp(ctx);","  const rl = { ok: true };",'auth-hardening.mjs'),
+  ('auth: session accepts cross-site','functions/api/auth/_auth.mjs',"  if (fetchSite === 'cross-site' || fetchSite === 'same-site') return false;","  // cross-site and same-site accepted",'auth-hardening.mjs'),
+  ('auth: session ignores Sec-Fetch-Site','functions/api/auth/_auth.mjs',"  if (origin) return authOriginOk(origin, host);\n  return fetchSite === 'same-origin' || fetchSite === 'none';","  if (origin) return authOriginOk(origin, host);\n  return true;",'auth-hardening.mjs'),
   ('auth: session leaks the raw token','functions/api/auth/_auth.mjs',"return authResult(200, { address: session.address, expiresAt: new Date(session.expiresAtMs).toISOString() });","return authResult(200, { address: session.address, expiresAt: new Date(session.expiresAtMs).toISOString(), token });",'auth-hardening.mjs'),
+  ('auth: successful verifies count against the address','functions/api/auth/_auth.mjs',"  const token = authRandomHex(32, (b) => ctx.getRandomValues(b));","  await authRateLimitAddr(ctx, address);\n  const token = authRandomHex(32, (b) => ctx.getRandomValues(b));",'auth-hardening.mjs'),
+  ('auth: the pending cap reverts to 5','functions/api/auth/_auth.mjs',"const AUTH_MAX_PENDING_PER_ADDRESS = 20;","const AUTH_MAX_PENDING_PER_ADDRESS = 5;",'auth-hardening.mjs'),
   ('auth: cleanup loses its LIMIT (full scan)','functions/api/auth/_auth.mjs',"expires_at <= ?1 LIMIT ?2","expires_at <= ?1",'auth-hardening.mjs'),
   # ---- phase 14: agent/billing lock (detected by tests/flags.mjs)
   ('flags: the agent FLAG is turned on','contractforge-deploy/agent-exec.js',"const FLAG = false;","const FLAG = true;",'flags.mjs'),

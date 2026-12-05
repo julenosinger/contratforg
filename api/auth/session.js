@@ -8,7 +8,7 @@ module.exports = async function handler(req, res) {
   const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
   const uri = proto + '://' + host;
   const r = await handleSession({
-    host, uri, origin: req.headers.origin || null,
+    host, uri, origin: req.headers.origin || null, fetchSite: req.headers['sec-fetch-site'] || null,
     now: Date.now(), store: __store, cookie: req.headers.cookie || null,
   });
   res.setHeader('Cache-Control', 'no-store');

@@ -13,7 +13,7 @@ function resolveStore(env) {
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const r = await handleSession({
-    host: url.host, uri: url.origin, origin: request.headers.get('origin'),
+    host: url.host, uri: url.origin, origin: request.headers.get('origin'), fetchSite: request.headers.get('sec-fetch-site'),
     now: Date.now(), store: resolveStore(env), cookie: request.headers.get('cookie'),
   });
   return json(r.json, r.status, r.headers);

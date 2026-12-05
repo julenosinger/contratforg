@@ -105,12 +105,13 @@ function tokenFrom(cookie) { const m = /(?:^|; )cf_session=([^;]+)/.exec(String(
 const ethers = require(path.join(root, 'contractforge-deploy/vendor/ethers/ethers-5.7.2.umd.min.js'));
 const wallet = new ethers.Wallet('0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef');
 
-/* ---- 1. rate limit: challenge exceeded by IP and by address, Retry-After, store failure falls back ---- */
+/* ---- 1. rate limit: challenge by IP, verify by IP + failed-address ---- */
 {
   const t = 'rate limit: ';
   const read = (k) => (k === 'AUTH_RATE_LIMIT_PER_MINUTE' ? '2' : (k === 'AUTH_RATE_LIMIT_PER_HOUR' ? '100' : undefined));
+  const readHigh = (k) => (k === 'AUTH_RATE_LIMIT_PER_MINUTE' ? '1000' : (k === 'AUTH_RATE_LIMIT_PER_HOUR' ? '100000' : undefined));
 
-  // same IP + address: 200, 200, 429
+  // challenge is limited by IP only: same IP -> 200, 200, 429
   const s = memStore(); const rs = rateStore();
   const c1 = await cfCore.handleChallenge(ctx(s, { read, rateStore: rs, ip: '203.0.113.9', body: { address: wallet.address } }));
   const c2 = await cfCore.handleChallenge(ctx(s, { read, rateStore: rs, ip: '203.0.113.9', body: { address: wallet.address } }));
@@ -118,30 +119,18 @@ const wallet = new ethers.Wallet('0x0123456789abcdef0123456789abcdef0123456789ab
   eq([c1.status, c2.status, c3.status].join(','), '200,200,429', t + 'the 3rd challenge in a minute is limited');
   ok(Number(c3.headers['retry-after']) > 0 && Number(c3.headers['retry-after']) <= 60, t + 'Retry-After is set');
 
-  // a fresh IP + address pair is not affected by the earlier limit
-  const sX = memStore(); const rsX = rateStore();
-  const other = '0x' + 'ab'.repeat(20);
-  const cx = await cfCore.handleChallenge(ctx(sX, { read, rateStore: rsX, ip: '203.0.113.10', body: { address: other } }));
-  eq(cx.status, 200, t + 'another IP and address pair is not affected');
-
-  // the per-address counter limits: flood one address from many IPs
-  const s3 = memStore(); const rs3 = rateStore();
-  const codes = [];
-  for (let i = 0; i < 3; i++) codes.push((await cfCore.handleChallenge(ctx(s3, { read, rateStore: rs3, ip: '198.51.100.' + (i + 1), body: { address: wallet.address } }))).status);
-  eq(codes.join(','), '200,200,429', t + 'the per-address counter limits across IPs');
-
   // a rate store that fails falls back to memory: login still works
   const s4 = memStore(); const failing = { incr: async () => { throw new Error('down'); } };
   const c6 = await cfCore.handleChallenge(ctx(s4, { read, rateStore: failing, ip: '203.0.113.11', body: { address: wallet.address } }));
   eq(c6.status, 200, t + 'a failing rate store falls back to memory (login still works)');
 
-  // verify is rate-limited too, and the nonce is not consumed when it is
+  // verify is rate-limited by IP too, and the nonce is not consumed when it is
   const s5 = memStore();
   const ch = await cfCore.handleChallenge(ctx(s5, { ip: '203.0.113.12', body: { address: wallet.address } }));
   const sig = await wallet.signMessage(ch.json.message);
   const over = { incr: async () => 999 };   // every incr reports "over any limit"
   const v429 = await cfCore.handleVerify(ctx(s5, { read, rateStore: over, ip: '203.0.113.12', now: 1700000001000, body: { address: wallet.address, signature: sig, nonce: ch.json.nonce } }));
-  eq(v429.status, 429, t + 'verify is rate-limited (429 before consuming)');
+  eq(v429.status, 429, t + 'verify is rate-limited by IP (429 before consuming)');
   const vOk = await cfCore.handleVerify(ctx(s5, { rateStore: rateStore(), ip: '203.0.113.99', now: 1700000001000, body: { address: wallet.address, signature: sig, nonce: ch.json.nonce } }));
   eq(vOk.status, 200, t + 'a rate-limited verify does not consume the nonce');
 
@@ -149,6 +138,30 @@ const wallet = new ethers.Wallet('0x0123456789abcdef0123456789abcdef0123456789ab
   const s6 = memStore();
   const c7 = await cfCore.handleChallenge(ctx(s6, { body: { address: wallet.address } }));
   eq(c7.status, 200, t + 'no rate store -> no limit (backward compatible)');
+
+  // an attacker hammering the victim's address from one IP does not exhaust any per-address quota:
+  // the victim, from another IP, still completes challenge + verify
+  const sAtk = memStore(); const rsAtk = rateStore();
+  for (let i = 0; i < 60; i++) await cfCore.handleChallenge(ctx(sAtk, { read: readHigh, rateStore: rsAtk, ip: '198.51.100.1', body: { address: wallet.address } }));
+  const sVictim = memStore(); const rsVictim = rateStore();
+  const vch = await cfCore.handleChallenge(ctx(sVictim, { read, rateStore: rsVictim, ip: '203.0.113.77', body: { address: wallet.address } }));
+  eq(vch.status, 200, t + 'the victim (another IP) still gets a challenge after 60 attacks');
+  const vsig = await wallet.signMessage(vch.json.message);
+  const vv = await cfCore.handleVerify(ctx(sVictim, { read, rateStore: rsVictim, ip: '203.0.113.77', now: 1700000001000, body: { address: wallet.address, signature: vsig, nonce: vch.json.nonce } }));
+  eq(vv.status, 200, t + 'and completes the verify');
+
+  // failed verifications count against the address, over the limit -> 429 (and successful ones do not)
+  const sA = memStore(); const rsA = rateStore();
+  const failCodes = [];
+  for (let i = 0; i < 3; i++) failCodes.push((await cfCore.handleVerify(ctx(sA, { read, rateStore: rsA, ip: '203.0.113.' + (30 + i), now: 1700000001000, body: { address: wallet.address, signature: '0x' + '11'.repeat(65), nonce: '0'.repeat(64) } }))).status);
+  eq(failCodes.join(','), '401,401,429', t + 'failed verifications count against the address (3rd -> 429)');
+
+  const sB = memStore(); const rsB = rateStore();
+  const bCh = await cfCore.handleChallenge(ctx(sB, { ip: '203.0.113.40', body: { address: wallet.address } }));
+  const bSig = await wallet.signMessage(bCh.json.message);
+  const bOk = await cfCore.handleVerify(ctx(sB, { rateStore: rsB, ip: '203.0.113.40', now: 1700000001000, body: { address: wallet.address, signature: bSig, nonce: bCh.json.nonce } }));
+  eq(bOk.status, 200, t + 'a successful verify succeeds');
+  ok(![...rsB.counts.keys()].some((k) => k.indexOf('addr:') === 0), t + 'a successful verify does not touch the address counter');
 }
 
 /* ---- 2. D1 maintenance: bounded cleanup (LIMIT) and per-address pending-challenge limit ---- */
@@ -173,6 +186,15 @@ const wallet = new ethers.Wallet('0x0123456789abcdef0123456789abcdef0123456789ab
   ok(remaining.indexOf('n0') < 0 && remaining.indexOf('n1') < 0, t + 'the oldest two were dropped');
   ok(remaining.indexOf('n' + (max + 1)) >= 0, t + 'the newest challenge survived');
 
+  // an attacker's 5 or 15 challenges do not evict the victim's pending challenge (the cap is now 20, not 5)
+  for (const n of [5, 15]) {
+    const dbN = d1Mock();
+    const storeN = cfCore.d1Store(dbN);
+    await storeN.putChallenge({ nonce: 'victim', address: addr, domain: HOST, uri: URI, chainId: 1, issuedAtMs: 100, expiresAtMs: 100 + 300000 });
+    for (let i = 0; i < n; i++) await storeN.putChallenge({ nonce: 'atk' + i, address: addr, domain: HOST, uri: URI, chainId: 1, issuedAtMs: 200 + i, expiresAtMs: 200 + i + 300000 });
+    ok(dbN.challenges.has('victim'), t + n + ' attacker challenges do not evict the victim\'s pending challenge');
+  }
+
   // expired cleanup: expired challenges and sessions are removed on a later challenge
   const db2 = d1Mock();
   const store2 = cfCore.d1Store(db2);
@@ -193,13 +215,27 @@ for (const [name, C] of [['cloudflare', cfCore], ['vercel', vcCore]]) {
   const v = await C.handleVerify(ctx(store, { now: 1700000001000, body: { address: wallet.address, signature: sig, nonce: ch.json.nonce } }));
   const token = tokenFrom(v.headers['set-cookie']);
   ok(token && token.length >= 64, t + 'the verify response sets a session cookie');
+  const sess = (over) => C.handleSession(ctx(store, { now: 1700000001000, cookie: COOKIE + '=' + token, ...over }));
 
-  // valid session
-  const r = await C.handleSession(ctx(store, { now: 1700000001000, cookie: COOKIE + '=' + token }));
+  // valid session (Origin present, equal host)
+  const r = await sess({});
   eq(r.status, 200, t + 'a valid session is reported');
   eq(r.json.address, wallet.address.toLowerCase(), t + 'it reports the address');
   ok(/^20/.test(r.json.expiresAt), t + 'it reports the expiry');
   ok(JSON.stringify(r.json).indexOf(token) < 0, t + 'the raw token is never in the session response');
+
+  // GET without Origin is accepted only with a same-origin/none Sec-Fetch-Site (browsers omit Origin on same-origin GET)
+  eq((await sess({ origin: null, fetchSite: 'same-origin' })).status, 200, t + 'no Origin + Sec-Fetch-Site: same-origin is accepted');
+  eq((await sess({ origin: null, fetchSite: 'none' })).status, 200, t + 'no Origin + Sec-Fetch-Site: none is accepted');
+
+  // no same-origin evidence at all -> refused
+  eq((await sess({ origin: null })).status, 403, t + 'no Origin and no Sec-Fetch-Site is refused (no evidence)');
+  eq((await sess({ origin: null, fetchSite: 'cross-site' })).status, 403, t + 'no Origin + Sec-Fetch-Site: cross-site is refused');
+  eq((await sess({ origin: null, fetchSite: 'same-site' })).status, 403, t + 'no Origin + Sec-Fetch-Site: same-site is refused');
+
+  // a present Origin must equal the host, and a cross-site marker is refused even with a matching Origin
+  eq((await sess({ origin: 'https://evil.example.org' })).status, 403, t + 'a foreign Origin is refused');
+  eq((await sess({ origin: URI, fetchSite: 'cross-site' })).status, 403, t + 'a matching Origin with Sec-Fetch-Site: cross-site is refused');
 
   // expired session -> 401 and removed
   const r2 = await C.handleSession(ctx(store, { now: 1700000001000 + 86400000 + 1, cookie: COOKIE + '=' + token }));
@@ -209,10 +245,6 @@ for (const [name, C] of [['cloudflare', cfCore], ['vercel', vcCore]]) {
   // no cookie -> 401
   eq((await C.handleSession(ctx(store, { cookie: null }))).status, 401, t + 'no cookie -> 401');
 
-  // foreign origin -> 403
-  eq((await C.handleSession(ctx(store, { origin: 'https://evil.example.org', cookie: COOKIE + '=x' }))).status, 403, t + 'a foreign Origin is refused');
-  // missing origin -> 403
-  eq((await C.handleSession(ctx(store, { origin: null, cookie: COOKIE + '=x' }))).status, 403, t + 'a missing Origin is refused');
   // no store -> 503
   eq((await C.handleSession(ctx(null, { cookie: COOKIE + '=x' }))).status, 503, t + 'no store -> 503');
 }

@@ -14,7 +14,7 @@ const AUTH_COOKIE_NAME = 'cf_session';
 const AUTH_RATE_DEFAULT_MINUTE = 10;                  // challenge/verify per IP and per address (safe default)
 const AUTH_RATE_DEFAULT_HOUR = 60;
 const AUTH_CLEANUP_BATCH = 100;                       // max expired rows touched per challenge (bounded cleanup)
-const AUTH_MAX_PENDING_PER_ADDRESS = 5;               // pending challenges kept per address (oldest dropped)
+const AUTH_MAX_PENDING_PER_ADDRESS = 20;              // pending challenges kept per address (oldest dropped; raised from 5)
 
 const AUTH_ENC = new TextEncoder();
 function authHexToBytes(hex) { return Uint8Array.from(hex.match(/.{2}/g).map((x) => parseInt(x, 16))); }
@@ -39,6 +39,15 @@ function authBuildMessage(address, domain, uri, chainId, nonce, issuedAtMs, expi
 function authOriginOk(origin, host) {
   if (!origin || !host) return false;
   try { return new URL(origin).host === host; } catch (_) { return false; }
+}
+
+/* Same-origin gate for the session GET. Browsers do not send an Origin on a same-origin GET, so a missing Origin is
+   accepted only with a same-origin/none Sec-Fetch-Site; cross-site and same-site are always refused, as is a request
+   with no same-origin evidence at all. POST endpoints stay strict (Origin required, authOriginOk). */
+function authSessionOriginOk(origin, host, fetchSite) {
+  if (fetchSite === 'cross-site' || fetchSite === 'same-site') return false;
+  if (origin) return authOriginOk(origin, host);
+  return fetchSite === 'same-origin' || fetchSite === 'none';
 }
 
 function authRandomHex(n, getRandomValues) {
@@ -137,29 +146,45 @@ function authResolveRateStore(read, fetchFn) {
   return url && token ? authRateRedisStore(url, token, fetchFn || fetch) : authRateMemoryStore();
 }
 
-async function authRateCheck(rateStore, ip, address, limits, nowMs) {
+async function authRateCheck(rateStore, key, limits, nowMs) {
   for (const w of limits) {
     const bucket = Math.floor(nowMs / 1000 / w.seconds);
-    for (const key of ['ip:' + ip, 'addr:' + address]) {
-      const count = await rateStore.incr('auth:rl:' + w.seconds + ':' + bucket + ':' + key, w.seconds + 5);
-      if (count > w.max) return { ok: false, retryAfter: w.seconds - (Math.floor(nowMs / 1000) % w.seconds) };
-    }
+    const count = await rateStore.incr('auth:rl:' + w.seconds + ':' + bucket + ':' + key, w.seconds + 5);
+    if (count > w.max) return { ok: false, retryAfter: w.seconds - (Math.floor(nowMs / 1000) % w.seconds) };
   }
   return { ok: true };
 }
 
-/* Enforce the rate limit, falling back to memory when the configured store fails (login must not break). When no rate
-   store is configured at all, the limit is skipped — the platform handlers always configure one. */
-async function authRateLimit(ctx, address) {
+/* IP-only limit (challenge): a third party hammering the victim's address must not exhaust a per-address quota, so
+   the challenge is limited by IP alone. Falls back to memory when the configured store fails. */
+async function authRateLimitIp(ctx) {
   if (!ctx.rateStore) return { ok: true };
   const limits = authRateLimits(ctx.read);
   const ip = ctx.ip || 'unknown';
+  try {
+    return await authRateCheck(ctx.rateStore, 'ip:' + ip, limits, ctx.now);
+  } catch (_) {
+    return await authRateCheck(authRateMemoryStore(), 'ip:' + ip, limits, ctx.now);
+  }
+}
+
+/* Address limit for verify: only FAILED verifications count, so a victim's successful login never consumes quota. */
+async function authRateLimitAddr(ctx, address) {
+  if (!ctx.rateStore) return { ok: true };
+  const limits = authRateLimits(ctx.read);
   const subject = String(address || '').toLowerCase();
   try {
-    return await authRateCheck(ctx.rateStore, ip, subject, limits, ctx.now);
+    return await authRateCheck(ctx.rateStore, 'addr:' + subject, limits, ctx.now);
   } catch (_) {
-    return await authRateCheck(authRateMemoryStore(), ip, subject, limits, ctx.now);
+    return await authRateCheck(authRateMemoryStore(), 'addr:' + subject, limits, ctx.now);
   }
+}
+
+/* A failed verification counts against the address limit; over the limit it becomes a controlled 429. */
+async function authVerifyFailure(ctx, address, error) {
+  const rl = await authRateLimitAddr(ctx, address);
+  if (!rl.ok) return authResult(429, { error: 'Too many failed attempts. Try again later.' }, { 'retry-after': String(rl.retryAfter) });
+  return authResult(401, { error });
 }
 
 
@@ -211,7 +236,7 @@ async function handleChallenge(ctx) {
   if (!authValidAddress(address)) return authResult(400, { error: 'Invalid address' });
   const chainId = (Number.isInteger(body.chainId) && body.chainId > 0) ? body.chainId : 1;
 
-  const rl = await authRateLimit(ctx, address);
+  const rl = await authRateLimitIp(ctx);
   if (!rl.ok) return authResult(429, { error: 'Too many requests. Try again later.' }, { 'retry-after': String(rl.retryAfter) });
 
   const now = ctx.now;
@@ -234,16 +259,16 @@ async function handleVerify(ctx) {
   if (!authValidSignature(signature)) return authResult(400, { error: 'Invalid signature' });
   if (typeof nonce !== 'string' || nonce.length < 16 || nonce.length > 128) return authResult(400, { error: 'Invalid nonce' });
 
-  const rl = await authRateLimit(ctx, address);
+  const rl = await authRateLimitIp(ctx);
   if (!rl.ok) return authResult(429, { error: 'Too many requests. Try again later.' }, { 'retry-after': String(rl.retryAfter) });
 
   const challenge = await ctx.store.consumeChallenge(nonce, ctx.now);   // atomic single-use consume
-  if (!challenge) return authResult(401, { error: 'Unknown, expired or already used challenge.' });
-  if (challenge.address.toLowerCase() !== address.toLowerCase()) return authResult(401, { error: 'Address mismatch.' });
+  if (!challenge) return authVerifyFailure(ctx, address, 'Unknown, expired or already used challenge.');
+  if (challenge.address.toLowerCase() !== address.toLowerCase()) return authVerifyFailure(ctx, address, 'Address mismatch.');
 
   const message = authBuildMessage(challenge.address, challenge.domain, challenge.uri, challenge.chainId, challenge.nonce, challenge.issuedAtMs, challenge.expiresAtMs);
   const recovered = authRecoverAddress(message, signature);
-  if (!recovered || recovered.toLowerCase() !== address.toLowerCase()) return authResult(401, { error: 'Invalid signature.' });
+  if (!recovered || recovered.toLowerCase() !== address.toLowerCase()) return authVerifyFailure(ctx, address, 'Invalid signature.');
 
   const token = authRandomHex(32, (b) => ctx.getRandomValues(b));
   const tokenHash = authHashToken(token);
@@ -255,9 +280,9 @@ async function handleVerify(ctx) {
 }
 
 /* GET /api/auth/session — report the current session's address and expiry; the raw token is never returned. An expired
-   session is removed and answered 401. ctx: { host, origin, now, store, cookie }. */
+   session is removed and answered 401. ctx: { host, origin, fetchSite, now, store, cookie }. */
 async function handleSession(ctx) {
-  if (!authOriginOk(ctx.origin, ctx.host)) return authResult(403, { error: 'Forbidden' });
+  if (!authSessionOriginOk(ctx.origin, ctx.host, ctx.fetchSite)) return authResult(403, { error: 'Forbidden' });
   if (!ctx.store) return authResult(503, { error: 'Authentication storage is not configured on this deployment.' });
   const token = authCookieToken(ctx.cookie, AUTH_COOKIE_NAME);
   if (!token) return authResult(401, { error: 'Not authenticated' });
@@ -285,7 +310,7 @@ async function handleLogout(ctx) {
 export {
   AUTH_ADDR_RE, AUTH_SIG_RE, AUTH_CHALLENGE_TTL_MS, AUTH_SESSION_TTL_MS, AUTH_COOKIE_NAME,
   AUTH_RATE_DEFAULT_MINUTE, AUTH_RATE_DEFAULT_HOUR, AUTH_CLEANUP_BATCH, AUTH_MAX_PENDING_PER_ADDRESS,
-  authValidAddress, authValidSignature, authBuildMessage, authOriginOk, authRandomHex, authSessionCookie, authClearCookie, authCookieToken, authExpired,
+  authValidAddress, authValidSignature, authBuildMessage, authOriginOk, authSessionOriginOk, authRandomHex, authSessionCookie, authClearCookie, authCookieToken, authExpired,
   authMessageHash, authRecoverAddress, authHashToken, authResult, d1Store, handleChallenge, handleVerify, handleSession, handleLogout,
-  authRateLimits, authRateMemoryStore, authRateRedisStore, authResolveRateStore, authRateCheck, authRateLimit,
+  authRateLimits, authRateMemoryStore, authRateRedisStore, authResolveRateStore, authRateCheck, authRateLimitIp, authRateLimitAddr, authVerifyFailure,
 };
