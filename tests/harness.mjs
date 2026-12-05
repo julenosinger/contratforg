@@ -6,6 +6,20 @@ import { fileURLToPath } from 'node:url';
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../contractforge-deploy');
 
+/* Pin the default locale to en-US in a jsdom window so locale-dependent display code (toLocaleString() without an
+   explicit locale) is deterministic regardless of the host's LC_* (pt-BR formats 500000 as "500.000"). Only no-argument
+   calls are redirected; explicit-locale calls pass through unchanged. The app itself is never modified. */
+export function pinLocale(w) {
+  const wrap = (proto) => {
+    const orig = proto.toLocaleString;
+    proto.toLocaleString = function (...args) {
+      return args.length === 0 ? orig.call(this, 'en-US') : orig.apply(this, args);
+    };
+  };
+  wrap(w.Number.prototype);
+  wrap(w.Date.prototype);
+}
+
 export function loadApp({ alerts, storage, realEthers } = {}) {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8').replace(/<script[^>]*src=[^>]*><\/script>/g, '');
   const order = ['handlers.js', 'builder.js', 'app.js', 'multichain.js', 'multideploy.js', 'maturity.js', 'required.js', 'playground.js', 'lab.js', 'ui.js', 'chat-md.js', 'agent-exec.js'].filter((f) => fs.existsSync(path.join(root, f)));
@@ -15,6 +29,10 @@ export function loadApp({ alerts, storage, realEthers } = {}) {
   vc.on('jsdomError', (e) => pageErrors.push(e.detail?.message || e.message));
   const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc, url: 'http://localhost/' });
   const w = dom.window;
+  // Pin the default locale to en-US in the jsdom realm so locale-dependent display code (toLocaleString() without an
+  // explicit locale) is deterministic regardless of the host's LC_* (pt-BR formats 500000 as "500.000"). The app is
+  // NOT changed: only no-argument calls are redirected to en-US.
+  pinLocale(w);
   for (const [k, v] of Object.entries(storage || {})) w.localStorage.setItem(k, v);
   w.alert = (m) => { if (alerts) alerts.push(String(m)); };
   w.confirm = () => true;

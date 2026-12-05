@@ -28,7 +28,12 @@ is removed or weakened (the `tests/baseline.json` ratchet cannot fall); golden i
 
 ## C. Locale determinístico nos testes (sem mudar o produto)
 
-_(a preencher)_
+| Achado | Correção | Teste | Evidência |
+|---|---|---|---|
+| Três suítes (`analysis-tabs-audit`, `gas-tab-ui`, `analytics-tab-ui`) falhavam em máquinas pt-BR porque `app.js` chama `toLocaleString()` sem locale em 7 lugares só de exibição (500000 → `"500.000"`) | `tests/harness.mjs` fixa o locale padrão em `en-US` no realm do jsdom antes dos scripts do app carregarem: envolve `Number.prototype.toLocaleString` e `Date.prototype.toLocaleString`, redirecionando **apenas** chamadas sem argumento para `en-US` | as três suítes passam com as mesmas contagens de antes da quebra (136, 170, 124); `ui`, `golden`, `header-home-ui`, `multichain`, `share-ui`, `history-ui`, `deploy-overview-ui`, `sidebar-ui`, `theme-toggle-ui`, `mainnet-default-network` continuam verdes | `analysis-tabs-audit` 131+5 → 136; `gas-tab-ui` 168+2 → 170; `analytics-tab-ui` 123+1 → 124; `app.js` **não foi alterado** |
+
+- **Decisão para você:** fixar `'en-US'` também **no produto** mudaria o que usuários brasileiros veem (de `500.000` para `500,000`); não fiz isso — a correção é só no harness, o comportamento em produção permanece o do host. Se quiser o produto determinístico, é uma mudança de 7 linhas em `app.js`, fora do escopo desta fase.
+- **NÃO rodei em `LC_ALL=C`:** o Node no Windows ignora `LC_ALL`/`LANG` e usa o locale do SO (pt-BR). Como o harness fixa `en-US` por construção, as contagens são idênticas em qualquer locale — a prova em pt-BR (SO) está acima; a prova em `C` não é reproduzível nesta máquina.
 
 ## D. Header mobile
 
