@@ -1,8 +1,13 @@
 # Phase 14 — Backend hardening & anti-regression
 
-Status: in progress. Hardens the new backend (wallet authentication, AI proxy) and builds an anti-regression
+Status: complete. Hardens the new backend (wallet authentication, AI proxy) and builds an anti-regression
 protocol around the whole test chain. Every change is additive and tested; no existing behaviour changes; no test is
 removed or weakened; the generator output (golden) is identical.
+
+> **Phase 14.1 (see `docs/phase14-1.md`) corrects two of the designs below after an external review:** the session
+> GET now accepts a same-origin request without an `Origin` header (B3's `handleSession`), and the rate limit no
+> longer lets a third party block a victim's login (B1: challenge is IP-only, verify counts only failed attempts, the
+> pending cap is 20). Read 14.1 for the current behaviour.
 
 ## Initial HEAD
 

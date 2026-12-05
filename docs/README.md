@@ -29,6 +29,7 @@ these documents is broken.
 
 - [phase14.md](phase14.md) — the phase report (anti-regression protocol, auth, AI proxy).
 - [phase14-threat-model.md](phase14-threat-model.md) — the backend threat model and enable checklist.
+- [phase14-1.md](phase14-1.md) — corrections from an external review (session GET, rate limits, locale, header, CI).
 
 ## By phase (chronological)
 
@@ -92,3 +93,4 @@ these documents is broken.
 - [phase13-2-2-1-security-hardening.md](phase13-2-2-1-security-hardening.md)
 - [phase14.md](phase14.md)
 - [phase14-threat-model.md](phase14-threat-model.md)
+- [phase14-1.md](phase14-1.md)
