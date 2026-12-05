@@ -53,8 +53,8 @@ jobs:
       - name: Install the Playwright browser
         run: npx playwright install --with-deps chromium
         working-directory: tests
-      - name: Run the Node test suites
-        run: npm test
+      - name: Run the Node test suites (with the count ratchet)
+        run: npm run test:ratchet
         working-directory: tests
         env:
           # the ABI playground tests need anvil (installed above); a missing anvil must fail the job, not skip the tests

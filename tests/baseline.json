@@ -9,7 +9,7 @@
   "agent-exec.mjs": 42,
   "flags.mjs": 16,
   "auth-wallet.mjs": 56,
-  "auth-hardening.mjs": 65,
+  "auth-hardening.mjs": 80,
   "multichain.mjs": 930,
   "ui.mjs": 376,
   "ai-chat-ui.mjs": 170,
@@ -60,5 +60,6 @@
   "native-solc-oracle.mjs": 9,
   "headers.mjs": 6,
   "zip.mjs": 15,
-  "docs-links.mjs": 100
+  "docs-links.mjs": 102,
+  "run-all-coverage.mjs": 65
 }

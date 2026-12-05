@@ -23,6 +23,13 @@ const update = process.argv.includes('--update');
 const keepGoing = process.argv.includes('--continue');
 const timeoutMs = parseInt(process.env.RUN_ALL_TIMEOUT_MS, 10) || 600000;
 
+/* `--list` prints the suite file names in order (one per line) and exits; run-all-coverage.mjs uses it to prove
+   these are exactly the steps of scripts.test. */
+if (process.argv.includes('--list')) {
+  console.log(steps.map((s) => s.split(/\s+/)[1]).join('\n'));
+  process.exit(0);
+}
+
 /* Return { passed, failed, total, golden } for a suite's output. The total (passed + failed) is the stable,
    locale-independent check count. golden.mjs prints "N outputs identical to golden". */
 function countsOf(out) {

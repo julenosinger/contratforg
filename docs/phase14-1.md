@@ -45,12 +45,34 @@ is removed or weakened (the `tests/baseline.json` ratchet cannot fall); golden i
 
 ## E. CI
 
-_(a preencher)_
+| Achado | Correção | Teste | Evidência |
+|---|---|---|---|
+| O job `node` chamava `npm test` (sem catraca) e rodava a cadeia uma vez; a catraca do `baseline.json` só existia localmente | O job `node` passa a chamar `npm run test:ratchet` (o `run-all.mjs` executa os mesmos passos e aplica a catraca, sem custo extra); `tests/run-all-coverage.mjs` prova que os passos do run-all são exatamente os de `scripts.test`, na mesma ordem, e entra na cadeia | `run-all-coverage` (65) verde; o diff exato para você copiar está abaixo | `run-all.mjs --list` == `scripts.test` (63 suítes) |
+
+Diff exato para copiar para `.github/workflows/ci.yml` (não editei essa pasta):
+
+```diff
+-      - name: Run the Node test suites
+-        run: npm test
++      - name: Run the Node test suites (with the count ratchet)
++        run: npm run test:ratchet
+```
+
+- Duração total do `run-all` medida: **1479s (~24,6 min)** nesta máquina (Windows, carregada/termicamente estrangulada — o mesmo `run-all` levou 677s/11min na Fase 14 sem carga; `compile-generators` foi de 160s para ~350s apenas por carga). No CI (runner Ubuntu 24.04 limpo) espera-se ~11–13 min; somado aos testes de navegador (~5 min) e golden/zip (~1 min), o `timeout-minutes: 30` do job `node` cobre com folga.
 
 ## F. Docs
 
-_(a preencher)_
+| Achado | Correção | Teste | Evidência |
+|---|---|---|---|
+| Faltava o relatório da fase 14.1 e a atualização dos documentos afetados | `docs/phase14-1.md` (tabela Achado\|Correção\|Teste\|Evidência + decisões); `docs/phase14.md` ganha uma nota de que a 14.1 corrige B1/B3; `docs/phase14-threat-model.md` ganha o caso "bloqueio de login de terceiros" (antes, depois, risco residual); `docs/README.md` indexa a 14.1 | `docs-links.mjs` | 100 links, 0 quebrados |
 
 ## Fora do escopo / achados novos
 
-_(a preencher)_
+- **Locale no produto** (decisão para você, ver seção C): fixar `'en-US'` no `app.js` (7 linhas) mudaria o que usuários
+  brasileiros veem; não fiz.
+- **Três padrões obsoletos no `mutation-check.py`** (herdados da Fase 14, não desta fase): `proxy (Vercel/Cloudflare):
+  client system prompt honoured` e `chat: the client system prompt is honoured` reportam `SKIP` porque os `old` strings
+  (`payload.system`, `msgs.map(...)`) foram refatorados em fases anteriores. O comportamento continua coberto pelo
+  `ai-proxy.mjs`; só os padrões estão velhos.
+- **NÃO rodei:** as mutações de Foundry e Slither (`forge`/`slither` não estão instalados nesta máquina); a prova de
+  locale em `LC_ALL=C` (o Node no Windows ignora `LC_ALL` e usa o locale do SO pt-BR).
