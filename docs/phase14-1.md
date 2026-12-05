@@ -37,7 +37,11 @@ is removed or weakened (the `tests/baseline.json` ratchet cannot fall); golden i
 
 ## D. Header mobile
 
-_(a preencher)_
+| Achado | Correção | Teste | Evidência |
+|---|---|---|---|
+| `header-layout-stability.mjs` falhava em `mobile: large balance` desde `2f3676f` (o CI roda como passo separado e podia estar vermelho) | Diagnóstico: a 320 px, a segunda linha da barra da carteira (`#balanceBadge` 140px + `#themeBtn` 44px + `#connectBtn` "Connected" 102px + gaps 20px = 306px) estoura a `walletbar` de 284px, quebra para uma terceira linha e cresce o header em ~44px. Correção: um `@media (max-width:360px)` que reduz `#balanceBadge` para `max-width:100px` — só no breakpoint afetado, sem tocar desktop/tablet/390px | `header-layout-stability` (com Chromium) e as suítes vizinhas | `header-layout-stability` 155+1 → 156; `header-home-ui` 215, `theme-toggle-ui` 26, `sidebar-ui` 73, `mainnet-default-network` 40, `csp-browser` 11 — todos verdes |
+
+- Nenhuma tolerância foi afrouxada e nenhuma checagem do teste foi removida; a correção é 1 regra CSS aditiva.
 
 ## E. CI
 

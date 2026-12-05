@@ -1167,6 +1167,9 @@ body.light .pg-search{border-color:#8D897D;}
 .light .cc-menulist button{color:#26302B;}
 @media (max-width:900px){.sticky-top .gbar{padding:8px 16px;}.sticky-top .cc-bar{padding:8px 16px;}}
 @media (max-width:640px){.gbar .gbar-left{width:100%;}.gbar .gbar-left .net-banner{flex:1 1 auto;min-width:0;max-width:none;}.sticky-top .gbar .walletbar{width:100%;flex:0 0 auto;margin-left:0;justify-content:space-between;flex-wrap:wrap;}.gbar .walletbar .status{order:1;flex:1 1 100%;max-width:none;min-width:0;}.gbar .walletbar #balanceBadge{order:2;max-width:140px;min-width:0;flex:0 1 auto;}.gbar .walletbar #themeBtn{order:3;width:44px;height:44px;}.gbar .walletbar #connectBtn{order:4;}.cc-actions{width:100%;justify-content:space-between;}.cc-actions .btn-primary{flex:1;justify-content:center;}.cc-menulist{left:0;right:auto;}}
+/* At the narrowest widths a long balance would push the wallet row (badge + theme + Connect button) past the bar and
+   wrap to a third row, growing the header. Cap the badge tighter here only — desktop/tablet/390px are unaffected. */
+@media (max-width:360px){.gbar .walletbar #balanceBadge{max-width:100px;}}
 /* Home */
 .home-hero{padding:26px 28px;margin-bottom:22px;border:1px solid #1F2D28;border-radius:16px;background:linear-gradient(135deg,#0E1715 0%,#0A100E 70%);}
 .home-hero h1{font-size:clamp(28px,4vw,42px);}
