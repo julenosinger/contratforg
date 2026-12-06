@@ -6,7 +6,7 @@ const NETWORKS = {
 
   /* ── MAINNETS ─────────────────────────────────────────────── */
   ethereum: {
-    label:'Ethereum', chainIdHex:'0x1', chainIdDec:1, isMainnet:true,
+    label:'Ethereum', chainIdHex:'0x1', chainIdDec:1, isMainnet:true, vm:'evm', solidityDeploy:true,
     rpc:'https://eth.llamarpc.com', explorer:'https://etherscan.io',
     gasSymbol:'ETH', gasDecimals:18, walletDailyDefault:'0.1',
     usdc:'0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
@@ -16,7 +16,7 @@ const NETWORKS = {
     explorerApi:'https://api.etherscan.io/api',
   },
   polygon: {
-    label:'Polygon', chainIdHex:'0x89', chainIdDec:137, isMainnet:true,
+    label:'Polygon', chainIdHex:'0x89', chainIdDec:137, isMainnet:true, vm:'evm', solidityDeploy:true,
     rpc:'https://polygon.llamarpc.com', explorer:'https://polygonscan.com',
     gasSymbol:'POL', gasDecimals:18, walletDailyDefault:'100',
     usdc:'0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359',
@@ -26,7 +26,7 @@ const NETWORKS = {
     explorerApi:'https://api.polygonscan.com/api',
   },
   base: {
-    label:'Base', chainIdHex:'0x2105', chainIdDec:8453, isMainnet:true,
+    label:'Base', chainIdHex:'0x2105', chainIdDec:8453, isMainnet:true, vm:'evm', solidityDeploy:true,
     rpc:'https://mainnet.base.org', explorer:'https://basescan.org',
     gasSymbol:'ETH', gasDecimals:18, walletDailyDefault:'0.1',
     usdc:'0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
@@ -36,7 +36,7 @@ const NETWORKS = {
     explorerApi:'https://api.basescan.org/api',
   },
   arbitrum: {
-    label:'Arbitrum One', chainIdHex:'0xa4b1', chainIdDec:42161, isMainnet:true,
+    label:'Arbitrum One', chainIdHex:'0xa4b1', chainIdDec:42161, isMainnet:true, vm:'evm', solidityDeploy:true,
     rpc:'https://arb1.arbitrum.io/rpc', explorer:'https://arbiscan.io',
     gasSymbol:'ETH', gasDecimals:18, walletDailyDefault:'0.1',
     usdc:'0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
@@ -46,7 +46,7 @@ const NETWORKS = {
     explorerApi:'https://api.arbiscan.io/api',
   },
   optimism: {
-    label:'Optimism', chainIdHex:'0xa', chainIdDec:10, isMainnet:true,
+    label:'Optimism', chainIdHex:'0xa', chainIdDec:10, isMainnet:true, vm:'evm', solidityDeploy:true,
     rpc:'https://mainnet.optimism.io', explorer:'https://optimistic.etherscan.io',
     gasSymbol:'ETH', gasDecimals:18, walletDailyDefault:'0.1',
     usdc:'0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85',
@@ -56,7 +56,7 @@ const NETWORKS = {
     explorerApi:'https://api-optimistic.etherscan.io/api',
   },
   avalanche: {
-    label:'Avalanche C-Chain', chainIdHex:'0xa86a', chainIdDec:43114, isMainnet:true,
+    label:'Avalanche C-Chain', chainIdHex:'0xa86a', chainIdDec:43114, isMainnet:true, vm:'evm', solidityDeploy:true,
     rpc:'https://api.avax.network/ext/bc/C/rpc', explorer:'https://snowtrace.io',
     gasSymbol:'AVAX', gasDecimals:18, walletDailyDefault:'2',
     usdc:'0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E',
@@ -66,7 +66,7 @@ const NETWORKS = {
     explorerApi:'https://api.snowtrace.io/api',
   },
   bnb: {
-    label:'BNB Chain', chainIdHex:'0x38', chainIdDec:56, isMainnet:true,
+    label:'BNB Chain', chainIdHex:'0x38', chainIdDec:56, isMainnet:true, vm:'evm', solidityDeploy:true,
     rpc:'https://bsc-dataseed.binance.org', explorer:'https://bscscan.com',
     gasSymbol:'BNB', gasDecimals:18, walletDailyDefault:'0.1',
     usdc:'0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d',
@@ -76,7 +76,7 @@ const NETWORKS = {
     explorerApi:'https://api.bscscan.com/api',
   },
   robinhoodMain: {
-    label:'Robinhood Chain', chainIdHex:'0xB61F', chainIdDec:46623, isMainnet:true,
+    label:'Robinhood Chain', chainIdHex:'0xB61F', chainIdDec:46623, isMainnet:true, vm:'evm', solidityDeploy:true,
     rpc:'https://rpc.chain.robinhood.com', explorer:'https://explorer.chain.robinhood.com',
     gasSymbol:'ETH', gasDecimals:18, walletDailyDefault:'0.1',
     usdc:'', eurc:'', usdcDecimals:6,
@@ -84,7 +84,7 @@ const NETWORKS = {
     explorerApi:'',
   },
   arcMain: {
-    label:'Arc Mainnet', chainIdHex:'0x13b2', chainIdDec:5042, isMainnet:true,
+    label:'Arc Mainnet', chainIdHex:'0x13b2', chainIdDec:5042, isMainnet:true, vm:'evm', solidityDeploy:true,
     rpc:'https://rpc.mainnet.arc.io', explorer:'https://explorer.arc.io',
     gasSymbol:'USDC', gasDecimals:18, walletDailyDefault:'100',
     usdc:'0x3600000000000000000000000000000000000000',
@@ -96,7 +96,7 @@ const NETWORKS = {
 
   /* ── TESTNETS ─────────────────────────────────────────────── */
   arc: {
-    label:'Arc Testnet', chainIdHex:'0x4cef52', chainIdDec:5042002, isMainnet:false,
+    label:'Arc Testnet', chainIdHex:'0x4cef52', chainIdDec:5042002, isMainnet:false, vm:'evm', solidityDeploy:true,
     rpc:'https://rpc.testnet.arc.io', explorer:'https://explorer.testnet.arc.io',
     gasSymbol:'USDC', gasDecimals:18, walletDailyDefault:'100',
     usdc:'0x3600000000000000000000000000000000000000',
@@ -106,7 +106,7 @@ const NETWORKS = {
     explorerApi:'',
   },
   robinhood: {
-    label:'Robinhood Testnet', chainIdHex:'0xB626', chainIdDec:46630, isMainnet:false,
+    label:'Robinhood Testnet', chainIdHex:'0xB626', chainIdDec:46630, isMainnet:false, vm:'evm', solidityDeploy:true,
     rpc:'https://rpc.testnet.chain.robinhood.com', explorer:'https://explorer.testnet.chain.robinhood.com',
     gasSymbol:'ETH', gasDecimals:18, walletDailyDefault:'0.1',
     usdc:'', eurc:'', usdcDecimals:6,
@@ -114,7 +114,7 @@ const NETWORKS = {
     explorerApi:'',
   },
   sepolia: {
-    label:'Ethereum Sepolia', chainIdHex:'0xaa36a7', chainIdDec:11155111, isMainnet:false,
+    label:'Ethereum Sepolia', chainIdHex:'0xaa36a7', chainIdDec:11155111, isMainnet:false, vm:'evm', solidityDeploy:true,
     rpc:'https://rpc.sepolia.org', explorer:'https://sepolia.etherscan.io',
     gasSymbol:'ETH', gasDecimals:18, walletDailyDefault:'0.1',
     usdc:'0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238',
@@ -124,7 +124,7 @@ const NETWORKS = {
     explorerApi:'https://api-sepolia.etherscan.io/api',
   },
   amoy: {
-    label:'Polygon Amoy', chainIdHex:'0x13882', chainIdDec:80002, isMainnet:false,
+    label:'Polygon Amoy', chainIdHex:'0x13882', chainIdDec:80002, isMainnet:false, vm:'evm', solidityDeploy:true,
     rpc:'https://rpc-amoy.polygon.technology', explorer:'https://amoy.polygonscan.com',
     gasSymbol:'POL', gasDecimals:18, walletDailyDefault:'100',
     usdc:'0x41E94Eb019C0762f9Bfcf9Fb1E58725BfB0e7582', eurc:'',
@@ -133,7 +133,7 @@ const NETWORKS = {
     explorerApi:'https://api-amoy.polygonscan.com/api',
   },
   basesep: {
-    label:'Base Sepolia', chainIdHex:'0x14a34', chainIdDec:84532, isMainnet:false,
+    label:'Base Sepolia', chainIdHex:'0x14a34', chainIdDec:84532, isMainnet:false, vm:'evm', solidityDeploy:true,
     rpc:'https://sepolia.base.org', explorer:'https://sepolia.basescan.org',
     gasSymbol:'ETH', gasDecimals:18, walletDailyDefault:'0.1',
     usdc:'0x036CbD53842c5426634e7929541eC2318f3dCF7e', eurc:'',
@@ -142,7 +142,7 @@ const NETWORKS = {
     explorerApi:'https://api-sepolia.basescan.org/api',
   },
   arbsep: {
-    label:'Arbitrum Sepolia', chainIdHex:'0x66eee', chainIdDec:421614, isMainnet:false,
+    label:'Arbitrum Sepolia', chainIdHex:'0x66eee', chainIdDec:421614, isMainnet:false, vm:'evm', solidityDeploy:true,
     rpc:'https://sepolia-rollup.arbitrum.io/rpc', explorer:'https://sepolia.arbiscan.io',
     gasSymbol:'ETH', gasDecimals:18, walletDailyDefault:'0.1',
     usdc:'0x75faf114eafb1BDbe2F0316DF893fd58CE46AA4d', eurc:'',
@@ -151,7 +151,7 @@ const NETWORKS = {
     explorerApi:'https://api-sepolia.arbiscan.io/api',
   },
   opsep: {
-    label:'Optimism Sepolia', chainIdHex:'0xaa37dc', chainIdDec:11155420, isMainnet:false,
+    label:'Optimism Sepolia', chainIdHex:'0xaa37dc', chainIdDec:11155420, isMainnet:false, vm:'evm', solidityDeploy:true,
     rpc:'https://sepolia.optimism.io', explorer:'https://sepolia-optimism.etherscan.io',
     gasSymbol:'ETH', gasDecimals:18, walletDailyDefault:'0.1',
     usdc:'0x5fd84259d66Cd46123540766Be93DFE6D43130D7', eurc:'',
@@ -160,30 +160,49 @@ const NETWORKS = {
     explorerApi:'https://api-sepolia-optimistic.etherscan.io/api',
   },
   genlayerStudio: {
-    label:'GenLayer Studionet', chainIdHex:'0xF22F', chainIdDec:61999, isMainnet:false,
+    label:'GenLayer Studionet', chainIdHex:'0xF22F', chainIdDec:61999, isMainnet:false, vm:'genvm-sim', solidityDeploy:false,
     rpc:'https://studio.genlayer.com/api', explorer:'https://explorer-studio.genlayer.com',
     gasSymbol:'GEN', gasDecimals:18, walletDailyDefault:'10',
     usdc:'', eurc:'', usdcDecimals:6,
     cctp:{ tokenMessenger:'', messageTransmitter:'' },
     explorerApi:'',
+    solidityVerifiedEvidence:'',
+    note:'GenLayer Studio is a simulator for Python Intelligent Contracts; Solidity deploy is not supported here. Use GenLayer Clarke (testnet).',
   },
   genlayerStudioDev: {
-    label:'GenLayer Studio Dev', chainIdHex:'0xF22D', chainIdDec:61997, isMainnet:false,
+    label:'GenLayer Studio Dev', chainIdHex:'0xF22D', chainIdDec:61997, isMainnet:false, vm:'genvm-sim', solidityDeploy:false,
     rpc:'https://studio-dev.genlayer.com/api', explorer:'https://explorer-studio-dev.genlayer.com',
     gasSymbol:'GEN', gasDecimals:18, walletDailyDefault:'10',
     usdc:'', eurc:'', usdcDecimals:6,
     cctp:{ tokenMessenger:'', messageTransmitter:'' },
     explorerApi:'',
+    solidityVerifiedEvidence:'',
+    note:'GenLayer Studio is a simulator for Python Intelligent Contracts; Solidity deploy is not supported here. Use GenLayer Clarke (testnet).',
   },
   genlayerClarke: {
-    label:'GenLayer Clarke (Testnet)', chainIdHex:'0x107D', chainIdDec:4221, isMainnet:false,
+    label:'GenLayer Clarke (Testnet)', chainIdHex:'0x107D', chainIdDec:4221, isMainnet:false, vm:'evm', solidityDeploy:true, chainIdAmbiguous:true,
     rpc:'https://rpc.testnet-chain.genlayer.com', explorer:'https://scan.testnet-chain.genlayer.com',
     gasSymbol:'GEN', gasDecimals:18, walletDailyDefault:'10',
     usdc:'', eurc:'', usdcDecimals:6,
     cctp:{ tokenMessenger:'', messageTransmitter:'' },
     explorerApi:'',
+    solidityVerifiedEvidence:'',
   },
 };
+
+/* ---- Network capability model (Phase 15) ---- */
+/* A network can deploy Solidity bytecode unless it is a GenVM simulator (Python Intelligent Contracts, no EVM). The
+   default is deployable: only networks with vm 'genvm-sim' or solidityDeploy:false are refused. */
+function netSolidityDeployOk(key){
+  const n = NETWORKS[key];
+  if(!n) return false;
+  return !(n.vm === 'genvm-sim' || n.solidityDeploy === false);
+}
+/* The reason shown in the deploy panel (English, the UI language), falling back to a generic sentence. */
+function netSolidityDeployReason(key){
+  const n = NETWORKS[key];
+  return (n && n.note) || 'Solidity deploy is not supported on this network.';
+}
 
 let activeNetwork = 'arcMain';
 let provider=null, signer=null, account=null;
@@ -3627,6 +3646,10 @@ async function compileAndDeploy(){
   deployInFlight = true;                    // acquired synchronously, before the first await (the maturity gate)
   const op = deployOpSnapshot();            // the intent at click time
   try{
+    if(!netSolidityDeployOk(activeNetwork)){
+      logConsole('err','Deploy blocked. ' + netSolidityDeployReason(activeNetwork));
+      return;
+    }
     if(!pendingSource.code){ logConsole('err','Generate a contract first.'); return; }
     if(!signer){ logConsole('err','Connect your wallet first.'); return; }
     const draftReason = reqBlockReason();   // on every network: a draft is never compiled or deployed
@@ -3736,6 +3759,11 @@ async function compilePending(explicitTarget){
 
 /* Sends the deployment (constructor values already validated) on network netKey. */
 async function deployCompiled(compiled, ctorValues, netKey){
+  // Central Solidity-deploy guard: every deploy path funnels here. A GenVM simulator (Studionet/Studio Dev) runs
+  // Python Intelligent Contracts, not an EVM, so no Solidity bytecode can be deployed there.
+  if(!netSolidityDeployOk(netKey)){
+    throw new Error('Deploy blocked: ' + netSolidityDeployReason(netKey));
+  }
   // Last line of defence: whatever path got here, a mainnet needs the maturity check to have been confirmed for this exact source.
   if(NETWORKS[netKey].isMainnet && !matIsApproved(compiled.sourceHash, netKey)){
     throw new Error('Mainnet deploy blocked: the maturity check was not confirmed for this contract on '+NETWORKS[netKey].label+'.');
@@ -6140,6 +6168,8 @@ function dplRead(){
     level: code && typeof matInfo === 'function' ? matInfo(ps.template).level : '',
     block: code && typeof reqBlockReason === 'function' ? reqBlockReason() : '',
     sameDeployer: sameDeployer ? sameDeployer.label : '',
+    netDeployOk: net ? netSolidityDeployOk(activeNetwork) : true,
+    netDeployReason: net ? netSolidityDeployReason(activeNetwork) : '',
     version: (document.getElementById('solcVersion') || {}).value || '',
     dmode: (typeof MC_MODES !== 'undefined' && typeof multichainMode !== 'undefined' && MC_MODES[multichainMode]) ? MC_MODES[multichainMode].label : '',
     mdOn: typeof mdVisible === 'function' && mdVisible(), sel,
@@ -6156,6 +6186,15 @@ function dplRender(){
   const v = dplRead();
   list.textContent = ''; prog.textContent = '';
   const net = v.net, isMain = !!(net && net.isMainnet), blocked = !!(v.block || v.sameDeployer);
+  // A GenVM simulator cannot deploy Solidity bytecode: disable the deploy button (copy/download stay enabled) and say why.
+  const btnD = document.getElementById('btnCompileDeploy');
+  if(btnD){
+    const draft = !!v.block;
+    btnD.disabled = draft || !v.netDeployOk;
+    if(!v.netDeployOk) btnD.title = v.netDeployReason;
+    else if(draft) btnD.title = v.block;
+    else btnD.removeAttribute('title');
+  }
   const row = CFBuilder.rowWriter(list);
   /* header strip */
   const head = document.getElementById('dplHead');
@@ -6192,6 +6231,7 @@ function dplRender(){
   }
   row('Compiler', v.version ? 'solc ' + v.version : 'Unknown', v.version ? 'ok' : 'bad', 'Compiled in the browser');
   CFBuilder.networkRow(row, net);
+  if(v.code && net && !v.netDeployOk) row('Solidity deploy', 'Not supported', 'bad', v.netDeployReason);
   row('Deployment Mode', v.dmode || 'Unknown', v.dmode ? 'ok' : 'bad');
   if(v.mdOn){
     if(!v.sel.length) row('Multi-deploy', 'No network selected', 'missing', 'Pick the networks in the panel');
@@ -6218,7 +6258,8 @@ function dplRender(){
     else item('ok', 'Contract source is ready.');
     if(v.code && !blocked) item(v.argProblem ? 'bad' : 'ok', v.args.length ? (v.argProblem ? 'Constructor: ' + v.argProblem + '.' : 'Constructor arguments are valid.') : 'No constructor arguments.');
     item(v.wallet ? 'ok' : 'warn', v.wallet ? 'Wallet connected.' : 'Connect your wallet to deploy.');
-    if(v.code && net) item(isMain ? (approved ? 'ok' : 'warn') : 'ok', isMain ? (approved ? 'Mainnet: the maturity confirmation is given for this source.' : 'Mainnet: the maturity confirmation is asked when you press Compile and deploy.') : 'Testnet deployment (no maturity approval).');
+    if(v.code && net && !v.netDeployOk) item('bad', v.netDeployReason);
+    if(v.code && net && v.netDeployOk) item(isMain ? (approved ? 'ok' : 'warn') : 'ok', isMain ? (approved ? 'Mainnet: the maturity confirmation is given for this source.' : 'Mainnet: the maturity confirmation is asked when you press Compile and deploy.') : 'Testnet deployment (no maturity approval).');
   }
   /* progress */
   const step = CFBuilder.stepWriter(prog);

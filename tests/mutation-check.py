@@ -147,6 +147,11 @@ M=[
   ('auth: cleanup loses its LIMIT (full scan)','functions/api/auth/_auth.mjs',"expires_at <= ?1 LIMIT ?2","expires_at <= ?1",'auth-hardening.mjs'),
   # ---- phase 14: agent/billing lock (detected by tests/flags.mjs)
   ('flags: the agent FLAG is turned on','contractforge-deploy/agent-exec.js',"const FLAG = false;","const FLAG = true;",'flags.mjs'),
+  # ---- phase 15: GenLayer honesty/security (detected by tests/genlayer-networks.mjs)
+  ('genlayer: deploy allowed on Studionet','contractforge-deploy/app.js',"chainIdDec:61999, isMainnet:false, vm:'genvm-sim', solidityDeploy:false,","chainIdDec:61999, isMainnet:false, vm:'evm', solidityDeploy:true,",'genlayer-networks.mjs'),
+  ('genlayer: the guard is opened without evidence (Studio Dev)','contractforge-deploy/app.js',"chainIdDec:61997, isMainnet:false, vm:'genvm-sim', solidityDeploy:false,","chainIdDec:61997, isMainnet:false, vm:'evm', solidityDeploy:true,",'genlayer-networks.mjs'),
+  ('genlayer: the deploy guard is removed from deployCompiled','contractforge-deploy/app.js',"  if(!netSolidityDeployOk(netKey)){\n    throw new Error('Deploy blocked: ' + netSolidityDeployReason(netKey));\n  }","  // deploy guard removed",'genlayer-networks.mjs'),
+  ('genlayer: the single-deploy guard is removed from compileAndDeploy','contractforge-deploy/app.js',"    if(!netSolidityDeployOk(activeNetwork)){\n      logConsole('err','Deploy blocked. ' + netSolidityDeployReason(activeNetwork));\n      return;\n    }","    // single-deploy guard removed",'genlayer-networks.mjs'),
 ]
 if '--self-test' in sys.argv:
     # a harmless edit (a comment) that no test should notice: the run has to report it and exit 1

@@ -33,6 +33,7 @@
   "theme-toggle-ui.mjs": 26,
   "sidebar-ui.mjs": 73,
   "mainnet-default-network.mjs": 40,
+  "genlayer-networks.mjs": 95,
   "analysis-tabs-audit.mjs": 136,
   "overview-views-snapshot.mjs": 67,
   "tests-tab-ui.mjs": 92,
