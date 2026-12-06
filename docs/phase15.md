@@ -20,7 +20,9 @@ golden identical; no new CSP host; nothing changes for non-GenLayer networks.
 
 ## B. Carteira e chain 4221
 
-_(a preencher)_
+| Achado | Correção | Teste | Evidência |
+|---|---|---|---|
+| Clarke e Bradbury compartilham chain 4221, RPC e saldos GEN; uma carteira pode ter 4221 apontando para a antiga chain zkSync | Para redes `chainIdAmbiguous`, depois de trocar/adicionar a rede (`chainChanged`/`switchWalletNetwork`) o app compara o hash do bloco gênese (`eth_getBlockByNumber 0x0`) lido pelo provider da carteira com o lido pelo RPC do app; divergente → bloqueia o deploy com instrução para corrigir o RPC na carteira; se o RPC do app falhar → avisa sem bloquear. Só redes marcadas; nada muda nas outras | `tests/genlayer-networks.mjs` §8/§9 (102 no total): gênese igual, divergente, falha do RPC, bloqueio no `deployCompiled`, rede não-ambígua nunca checada, 4902 (adiciona a chain) e troca recusada (4001) | `genlayer-networks` 95 → 102; mutação "gênese divergente aceita" detectada |
 
 ## C. Sonda sem chave e sem gasto
 

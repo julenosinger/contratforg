@@ -499,6 +499,7 @@ function registerWalletEvents(){
     signer   = provider.getSigner();
     if(account) setWalletConnected(account);
     await refreshBalance();
+    await checkChainGenesis(activeNetwork);
     const netLabel = match ? NETWORKS[match].label : 'chainId '+chainId;
     const isMain   = match ? NETWORKS[match].isMainnet : false;
     logConsole(isMain?'warn':'ok','Network changed → '+netLabel+(isMain?' (MAINNET — real funds)':''));
@@ -545,12 +546,56 @@ async function switchWalletNetwork(){
   provider = new ethers.providers.Web3Provider(window.ethereum, 'any');
   signer   = provider.getSigner();
   await refreshBalance();
+  await checkChainGenesis(activeNetwork);
 }
 
 const ERC20_BALANCE_ABI = [
   'function balanceOf(address) view returns (uint256)',
   'function decimals() view returns (uint8)'
 ];
+
+/* ---- Phase 15: chain-ambiguous networks (Clarke shares chain ID 4221 with a legacy zkSync entry) ---- */
+/* The last genesis check result for the active ambiguous network, or null when none applies. */
+let chainGenesisState = null;
+
+/* Read the genesis block hash (eth_getBlockByNumber 0x0) from a JSON-RPC URL. Returns null when it cannot be read. */
+async function appGenesisHash(rpc){
+  try{
+    const resp = await fetch(rpc, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc:'2.0', id:1, method:'eth_getBlockByNumber', params:['0x0', false] }) });
+    const j = await resp.json();
+    const hash = j && j.result && j.result.hash;
+    return (typeof hash === 'string' && /^0x[0-9a-fA-F]{64}$/.test(hash)) ? hash : null;
+  }catch(_){ return null; }
+}
+
+/* Compare the wallet's genesis hash with the app's RPC for a chain-ambiguous network. Divergence (a legacy zkSync
+   entry or a wrong RPC) blocks deploy; an unreachable app RPC warns without blocking. Only marked networks. */
+async function checkChainGenesis(key){
+  const net = NETWORKS[key];
+  chainGenesisState = null;
+  if(!net || !net.chainIdAmbiguous) return;
+  const appHash = await appGenesisHash(net.rpc);
+  if(appHash === null){
+    chainGenesisState = { key, status:'unknown', detail:'Could not read the genesis hash from '+net.rpc+'. Deploy is not blocked, but make sure the wallet is on the correct network.' };
+    logConsole('warn','Chain check: ' + chainGenesisState.detail);
+    return;
+  }
+  let walletHash = null;
+  try{
+    const block = provider ? await provider.getBlock(0) : null;
+    walletHash = block && block.hash ? String(block.hash) : null;
+  }catch(_){ /* wallet read failed */ }
+  if(!walletHash){
+    chainGenesisState = { key, status:'unknown', detail:'Could not read the wallet\'s genesis hash. Deploy is not blocked.' };
+    return;
+  }
+  if(walletHash.toLowerCase() !== appHash.toLowerCase()){
+    chainGenesisState = { key, status:'mismatch', detail:'The wallet is on a different network that shares chain ID '+net.chainIdDec+' (the legacy zkSync entry). Fix the RPC URL of the network in your wallet to '+net.rpc+' and try again.' };
+    logConsole('err','Chain check: ' + chainGenesisState.detail);
+    return;
+  }
+  chainGenesisState = { key, status:'ok', detail:'' };
+}
 
 async function refreshBalance(){
   if(!provider || !account) return;
@@ -3646,8 +3691,13 @@ async function compileAndDeploy(){
   deployInFlight = true;                    // acquired synchronously, before the first await (the maturity gate)
   const op = deployOpSnapshot();            // the intent at click time
   try{
+    await checkChainGenesis(activeNetwork);   // fresh genesis check for a chain-ambiguous network before deploy
     if(!netSolidityDeployOk(activeNetwork)){
       logConsole('err','Deploy blocked. ' + netSolidityDeployReason(activeNetwork));
+      return;
+    }
+    if(chainGenesisState && chainGenesisState.key === activeNetwork && chainGenesisState.status === 'mismatch'){
+      logConsole('err','Deploy blocked. ' + chainGenesisState.detail);
       return;
     }
     if(!pendingSource.code){ logConsole('err','Generate a contract first.'); return; }
@@ -3763,6 +3813,10 @@ async function deployCompiled(compiled, ctorValues, netKey){
   // Python Intelligent Contracts, not an EVM, so no Solidity bytecode can be deployed there.
   if(!netSolidityDeployOk(netKey)){
     throw new Error('Deploy blocked: ' + netSolidityDeployReason(netKey));
+  }
+  // A chain-ambiguous network (Clarke shares 4221 with a legacy zkSync entry) must have a matching genesis hash.
+  if(chainGenesisState && chainGenesisState.key === netKey && chainGenesisState.status === 'mismatch'){
+    throw new Error('Deploy blocked: ' + chainGenesisState.detail);
   }
   // Last line of defence: whatever path got here, a mainnet needs the maturity check to have been confirmed for this exact source.
   if(NETWORKS[netKey].isMainnet && !matIsApproved(compiled.sourceHash, netKey)){

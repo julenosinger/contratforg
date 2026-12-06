@@ -152,6 +152,7 @@ M=[
   ('genlayer: the guard is opened without evidence (Studio Dev)','contractforge-deploy/app.js',"chainIdDec:61997, isMainnet:false, vm:'genvm-sim', solidityDeploy:false,","chainIdDec:61997, isMainnet:false, vm:'evm', solidityDeploy:true,",'genlayer-networks.mjs'),
   ('genlayer: the deploy guard is removed from deployCompiled','contractforge-deploy/app.js',"  if(!netSolidityDeployOk(netKey)){\n    throw new Error('Deploy blocked: ' + netSolidityDeployReason(netKey));\n  }","  // deploy guard removed",'genlayer-networks.mjs'),
   ('genlayer: the single-deploy guard is removed from compileAndDeploy','contractforge-deploy/app.js',"    if(!netSolidityDeployOk(activeNetwork)){\n      logConsole('err','Deploy blocked. ' + netSolidityDeployReason(activeNetwork));\n      return;\n    }","    // single-deploy guard removed",'genlayer-networks.mjs'),
+  ('genlayer: a divergent genesis is accepted','contractforge-deploy/app.js',"  if(walletHash.toLowerCase() !== appHash.toLowerCase()){","  if(false){",'genlayer-networks.mjs'),
 ]
 if '--self-test' in sys.argv:
     # a harmless edit (a comment) that no test should notice: the run has to report it and exit 1

@@ -121,5 +121,58 @@ const FROZEN = {
   eq(ev("document.getElementById('btnCompileDeploy').disabled"), false, t + 'the deploy button is enabled again on a normal network');
 }
 
+/* ---- 8. chain-ambiguous (Clarke): the genesis-hash check ---- */
+{
+  const t = 'chain genesis: ';
+  const G = '0x' + 'a'.repeat(64), O = '0x' + 'b'.repeat(64);
+
+  // equal genesis -> ok
+  ev(`fetch = async () => ({ json: async () => ({ result: { hash: '${G}' } }) });`);
+  ev(`provider = { getBlock: async () => ({ hash: '${G}' }) };`);
+  await ev("checkChainGenesis('genlayerClarke')");
+  eq(ev('chainGenesisState.status'), 'ok', t + 'equal genesis -> ok');
+
+  // divergent genesis -> mismatch
+  ev(`provider = { getBlock: async () => ({ hash: '${O}' }) };`);
+  await ev("checkChainGenesis('genlayerClarke')");
+  eq(ev('chainGenesisState.status'), 'mismatch', t + 'divergent genesis -> mismatch');
+
+  // app RPC fails -> unknown (warn, not block)
+  ev(`fetch = async () => { throw new Error('down'); };`);
+  await ev("checkChainGenesis('genlayerClarke')");
+  eq(ev('chainGenesisState.status'), 'unknown', t + 'app RPC fails -> unknown (warn, not blocked)');
+
+  // a mismatch blocks deployCompiled
+  ev(`chainGenesisState = { key: 'genlayerClarke', status: 'mismatch', detail: 'd' };`);
+  let msg = '';
+  try { await ev("deployCompiled({ abi: [], bytecode: '0x' }, [], 'genlayerClarke')"); } catch (e) { msg = String(e.message || e); }
+  ok(/Deploy blocked/.test(msg), t + 'deployCompiled blocks on a genesis mismatch', msg);
+  ev('chainGenesisState = null;');
+
+  // non-ambiguous networks are never checked
+  let called = false;
+  ev("fetch = async () => { called = true; return { json: async () => ({ result: {} }) }; };");
+  await ev("checkChainGenesis('sepolia')");
+  eq(ev('chainGenesisState'), null, t + 'a non-ambiguous network is never checked');
+}
+
+/* ---- 9. wallet switch on an ambiguous network: 4902 add-chain and user rejection ---- */
+{
+  const t = 'wallet switch: ';
+  ev("activeNetwork = 'genlayerClarke'; account = '0xabc';");
+  ev("ethers.providers.Web3Provider = function(){ return { getSigner: () => ({}), getBlock: async () => ({ hash: '0x' + 'a'.repeat(64) }) }; };");
+  ev(`fetch = async () => ({ json: async () => ({ result: { hash: '0x' + 'a'.repeat(64) } }) });`);
+
+  // 4902 -> the app adds the chain automatically
+  ev("window.__calls = []; window.ethereum = { request: async (r) => { window.__calls.push(r.method); if (r.method === 'wallet_switchEthereumChain') { const e = new Error('not added'); e.code = 4902; throw e; } return null; } };");
+  await ev('switchWalletNetwork()');
+  eq(ev("window.__calls.join(',')"), 'wallet_switchEthereumChain,wallet_addEthereumChain', t + '4902 falls back to adding the chain');
+
+  // 4001 (rejected) -> no add, no crash
+  ev("window.__calls = []; window.ethereum = { request: async (r) => { window.__calls.push(r.method); const e = new Error('rejected'); e.code = 4001; throw e; } };");
+  await ev('switchWalletNetwork()');
+  eq(ev("window.__calls.join(',')"), 'wallet_switchEthereumChain', t + 'a rejected switch does not add the chain');
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
