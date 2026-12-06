@@ -61,6 +61,6 @@
   "native-solc-oracle.mjs": 9,
   "headers.mjs": 6,
   "zip.mjs": 15,
-  "docs-links.mjs": 102,
+  "docs-links.mjs": 108,
   "run-all-coverage.mjs": 65
 }

@@ -26,20 +26,36 @@ golden identical; no new CSP host; nothing changes for non-GenLayer networks.
 
 ## C. Sonda sem chave e sem gasto
 
-_(a preencher)_
+| Achado | Correção | Teste | Evidência |
+|---|---|---|---|
+| Faltava verificar, de forma independente e sem chave, o que cada rede GenLayer realmente responde | `scripts/genlayer-probe.mjs` (só leitura, sem chave): para cada rede faz `eth_chainId`, `net_version`, `eth_blockNumber`, o hash do gênese e um `eth_call` de criação (sem `to`) com o bytecode de um contrato mínimo compilado pelo soljson vendido em `paris`/`shanghai`/`cancun`; sem rede imprime "NÃO rodei a sonda" e sai 0 | rodada com rede disponível | Studionet/Studio Dev: gênese `0x0000…0000` (simulador) e `eth_call` aceito; Clarke: gênese real `0x17d89764…` e devolve o bytecode implantado `0x6080…` — resultado colado em `docs/genlayer-networks.md` |
 
 ## D. Deploy real na Clarke (manual)
 
-_(a preencher)_
+| Achado | Correção | Teste | Evidência |
+|---|---|---|---|
+| A claim de que Clarke é EVM ainda não tinha validação real | `docs/genlayer-clarke-validation.md` (passo a passo com faucet, carteira descartável e o que registrar) + `scripts/clarke-smoke.mjs` (lê a chave só de `GENLAYER_PRIVATE_KEY`, recusa mainnet/chainId ≠ 4221, confere saldo e RPC) | **NÃO rodei** o deploy real (executado por você) nem o smoke | o smoke recusa chave fora do ambiente e não é executado por este agente |
 
 ## E. Verdade na documentação
 
-_(a preencher)_
+| Achado | Correção | Teste | Evidência |
+|---|---|---|---|
+| README/multichain/descrições chamavam as três de "Arbitrum Orbit L2" | `README.md` corrigido (Studionet/Studio Dev são simuladores GenVM; só Clarke/Bradbury é EVM); `docs/genlayer-networks.md` criado (tabela, fontes com URL/data, o que ficou não verificado, resultado da sonda, runbook, como abrir a guarda); `docs/README.md` indexa os novos docs | `docs-links.mjs` | 108 links, 0 quebrados |
+
+- `docs/multichain.md` **não tem** menção a GenLayer (nada a corrigir).
 
 ## F. Header (pendência da 14.1)
 
-_(a preencher)_
+| Achado | Correção | Teste | Evidência |
+|---|---|---|---|
+| `header-layout-stability.mjs` testava só 320/390/640 em mobile; 360, 375 e 412 ficavam de fora | Adicionados `mobile-412`, `mobile-375` e `mobile-360` aos viewports do teste; a correção CSS da 14.1 (`@media (max-width:360px)` no `#balanceBadge`) cobre 360, e 375/412 passam sem CSS extra | `header-layout-stability` com Chromium | 156 → **186** (0 falhas), sem afrouxar o teste |
 
 ## Fora do escopo / achados novos
 
-_(a preencher)_
+- **A sonda confirmou a correção:** os dois Studio têm gênese `0x0000…0000` (simulador) e Clarke tem gênese real
+  `0x17d89764…`; os três aceitam `eth_call` de criação, mas só Clarke devolve o bytecode implantado (`0x6080…`).
+- **Não verificado:** explorers das redes Studio (`explorer-studio*.genlayer.com`) e o nome "Studio Dev" vs
+  "Studio Next".
+- **NÃO rodei:** o deploy real na Clarke (item D, executado por você); `scripts/clarke-smoke.mjs`; as mutações de
+  Foundry e Slither (sem `forge`/`slither`); o `mutation-check.py` completo (máquina lenta — as guardas de GenLayer
+  foram verificadas por mutação manual e pelo `genlayer-networks.mjs`).

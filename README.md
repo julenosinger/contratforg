@@ -37,7 +37,7 @@ Lidas de `NETWORKS` em `contractforge-deploy/app.js`.
 
 Nem todas têm USDC, CCTP ou verificação no explorer; veja `docs/multichain.md`.
 
-As redes GenLayer usam o gas token **GEN** (18 decimals). A **GenLayer Clarke (Testnet)** é a testnet pública recomendada (GenLayer Chain, Arbitrum Orbit L2); Bradbury compartilha o mesmo chain ID 4221 — para Solidity/EVM é a mesma rede.
+As redes GenLayer usam o gas token **GEN** (18 decimals). **GenLayer Studionet** e **GenLayer Studio Dev** são **simuladores** que executam Intelligent Contracts em Python no GenVM (não são EVM — deploy de Solidity não é suportado lá). Só a **GenLayer Clarke (Testnet)** é uma L2 Arbitrum Orbit (EVM), e é a testnet pública recomendada para Solidity; Bradbury compartilha o chain ID 4221. Veja `docs/genlayer-networks.md`.
 
 ## Rodar localmente
 

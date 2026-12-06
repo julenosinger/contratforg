@@ -31,6 +31,12 @@ these documents is broken.
 - [phase14-threat-model.md](phase14-threat-model.md) — the backend threat model and enable checklist.
 - [phase14-1.md](phase14-1.md) — corrections from an external review (session GET, rate limits, locale, header, CI).
 
+### Phase 15 (GenLayer honesty & security)
+
+- [phase15.md](phase15.md) — the phase report (capability model, genesis check, probe, docs).
+- [genlayer-networks.md](genlayer-networks.md) — truth table, sources, probe result and the evidence runbook.
+- [genlayer-clarke-validation.md](genlayer-clarke-validation.md) — the manual Clarke deploy validation steps.
+
 ## By phase (chronological)
 
 - [phase4.md](phase4.md) — AMM with factory, NFT and MultiSend.
@@ -94,3 +100,6 @@ these documents is broken.
 - [phase14.md](phase14.md)
 - [phase14-threat-model.md](phase14-threat-model.md)
 - [phase14-1.md](phase14-1.md)
+- [phase15.md](phase15.md)
+- [genlayer-networks.md](genlayer-networks.md)
+- [genlayer-clarke-validation.md](genlayer-clarke-validation.md)

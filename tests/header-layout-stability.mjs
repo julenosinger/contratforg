@@ -61,7 +61,7 @@ const SNAP = ["#globalBar", "#netBanner", "#gbarMode", "#currentContract", "#sec
 
 let page;   // the current page, set per viewport
 
-for (const [name, vp] of [['desktop-1920', { width: 1920, height: 900 }], ['desktop-1440', { width: 1440, height: 900 }], ['desktop-1280', { width: 1280, height: 900 }], ['desktop-1024', { width: 1024, height: 900 }], ['tablet-900', { width: 900, height: 1000 }], ['tablet-768', { width: 768, height: 1000 }], ['mobile-640', { width: 640, height: 900 }], ['mobile-390', { width: 390, height: 844 }], ['mobile-320', { width: 320, height: 700 }]]) {
+for (const [name, vp] of [['desktop-1920', { width: 1920, height: 900 }], ['desktop-1440', { width: 1440, height: 900 }], ['desktop-1280', { width: 1280, height: 900 }], ['desktop-1024', { width: 1024, height: 900 }], ['tablet-900', { width: 900, height: 1000 }], ['tablet-768', { width: 768, height: 1000 }], ['mobile-640', { width: 640, height: 900 }], ['mobile-412', { width: 412, height: 900 }], ['mobile-390', { width: 390, height: 844 }], ['mobile-375', { width: 375, height: 812 }], ['mobile-360', { width: 360, height: 800 }], ['mobile-320', { width: 320, height: 700 }]]) {
   const isMobile = name.startsWith('mobile-');
   const ctx = await browser.newContext({ viewport: vp, hasTouch: isMobile, isMobile });
   page = await ctx.newPage();
