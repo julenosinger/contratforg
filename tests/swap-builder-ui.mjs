@@ -62,6 +62,27 @@ const ADDR_A = '0x' + 'a'.repeat(40), ADDR_B = '0x' + 'b'.repeat(40);
     const source = ev('pendingSource.code');
     ok(source.includes('Elysium Testnet (chainId 99801)') && source.includes(ADDR_A) && source.includes(ADDR_B), kind + ': network and both custom tokens');
   }
+  ev("netFilter='mainnet'; renderNetBar()");
+  const main = () => [...d.querySelectorAll('#netbar .netbtn')].find(b=>b.textContent.includes('Elysium Mainnet'));
+  ok(main().textContent.includes('LIVE'), 'Elysium mainnet is visibly marked LIVE');
+  main().click(); await tick();
+  ok(d.getElementById('switchConfirm').textContent.includes('real HYPE'), 'warn about real HYPE');
+  d.getElementById('scCancel').click(); await tick();
+  eq(ev('activeNetwork'),'elysium','cancelling stays on testnet');
+  main().click(); await tick(); d.getElementById('scOk').click(); await tick();
+  eq(ev('activeNetwork'),'elysiumMain','confirmed mainnet');
+  eq(ev("cctpV2('elysiumMain')"),null,'no unverified bridge settings');
+  eq([ev('swbRead().tokenA'),ev('swbRead().tokenB')],['',''],'no testnet tokens on mainnet');
+  ok(ev('reqBlockReason()').includes('Elysium Testnet') && d.getElementById('btnCompileDeploy').disabled,'fixed testnet swap blocked on mainnet');
+  ok(d.getElementById('swbPairNote').textContent.includes('99901'),'mainnet token guidance');
+  a.set('swap_tokenA', ADDR_B); a.set('swap_tokenB', ADDR_A);
+  for (const kind of ['orderbook','amm']) {
+    a.set('swap_kind',kind); await a.gen();
+    ok(ev('pendingSource.code').includes('Elysium Mainnet (chainId 99901)') && !ev('reqBlockReason()'),kind+': mainnet generation');
+  }
+  ev("activeNetwork='elysium';updateSideNet()"); await tick();
+  eq([ev('swbRead().tokenA'),ev('swbRead().tokenB')],[ADDR_A,ADDR_B],'restore testnet pair');
+  ok(ev('reqBlockReason()').includes('Elysium Mainnet'),'fixed mainnet swap blocked on testnet');
   ev("account='0xabc'; ethers.providers.Web3Provider=function(){return {getSigner:()=>({})}}");
   const calls = [];
   a.w.ethereum = {request: async req => {
@@ -72,6 +93,17 @@ const ADDR_A = '0x' + 'a'.repeat(40), ADDR_B = '0x' + 'b'.repeat(40);
   eq(calls.map(c=>c.method), ['wallet_switchEthereumChain','wallet_addEthereumChain'], 'wallet fallback');
   eq(calls[0].params[0].chainId,'0x185d9','wallet switch ID');
   eq(calls[1].params[0],{chainId:'0x185d9',chainName:'Elysium Testnet',nativeCurrency:{name:'HYPE',symbol:'HYPE',decimals:18},rpcUrls:['https://testnet-rpc.elysium.kinetiq.xyz'],blockExplorerUrls:['https://elysium.kinetiq.xyz/testnet-explorer']},'wallet addition uses testnet metadata');
+  calls.length=0;
+  ev("activeNetwork='elysiumMain';updateSideNet()"); await tick();
+  eq([ev('swbRead().tokenA'),ev('swbRead().tokenB')],[ADDR_B,ADDR_A],'restore mainnet pair');
+  eq(ev('reqBlockReason()'),'','matching mainnet is unblocked');
+  ev("mdState.selected=new Set(['elysiumMain','elysium']); signer={}; window.batchLogs=[]; logConsole=(level,text)=>batchLogs.push(text)");
+  await ev('multiDeploy()');
+  ok(ev("batchLogs.some(msg=>msg.includes('regenerate the swap for Elysium Testnet'))"),'mixed batch rejected before signatures');
+  eq(calls.length,0,'mixed fixed-token batch never reaches wallet');
+  await ev('switchWalletNetwork()');
+  eq(calls[0].params[0].chainId,'0x1863d','mainnet wallet switch ID');
+  eq(calls[1].params[0],{chainId:'0x1863d',chainName:'Elysium Mainnet',nativeCurrency:{name:'HYPE',symbol:'HYPE',decimals:18},rpcUrls:['https://rpc.elysium.kinetiq.xyz'],blockExplorerUrls:['https://elysium.kinetiq.xyz/explorer']},'mainnet wallet addition');
 }
 
 /* 2. both protocols still generate through genSwap(), unchanged */

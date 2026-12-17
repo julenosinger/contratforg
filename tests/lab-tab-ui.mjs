@@ -2,7 +2,7 @@
 // compiler, passes on the new markup). The tab now has an overview and a progress beside the controls. These tests run the REAL simulator (lab-evm.js) and the real compiler: nothing else is
 // simulated. They prove: drawing the overview starts nothing, the overview describes the simulation truthfully (a private chain, its chain id, its own time and block, the test tokens and
 // the CCTP stand-ins), says which contract is in the lab and whether it is still the one on screen, reports a draft, a contract waiting for constructor arguments and a lab that could not
-// start as they are, and warns about the one thing the lab cannot do: reach Circle's real CCTP address. It holds on all 20 networks.
+// start as they are, and warns about the one thing the lab cannot do: reach Circle's real CCTP address. It holds on all 21 networks.
 import fs from 'node:fs';
 import path from 'node:path';
 import solc from 'solc';
@@ -163,10 +163,10 @@ const NETS = (a) => JSON.parse(a.ev('JSON.stringify(Object.entries(NETWORKS).map
   eq(a.pageErrors.length, 0, 'no page errors');
 }
 
-/* 7. all 20 networks: the simulated chain id, the token decimals, the lab on every one */
+/* 7. all 21 networks: the simulated chain id, the token decimals, the lab on every one */
 {
   const nets = NETS(fresh({ withEngine: false }));
-  eq(nets.length, 20, '20 networks');
+  eq(nets.length, 21, '21 networks');
   const a = fresh(); const { d } = a; await a.settle(); a.erc20(); await a.go('lab');
   for (const [k, label, main, chain, dec] of nets) {
     await a.net(k);

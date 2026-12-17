@@ -55,7 +55,10 @@ function reqCurrentProblems(){
   return (typeof pendingSource !== 'undefined' && pendingSource && Array.isArray(pendingSource.problems)) ? pendingSource.problems : [];
 }
 /* '' or the sentence that explains why the current source cannot be used. */
-function reqBlockReason(){
+function reqBlockReason(target=activeNetwork){
+  const origin = typeof pendingSource !== 'undefined' && pendingSource?.fixedPairNetwork;
+  if(origin && origin !== target && [origin,target].some(k=>k==='elysium'||k==='elysiumMain'))
+    return 'Fixed token addresses belong to '+NETWORKS[origin].label+'. Verify both tokens and regenerate the swap for '+NETWORKS[target].label+'.';
   const p = reqCurrentProblems();
   if(p.length) return 'Draft: ' + p.join('; ') + '.';
   if(typeof pendingSource !== 'undefined' && pendingSource && pendingSource.code && REQ_PLACEHOLDER_IN_CODE.test(pendingSource.code))

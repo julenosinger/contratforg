@@ -30,7 +30,7 @@ const send = async (a, text) => { a.d.getElementById('aiComposer').value = text;
     ok(!!d.getElementById(id), 'ids: #' + id + ' exists');
   const th = d.getElementById('aiThread');
   eq([th.getAttribute('role'), th.getAttribute('aria-live')], ['log', 'polite'], 'a11y: the thread keeps role=log and aria-live=polite');
-  eq([...d.getElementById('nl_network').options].map((o) => o.value), ['arc', 'arcMain', 'elysium', 'robinhood', 'sepolia', 'evm'], 'network option values are unchanged');
+  eq([...d.getElementById('nl_network').options].map((o) => o.value), ['arc', 'arcMain', 'elysiumMain', 'elysium', 'robinhood', 'sepolia', 'evm'], 'network option values are unchanged');
   eq([...d.getElementById('nl_complexity').options].map((o) => o.value), ['simple', 'moderate', 'advanced'], 'complexity option values are unchanged');
   ok(!!d.querySelector('label[for="nl_network"]') && !!d.querySelector('label[for="nl_complexity"]'), 'a11y: both selects have labels');
   ok(d.getElementById('aiComposer').getAttribute('aria-label') && d.getElementById('aiSendBtn').getAttribute('aria-label'), 'a11y: the composer and Send are labelled');

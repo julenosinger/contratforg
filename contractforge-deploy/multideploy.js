@@ -241,13 +241,13 @@ async function multiDeploy(){
   const original = activeNetwork;
   const results = [];
   let keys = [];
-  let aborted = false;
+  let aborted = false, walletSwitchAttempted = false;
   try{
     if(!pendingSource.code){ logConsole('err','Generate a contract first.'); return results; }
     if(!signer || !account){ logConsole('err','Connect your wallet first.'); return results; }
     keys = [...mdState.selected].filter(k => NETWORKS[k]);
     if(!keys.length){ logConsole('err','Select at least one network.'); return results; }
-    const draftReason = reqBlockReason();
+    const draftReason = reqBlockReason() || keys.map(key=>reqBlockReason(key)).find(Boolean);
     if(draftReason){ logConsole('err','Deploy blocked. '+draftReason); return results; }
     const notDeployer = (pendingSource.notDeployer || []).find(x => reqAddressProblem(x.value, { notDeployer:true }) === 'cannot be the wallet that deploys the contract');
     if(notDeployer){ logConsole('err','Deploy blocked. '+notDeployer.label+' cannot be the wallet that deploys the contract.'); return results; }
@@ -282,6 +282,7 @@ async function multiDeploy(){
         activeNetwork = key; renderNetBar(); updateSideNet();
         logConsole('step','— '+net.label+' —');
         if(net.isMainnet && !(await mainnetDeployConfirm({ args: mdSummary(key), multi: true, maturity: matDialogInfo(pendingSource.template), facts: (typeof compilerFacts === 'function' ? compilerFacts(main) : []).concat(pendingSource.facts || []), acks: pendingSource.acks || [] }))){ logConsole('warn','Skipped '+net.label+' (mainnet deployment cancelled).'); results.push([net.label,'skipped']); continue; }
+        walletSwitchAttempted = true;
         await switchWalletNetwork();
         if(!(await mdWaitForChain(key))){ throw new Error('wallet did not switch to '+net.label+' (chainId '+net.chainIdDec+')'); }
         await mdAssertReady(key, op);   // expected chain + intended account + identity, immediately before the primary signature
@@ -315,7 +316,7 @@ async function multiDeploy(){
     logConsole('err','Multi-deploy stopped: '+(e.message || e));
   }finally{
     activeNetwork = original; renderNetBar(); updateSideNet();
-    try{ if(account) await switchWalletNetwork(); }catch(_){ /* ignore */ }
+    try{ if(walletSwitchAttempted && account) await switchWalletNetwork(); }catch(_){ /* ignore */ }
     mdSetRunning(false);
     deployInFlight = false;
   }

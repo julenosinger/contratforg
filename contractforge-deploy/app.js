@@ -94,6 +94,15 @@ const NETWORKS = {
     explorerApi:'',
   },
 
+  elysiumMain: {
+    label:'Elysium Mainnet', chainIdHex:'0x1863d', chainIdDec:99901, isMainnet:true, vm:'evm', solidityDeploy:true,
+    rpc:'https://rpc.elysium.kinetiq.xyz', explorer:'https://elysium.kinetiq.xyz/explorer',
+    gasSymbol:'HYPE', gasDecimals:18, walletDailyDefault:'0.1',
+    usdc:'', eurc:'', usdcDecimals:6,
+    cctp:{ tokenMessenger:'', messageTransmitter:'' },
+    explorerApi:'',
+  },
+
   /* ── TESTNETS ─────────────────────────────────────────────── */
   arc: {
     label:'Arc Testnet', chainIdHex:'0x4cef52', chainIdDec:5042002, isMainnet:false, vm:'evm', solidityDeploy:true,
@@ -299,9 +308,25 @@ function confirmMainnet(label){
   return Promise.resolve(confirm(`⚠ Switch to ${label} (MAINNET)?\n\nThis network uses real funds. Any contract you deploy will consume real ${NETWORKS[Object.keys(NETWORKS).find(k=>NETWORKS[k].label===label)]?.gasSymbol||'ETH'}.\n\nProceed?`));
 }
 
+// Keep Elysium token drafts independent, including wallet-driven network changes.
+let swapFormNetwork = activeNetwork;
+const swapTokenDrafts = new Map();
+function updateSwapNetwork(){
+  if(swapFormNetwork === activeNetwork) return;
+  const fields = ['swap_tokenA','swap_tokenB'].map(id=>document.getElementById(id));
+  if(fields.some(field=>!field)) return;
+  const scope = key => key==='elysium'||key==='elysiumMain' ? key : 'other';
+  const from = scope(swapFormNetwork), to = scope(activeNetwork);
+  swapFormNetwork = activeNetwork;
+  if(from === to) return;
+  swapTokenDrafts.set(from, fields.map(field=>field.value));
+  const draft = swapTokenDrafts.get(to);
+  fields.forEach((field,i)=>{ field.value = draft?.[i] || ''; });
+}
 function updateSideNet(){
   const net = NETWORKS[activeNetwork];
   if(!net) return;
+  updateSwapNetwork();
   document.getElementById('sidenet').textContent  = net.label;
   document.getElementById('sidechain').textContent = net.chainIdDec;
   document.getElementById('sidegas').textContent   = net.gasSymbol;
@@ -1850,6 +1875,7 @@ contract ${name} {
   code = matStamp(code, swapTemplate);
   showCode('swapCode', filename, code);
   pendingSource = { name: (multi==='factory' && kind==='amm')?name+'Factory':name, code, template: swapTemplate };
+  if(needsTokens && !portable) pendingSource.fixedPairNetwork = activeNetwork;
   renderCtorArgs();
   document.getElementById('pendingContractLabel').value = filename+'  ('+net.label+')';
 }
@@ -1940,12 +1966,12 @@ const SWB_CONFIG = {
       : (v.multi === 'factory' ? 'A factory contract creates pairs on demand with createPair(tokenX, tokenY).' : 'One contract for one pair of tokens.');
     const pairNote = document.getElementById('swbPairNote');
     pairNote.setAttribute('data-kind', 'info');
-    const elysium = v.net === NETWORKS.elysium;
-    document.getElementById('swap_tokenA').placeholder = elysium ? '0x... ERC-20 on Elysium Testnet' : '0x... USDC';
-    document.getElementById('swap_tokenB').placeholder = elysium ? '0x... ERC-20 on Elysium Testnet' : '0x... EURC';
+    const elysium = v.net === NETWORKS.elysium || v.net === NETWORKS.elysiumMain;
+    document.getElementById('swap_tokenA').placeholder = elysium ? '0x... ERC-20 on '+v.net.label : '0x... USDC';
+    document.getElementById('swap_tokenB').placeholder = elysium ? '0x... ERC-20 on '+v.net.label : '0x... EURC';
     if(v.kind === 'amm' && v.multi === 'factory') pairNote.textContent = 'A factory does not use these two fields: each pair is created later with createPair(tokenX, tokenY).';
     else if(v.portable) pairNote.textContent = 'Deployment Mode is ' + v.mode + ': the token addresses are set as constructor arguments when you deploy. Anything typed here is only a default.';
-    else if(elysium) pairNote.textContent = 'Elysium Testnet (99801) requires two different ERC-20 addresses. HYPE pays for gas. Check that both tokens are deployed on this testnet.';
+    else if(elysium) pairNote.textContent = v.net.label+' ('+v.net.chainIdDec+') requires two different ERC-20 addresses. HYPE pays for gas. '+(v.net.isMainnet?'Real funds. Verify both mainnet token addresses.':'Check that both tokens are deployed on this testnet.');
     else pairNote.textContent = 'Use ERC-20 token addresses on ' + (v.net ? v.net.label : 'the active network') + '. Token A and Token B must be different.';
   },
   summaryRows(v, row){
