@@ -55,7 +55,7 @@ const NETS = (a) => JSON.parse(a.ev('JSON.stringify(Object.entries(NETWORKS).map
   const a = fresh(); const { d } = a; a.gen(); await a.go('verify');
   const nets = NETS(a), supported = nets.filter((n) => n[3]).map((n) => n[1]);
   eq([nets.length, supported.length], [20, 12], '20 networks, 12 with an explorer API (7 mainnets and 5 testnets)');
-  eq(nets.filter((n) => !n[3]).map((n) => n[0]).sort(), ['arc', 'arcMain', 'genlayerClarke', 'genlayerStudio', 'genlayerStudioDev', 'robinhood', 'robinhoodMain'], 'the seven without one are the Arc, Robinhood and GenLayer networks');
+  eq(nets.filter((n) => !n[3]).map((n) => n[0]).sort(), ['arc', 'arcMain', 'elysium', 'genlayerClarke', 'genlayerStudio', 'genlayerStudioDev', 'robinhood', 'robinhoodMain'], 'the eight without one are the Arc, Elysium, Robinhood and GenLayer networks');
   for (const [k, label, main, api] of nets) {
     await a.net(k); const r = a.rows();
     eq([r.Network.text, !!r.Network.flag], [label + ' (' + a.ev(`NETWORKS.${k}.chainIdDec`) + ')', main], `${k}: the network and the mainnet warning`);

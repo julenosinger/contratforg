@@ -35,10 +35,14 @@ for (const [name, vp] of [['desktop', { width: 1366, height: 800 }], ['tablet', 
   await page.goto(origin + '/');
   await page.evaluate(() => { document.querySelector('.nav-item[data-section="erc20"], .nav-item[data-section="simple"]').click(); });
   await page.evaluate(() => { renderSimpleForm('erc20'); genSimple('erc20'); document.querySelector('.nav-item[data-section="deploy"]').click(); }); await page.waitForTimeout(200);
-  const rect = (sel) => page.evaluate((s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { t: b.top, b: b.bottom, l: b.left, r: b.right, w: b.width, h: b.height }; }, sel);
   const noSideways = async (what) => ok(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth <= 0), name + ': no sideways scroll ' + what);
   await noSideways('with a contract');
-  const main = await rect('#sec-deploy .bld-main'), side = await rect('#sec-deploy .bld-side'), act = await rect('.dpl-actions'), btn = await rect('#btnCompileDeploy');
+  // Read all four boxes in one frame so scrolling cannot shift the viewport between samples.
+  const [main, side, act, btn] = await page.evaluate(() =>
+    ['#sec-deploy .bld-main', '#sec-deploy .bld-side', '.dpl-actions', '#btnCompileDeploy'].map(s => {
+      const b = document.querySelector(s).getBoundingClientRect();
+      return { t: b.top, b: b.bottom, l: b.left, r: b.right, w: b.width, h: b.height };
+    }));
   if (name === 'phone') ok(side.t >= main.b - 1 && btn.w >= vp.width * 0.8, name + ': one column; the primary button is full width', JSON.stringify({ main, side, btn }));
   else {
     ok(side.l >= main.r - 1 && side.t < main.t + 120, name + ': two columns', JSON.stringify({ main, side }));

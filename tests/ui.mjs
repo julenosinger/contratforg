@@ -658,10 +658,10 @@ const consoleText = (d) => [...d.querySelectorAll('#deployConsole .line')].map((
 /* default daily limit per network */
 {
   const e = deployEnv(); const { d, ev, w } = e;
-  const want = { ETH: '0.1', POL: '100', AVAX: '2', BNB: '0.1', USDC: '100', GEN: '10' };
-  const bad = JSON.parse(ev("JSON.stringify(Object.entries(NETWORKS).filter(([k,n]) => n.walletDailyDefault !== ({ETH:'0.1',POL:'100',AVAX:'2',BNB:'0.1',USDC:'100',GEN:'10'})[n.gasSymbol]).map(([k]) => k))"));
+  const want = { ETH: '0.1', POL: '100', AVAX: '2', BNB: '0.1', USDC: '100', GEN: '10', HYPE: '0.1' };
+  const bad = JSON.parse(ev("JSON.stringify(Object.entries(NETWORKS).filter(([k,n]) => n.walletDailyDefault !== ({ETH:'0.1',POL:'100',AVAX:'2',BNB:'0.1',USDC:'100',GEN:'10',HYPE:'0.1'})[n.gasSymbol]).map(([k]) => k))"));
   eq(bad, [], 'every network has the default for its gas token');
-  ok(Object.keys(want).every((s) => ev(`Object.values(NETWORKS).some(n => n.gasSymbol === '${s}')`)), 'all six gas tokens are covered');
+  ok(Object.keys(want).every((s) => ev(`Object.values(NETWORKS).some(n => n.gasSymbol === '${s}')`)), 'all seven gas tokens are covered');
   ev("renderSimpleForm('smartwallet')"); await tick();
   eq([d.getElementById('s_spendlimit').value, d.getElementById('s_limit_unit').textContent.split(',')[0]], ['100', 'USDC'], 'Arc: 100 USDC');
   ev("activeNetwork='ethereum'; updateSideNet()");

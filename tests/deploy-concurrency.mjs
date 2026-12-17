@@ -12,6 +12,7 @@ const ok = (c, m, d) => { if (c) pass++; else { fail++; console.log('  FAIL  ' +
   ev("window.__matCalls = 0; window.__resolveMat = null; matGate = () => { __matCalls++; return new Promise((r) => { __resolveMat = r; }); };");
   const p = ev('compileAndDeploy()');
   ok(ev('deployInFlight') === true, 'lock: acquired synchronously before the maturity gate');
+  await new Promise(resolve => setImmediate(resolve)); // Allow the asynchronous chain check to reach the maturity dialog.
   ev('compileAndDeploy()');   // second click while the first is awaiting the maturity dialog
   ok(ev('window.__matCalls') === 1, 'lock: a second click is refused before reaching the maturity gate', 'matCalls=' + ev('window.__matCalls'));
   ev('window.__resolveMat(false)');   // cancel

@@ -6256,7 +6256,9 @@ function dplRender(){
   const btnD = document.getElementById('btnCompileDeploy');
   if(btnD){
     const draft = !!v.block;
-    btnD.disabled = draft || !v.netDeployOk;
+    const disabled = draft || !v.netDeployOk;
+    // The observer below watches disabled. Rewriting true would trigger another render.
+    if(btnD.disabled !== disabled) btnD.disabled = disabled;
     if(!v.netDeployOk) btnD.title = v.netDeployReason;
     else if(draft) btnD.title = v.block;
     else btnD.removeAttribute('title');
