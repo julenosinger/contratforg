@@ -56,7 +56,7 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
   eq(ev('activeNetwork'), 'base', 'confirming switches to Base');
   // every supported network is still present in the selector
   ev("netFilter = 'all'; renderNetBar();");
-  eq(d.querySelectorAll('#netbar .netbtn').length, 19, 'all 19 networks remain listed');
+  eq(d.querySelectorAll('#netbar .netbtn').length, 20, 'all 20 networks remain listed');
   // deployment modes are intact
   eq(['single', 'portable', 'multi', 'cross'].map((m) => { ev(`setMultichainMode('${m}')`); return ev('multichainMode'); }), ['single', 'portable', 'multi', 'cross'], 'all four deployment modes remain selectable');
 }
@@ -76,6 +76,9 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
   ev("provider = { getBalance: async () => '0x0' }; signer = {}; account = '0xabc';");
   listeners.chainChanged('0xaa36a7'); // sepolia (11155111)
   eq(ev('activeNetwork'), 'sepolia', 'chainChanged to Sepolia updates the active network');
+  listeners.chainChanged('0x185d9');
+  eq(ev('activeNetwork'), 'elysium', 'wallet selects Elysium Testnet');
+  eq(w.document.getElementById('sidegas').textContent, 'HYPE', 'Elysium uses native HYPE');
   // back to Arc Mainnet via the wallet
   listeners.chainChanged('0x13b2'); // arcMain (5042)
   eq(ev('activeNetwork'), 'arcMain', 'chainChanged to Arc Mainnet updates the active network');

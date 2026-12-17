@@ -188,6 +188,14 @@ const NETWORKS = {
     explorerApi:'',
     solidityVerifiedEvidence:'',
   },
+  elysium: {
+    label:'Elysium Testnet', chainIdHex:'0x185d9', chainIdDec:99801, isMainnet:false, vm:'evm', solidityDeploy:true,
+    rpc:'https://testnet-rpc.elysium.kinetiq.xyz', explorer:'https://elysium.kinetiq.xyz/testnet-explorer',
+    gasSymbol:'HYPE', gasDecimals:18, walletDailyDefault:'0.1',
+    usdc:'', eurc:'', usdcDecimals:6,
+    cctp:{ tokenMessenger:'', messageTransmitter:'' },
+    explorerApi:'',
+  },
 };
 
 /* ---- Network capability model (Phase 15) ---- */
@@ -1932,8 +1940,12 @@ const SWB_CONFIG = {
       : (v.multi === 'factory' ? 'A factory contract creates pairs on demand with createPair(tokenX, tokenY).' : 'One contract for one pair of tokens.');
     const pairNote = document.getElementById('swbPairNote');
     pairNote.setAttribute('data-kind', 'info');
+    const elysium = v.net === NETWORKS.elysium;
+    document.getElementById('swap_tokenA').placeholder = elysium ? '0x... ERC-20 on Elysium Testnet' : '0x... USDC';
+    document.getElementById('swap_tokenB').placeholder = elysium ? '0x... ERC-20 on Elysium Testnet' : '0x... EURC';
     if(v.kind === 'amm' && v.multi === 'factory') pairNote.textContent = 'A factory does not use these two fields: each pair is created later with createPair(tokenX, tokenY).';
     else if(v.portable) pairNote.textContent = 'Deployment Mode is ' + v.mode + ': the token addresses are set as constructor arguments when you deploy. Anything typed here is only a default.';
+    else if(elysium) pairNote.textContent = 'Elysium Testnet (99801) requires two different ERC-20 addresses. HYPE pays for gas. Check that both tokens are deployed on this testnet.';
     else pairNote.textContent = 'Use ERC-20 token addresses on ' + (v.net ? v.net.label : 'the active network') + '. Token A and Token B must be different.';
   },
   summaryRows(v, row){
@@ -4467,12 +4479,12 @@ async function estimateGas(){
     let ethPriceUSD = parseFloat(document.getElementById('gas_ethprice').value)||0;
     if(ethPriceUSD<=0){
       try{
-        logGas('warn',NETWORKS[activeNetwork].gasSymbol==='USDC'?'Gas token is USDC — using $1.00':'Fetching ETH price from CoinGecko…');
+        logGas('warn',NETWORKS[activeNetwork].gasSymbol==='USDC'?'Gas token is USDC — using $1.00':NETWORKS[activeNetwork].gasSymbol==='HYPE'?'Fetching HYPE reference price from CoinGecko…':'Fetching ETH price from CoinGecko…');
         const net = NETWORKS[activeNetwork];
         if(net.gasSymbol==='USDC'){
           ethPriceUSD = 1; // gas token is USDC (1 USD), no price lookup needed
         } else {
-          const coinId = net.gasSymbol==='ETH'?'ethereum':net.gasSymbol==='POL'?'matic-network':'ethereum';
+          const coinId = net.gasSymbol==='HYPE'?'hyperliquid':net.gasSymbol==='ETH'?'ethereum':net.gasSymbol==='POL'?'matic-network':'ethereum';
           const cg = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${coinId}&vs_currencies=usd`);
           const cgData = await cg.json();
           ethPriceUSD = cgData[coinId]?.usd||0;
@@ -4944,7 +4956,7 @@ const { ethers } = require("hardhat");
 async function main() {
   const [deployer] = await ethers.getSigners();
   console.log("Deploying with account:", deployer.address);
-  console.log("Balance:", ethers.utils.formatEther(await deployer.getBalance()), "ETH");
+  console.log("Balance:", ethers.utils.formatEther(await deployer.getBalance()), "${NETWORKS[activeNetwork].gasSymbol}");
 
   const factory = new ethers.ContractFactory(
     ${JSON.stringify(abi, null, 4)},

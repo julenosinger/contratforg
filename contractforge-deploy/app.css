@@ -1442,7 +1442,7 @@ body.light .pg-search{border-color:#8D897D;}
 
 /* ---- Compile & Deploy workspace (Phase 9.8): the page's own elements, moved into two columns; every rule is scoped to .dpl-ws ---- */
 .bld.dpl-ws .bld-grid{grid-template-columns:minmax(0,65fr) minmax(0,35fr);gap:18px;align-items:start;}
-.bld.dpl-ws .bld-main{display:grid;gap:14px;min-width:0;}
+.bld.dpl-ws .bld-main{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0;}
 .bld.dpl-ws .bld-side{display:grid;gap:14px;min-width:0;align-content:start;}
 .bld.dpl-ws .bld-card{padding:14px 16px;}
 .bld.dpl-ws .bld-card h3{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}

@@ -2,7 +2,7 @@
 // has an overview and a progress beside the form. These tests (the wallet's node, the wallet and CoinGecko are simulated with the real ethers library; nothing real is called) prove:
 // nothing is asked until Estimate Gas is pressed, the overview says where every number comes from (the node or the formula; the price yours, fixed, or CoinGecko), whether the
 // estimate still matches the contract, network and overrides on screen, that the constructor arguments are not in it, the wallet-chain mismatch, and the known wrong dollar
-// price for Avalanche and BNB Chain, on all 19 networks.
+// price for Avalanche and BNB Chain, on all 20 networks.
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadApp, root, addrFor } from './harness.mjs';
@@ -18,7 +18,7 @@ function fresh() {
   const a = loadApp({ realEthers: true }); const d = a.w.document;
   const style = d.createElement('style'); style.textContent = css; d.head.appendChild(style);
   a.alerts = []; a.w.alert = (m) => a.alerts.push(String(m));
-  a.fetches = []; a.w.fetch = async (u) => { a.fetches.push(String(u)); return { json: async () => ({ ethereum: { usd: 2000 }, 'matic-network': { usd: 0.5 } }) }; };
+  a.fetches = []; a.w.fetch = async (u) => { a.fetches.push(String(u)); return { json: async () => ({ hyperliquid: { usd: 31 }, ethereum: { usd: 2000 }, 'matic-network': { usd: 0.5 } }) }; };
   const settle = async () => { await tick(); await tick(); await tick(); };
   const go = async (s) => { d.querySelector(`.nav-item[data-section="${s}"]`).click(); await settle(); };
   const net = async (k) => { a.ev(`activeNetwork = '${k}'; updateSideNet();`); await settle(); };
@@ -133,10 +133,10 @@ const NETS = (a) => JSON.parse(a.ev('JSON.stringify(Object.entries(NETWORKS).map
   eq(a.pageErrors.length, 0, 'no page errors');
 }
 
-/* 6. where the dollar price comes from, on all 19 networks (and the known wrong price for AVAX and BNB) */
+/* 6. where the dollar price comes from, on all 20 networks (and the known wrong price for AVAX and BNB) */
 {
   const nets = NETS(fresh());
-  eq(nets.length, 19, '19 networks');
+  eq(nets.length, 20, '20 networks');
   for (const [k, label, main, sym, chain] of nets) {
     const a = fresh(); const { d } = a; await a.net(k); a.gen(); a.node(); await a.go('gas');
     let r = a.rows();
@@ -144,9 +144,9 @@ const NETS = (a) => JSON.parse(a.ev('JSON.stringify(Object.entries(NETWORKS).map
     const want = sym === 'USDC' ? ['Fixed at $1', 'ok', 'The gas token here is USDC'] : (sym === 'AVAX' || sym === 'BNB') ? ['The Ethereum price', 'bad', `This page asks CoinGecko for the Ethereum price for ${sym} (KNOWN): set your own price above`] : ['CoinGecko', 'ok', 'An outside service, asked when you press Estimate and no price is set'];
     eq([r['Dollar price'].text, r['Dollar price'].state, r['Dollar price'].flag], want, `${k} (${sym}): the dollar price source is described truthfully`);
     await a.press(); r = a.rows();
-    const id = sym === 'POL' ? 'matic-network' : 'ethereum';
+    const id = sym === 'HYPE' ? 'hyperliquid' : sym === 'POL' ? 'matic-network' : 'ethereum';
     if(sym === 'USDC') eq([a.fetches.length, r['Cost in dollars'].flag, d.getElementById('g_usdsub').textContent], [0, 'At $1: the gas token is USDC', 'at $1/USDC'], `${k}: no request, a fixed $1`);
-    else eq([a.fetches, r['Cost in dollars'].flag, d.getElementById('g_usdsub').textContent], [[`https://api.coingecko.com/api/v3/simple/price?ids=${id}&vs_currencies=usd`], 'At the CoinGecko price', `at $${sym === 'POL' ? '1' : '2000'}/${sym}`], `${k}: one request to CoinGecko for ${id}${sym === 'AVAX' || sym === 'BNB' ? ' (KNOWN: the Ethereum price is applied to ' + sym + ')' : ''}`);
+    else eq([a.fetches, r['Cost in dollars'].flag, d.getElementById('g_usdsub').textContent], [[`https://api.coingecko.com/api/v3/simple/price?ids=${id}&vs_currencies=usd`], 'At the CoinGecko price', `at $${sym === 'HYPE' ? '31' : sym === 'POL' ? '1' : '2000'}/${sym}`], `${k}: one request to CoinGecko for ${id}${sym === 'AVAX' || sym === 'BNB' ? ' (KNOWN: the Ethereum price is applied to ' + sym + ')' : ''}`);
     eq([r.Estimate.text.endsWith(' ' + sym), a.prog().Estimate.state], [true, 'done'], `${k}: the estimate is in ${sym}`);
     if(sym === 'AVAX' || sym === 'BNB') eq(d.getElementById('gasPriceNote').textContent, `Set a price for ${sym}: the live price asked for is the Ethereum one.`, `${k}: the field note warns`);
     if(sym === 'USDC') eq(d.getElementById('gasPriceNote').textContent, 'Not needed here: the gas token is USDC ($1).', `${k}: the field note says it is not needed`);

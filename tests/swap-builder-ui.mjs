@@ -45,6 +45,35 @@ const ADDR_A = '0x' + 'a'.repeat(40), ADDR_B = '0x' + 'b'.repeat(40);
   eq([...d.getElementById('sec-swap').outerHTML.matchAll(/\s(on[a-z]+|style)="[^"]*"/gi)].map((m) => m[0].trim()), ['style="display:none;"', 'style="display:none;"'], 'csp: the only inline styles are the two display:none the page script toggles (section and code panel); no inline handlers');
 }
 
+/* Select Elysium through the real filter. No Arc token defaults or CCTP routes. */
+{
+  const a = fresh(); const { ev, d } = a;
+  await a.go('swap');
+  [...d.querySelectorAll('#netbar button')].find(b => b.textContent === 'Testnets').click();
+  [...d.querySelectorAll('#netbar .netbtn')].find(b => b.textContent.trim() === 'Elysium Testnet').click();
+  await tick();
+  eq(ev('activeNetwork'), 'elysium', 'Elysium appears in testnets');
+  eq(ev("cctpV2('elysium')"), null, 'no implicit bridging');
+  eq([ev('swbRead().tokenA'),ev('swbRead().tokenB')], ['', ''], 'no token defaults');
+  ok(d.getElementById('swbPairNote').textContent.includes('99801'), 'testnet token guidance');
+  a.set('swap_tokenA', ADDR_A); a.set('swap_tokenB', ADDR_B);
+  for (const kind of ['orderbook', 'amm']) {
+    a.set('swap_kind',kind); await a.gen();
+    const source = ev('pendingSource.code');
+    ok(source.includes('Elysium Testnet (chainId 99801)') && source.includes(ADDR_A) && source.includes(ADDR_B), kind + ': network and both custom tokens');
+  }
+  ev("account='0xabc'; ethers.providers.Web3Provider=function(){return {getSigner:()=>({})}}");
+  const calls = [];
+  a.w.ethereum = {request: async req => {
+    calls.push(req);
+    if(req.method==='wallet_switchEthereumChain')throw Object.assign(new Error('Unknown'),{code:4902});
+  }};
+  await ev('switchWalletNetwork()');
+  eq(calls.map(c=>c.method), ['wallet_switchEthereumChain','wallet_addEthereumChain'], 'wallet fallback');
+  eq(calls[0].params[0].chainId,'0x185d9','wallet switch ID');
+  eq(calls[1].params[0],{chainId:'0x185d9',chainName:'Elysium Testnet',nativeCurrency:{name:'HYPE',symbol:'HYPE',decimals:18},rpcUrls:['https://testnet-rpc.elysium.kinetiq.xyz'],blockExplorerUrls:['https://elysium.kinetiq.xyz/testnet-explorer']},'wallet addition uses testnet metadata');
+}
+
 /* 2. both protocols still generate through genSwap(), unchanged */
 {
   const a = fresh(); const { d, ev, w } = a;

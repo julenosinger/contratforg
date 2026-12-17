@@ -236,7 +236,7 @@
                 <div class="field">
                   <label for="swap_tokenA">Token A (address)</label>
                   <input id="swap_tokenA" placeholder="0x... USDC" autocomplete="off" spellcheck="false" />
-                  <div class="hint">Default: native USDC (ERC-20) of the active network, if left empty.</div>
+                  <div class="hint">Default: USDC (ERC-20) only if configured for the active network.</div>
                 </div>
                 <span class="swb-arrows" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14"/><path d="M15 5l3 3-3 3"/><path d="M20 16H6"/><path d="M9 13l-3 3 3 3"/></svg></span>
                 <div class="field">
@@ -979,7 +979,7 @@
             <h3 class="bld-h" id="gasSetH"><span class="bld-n" aria-hidden="true">1</span>Price inputs</h3>
             <div class="field-grid">
               <div class="field">
-                <label for="gas_ethprice">ETH/USD override (0 = live price)</label>
+                <label for="gas_ethprice">Gas token/USD override (0 = live price)</label>
                 <input id="gas_ethprice" type="number" value="0" placeholder="e.g. 3200" />
                 <div class="hint" id="gasPriceNote"></div>
               </div>
@@ -1253,6 +1253,7 @@
                 <select id="nl_network">
                   <option value="arc">Arc Testnet (USDC gas, stablecoin-native)</option>
                   <option value="arcMain">Arc Mainnet (USDC gas, real funds)</option>
+                  <option value="elysium">Elysium Testnet</option>
                   <option value="robinhood">Robinhood Chain Testnet</option>
                   <option value="sepolia">Ethereum Sepolia</option>
                   <option value="evm">Generic EVM</option>
@@ -1418,7 +1419,7 @@
 
     <div class="foot-note">
       <b>Mainnets</b> — Ethereum (chainId 1), Polygon (137), Base (8453), Arbitrum One (42161), Optimism (10), Avalanche C-Chain (43114), BNB Chain (56), Robinhood Chain (46623), Arc Mainnet (5042, gas in USDC).<br>
-      <b>Testnets</b> — Arc Testnet (5042002, gas in USDC), Robinhood Testnet (46630), Ethereum Sepolia (11155111), Polygon Amoy (80002), Base Sepolia (84532), Arbitrum Sepolia (421614), Optimism Sepolia (11155420).<br>
+      <b>Testnets</b> — Arc Testnet (5042002, gas in USDC), Elysium Testnet (99801, gas in HYPE), Robinhood Testnet (46630), Ethereum Sepolia (11155111), Polygon Amoy (80002), Base Sepolia (84532), Arbitrum Sepolia (421614), Optimism Sepolia (11155420).<br>
       <b>CCTP supported on:</b> Ethereum, Polygon, Base, Arbitrum, Optimism, Avalanche · and all their testnets.<br>
       <b>Source verification:</b> Etherscan (ETH), Polygonscan, Basescan, Arbiscan, Optimistic Etherscan, Snowtrace, BscScan — mainnet and testnet.<br>
       Always check

@@ -34,6 +34,9 @@ Lidas de `NETWORKS` em `contractforge-deploy/app.js`.
 | Robinhood Chain | 46623 | | GenLayer Studionet | 61999 |
 | Arc Mainnet | 5042 | | GenLayer Studio Dev | 61997 |
 | | | | GenLayer Clarke (Testnet) | 4221 |
+| | | | Elysium Testnet | 99801 |
+
+**Elysium Testnet** usa HYPE (18 casas) para gas. Selecione Testnets → Elysium Testnet. Em Swap, informe os endereços de dois ERC-20 dessa rede. Não há tokens predefinidos, CCTP ou verificação automática no explorador. [Configuração oficial](https://elysium.kinetiq.xyz/docs/connecting-to-elysium).
 
 Nem todas têm USDC, CCTP ou verificação no explorer; veja `docs/multichain.md`.
 
