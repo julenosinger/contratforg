@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
-import {ArcSwapAMM as Book} from "../src/portable/MixedBook.sol";
+import "../src/portable/MixedBook.sol" as Mixed;
 
 interface BookVm {
     function prank(address) external;
@@ -30,11 +30,11 @@ contract MixedBookTest {
     address constant taker=address(456);
     BookToken a;
     BookToken b;
-    Book book;
+    Mixed.ArcSwapAMM book;
     function setUp() public {
         a=new BookToken(18);
         b=new BookToken(6);
-        book=new Book(address(a),address(b));
+        book=new Mixed.ArcSwapAMM(address(a),address(b));
         a.mint(maker,10 ether);
         b.mint(taker,500e6);
         vm.prank(maker);
@@ -54,7 +54,7 @@ contract MixedBookTest {
         book.quoteFill(0,1 ether);
     }
     function testReversePair() public {
-        Book reverse=new Book(address(b),address(a));
+        Mixed.ArcSwapAMM reverse=new Mixed.ArcSwapAMM(address(b),address(a));
         vm.prank(taker);
         reverse.createOrder(50e6,20000);
         (uint gross,uint fee,uint net)=reverse.quoteFill(0,50e6);
@@ -66,9 +66,9 @@ contract MixedBookTest {
     function testRejectInvalidDecimals() public {
         BookToken bad=new BookToken(37);
         vm.expectRevert(bytes("unsupported decimals"));
-        new Book(address(a),address(bad));
+        new Mixed.ArcSwapAMM(address(a),address(bad));
         vm.expectRevert();
-        new Book(address(a),address(this));
+        new Mixed.ArcSwapAMM(address(a),address(this));
     }
     function testLimitsAndRounding() public {
         vm.warp(10);
@@ -98,7 +98,7 @@ contract MixedBookTest {
         uint price=uint(p)+2;
         BookToken x=new BookToken(da);
         BookToken y=new BookToken(db);
-        Book pair=new Book(address(x),address(y));
+        Mixed.ArcSwapAMM pair=new Mixed.ArcSwapAMM(address(x),address(y));
         uint amount=1e6 * 10**uint(da);
         x.mint(maker,amount);
         vm.prank(maker);
