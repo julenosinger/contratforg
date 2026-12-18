@@ -254,9 +254,16 @@
                 <select id="swap_kind">
                   <option value="amm">Constant-product AMM (x*y=k)</option>
                   <option value="orderbook">Order-book / limit swap (StableFX-style)</option>
+                  <option value="mixed">Order book (mixed decimals)</option>
                 </select>
               </div>
               <div class="swb-proto" id="swbProto" aria-live="polite"></div>
+              <div id="mixedHelp" class="swb-note" hidden>
+                <strong>Example · 18 → 6 decimals</strong><br>
+                At 50 B per A, enter 50000000 for priceB1e6. Filling 1 A (10¹⁸ units) costs 50000000 units of B before deducting the maker fee. This is an illustration, not a live price.
+                <p>Use fixed-decimal ERC-20s only. Native HYPE must be wrapped separately. Verify both addresses before deploying.</p>
+                <button type="button" id="mixedPreset" class="btn btn-ghost" hidden>Use WHYPE / USDC · Elysium Testnet</button>
+              </div>
               <details class="adv swb-adv" open>
                 <summary>Advanced Options <span class="swb-count">2</span></summary>
                 <div class="swb-adv-grid">

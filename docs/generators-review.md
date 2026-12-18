@@ -136,3 +136,16 @@ contract). ABI changes are additive only. Each one is reviewed against the `main
   meaningful on-chain state to fuzz (its state is the `pendingBurns`/escrow arrays, which only grow through calls that hit the hard-coded
   CCTP contracts). It is also the legacy form — the V2 bridge (`bridge`) is the current path. Recorded as experimental with this exact reason.
 
+
+## Order book (mixed decimals)
+
+Choose this separate experimental option in Swap → Protocol. Existing AMM and StableFX templates are unchanged. The new contract caches both ERC-20 decimals at deployment. Missing metadata and decimals above 36 revert. Use only reviewed, fixed-decimal tokens. Balance checks reject non-exact transfers, but cannot protect against malicious tokens reporting false balances.
+
+For Elysium Testnet (99801), the WHYPE / USDC example only fills empty token fields. Confirm addresses on the selected network. This does not wrap HYPE, grant allowances or submit a transaction.
+
+- Enter raw A units and a positive price in millionths of a whole B per whole A. Both inputs are capped at uint128. The scaled payment must fit uint256.
+- A price of 50000000 means 50 B per A. With 18 and 6 decimals, a fill of 500000000000000000 A units costs 25000000 B units. At 30 bps the maker receives 24925000 and the collector receives 75000.
+- Call `quoteFill(id, amountA)` first. Both gross and fee round up per fill. Splitting fills can increase the total fee. A fill that pays the maker zero reverts. Cancel to reclaim any unsellable remainder.
+- The new ABI uses `fillOrder(id, amountA, maxB, deadline)`. Set a gross payment limit in raw B and a Unix deadline in seconds. Makers can cancel unfilled balances. Orders have no automatic expiry.
+
+The model is experimental and unaudited. Test on a test network first.

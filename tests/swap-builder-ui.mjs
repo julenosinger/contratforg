@@ -29,7 +29,7 @@ const ADDR_A = '0x' + 'a'.repeat(40), ADDR_B = '0x' + 'b'.repeat(40);
   const a = fresh(); const { d, ev } = a;
   for (const id of ['swap_name', 'swap_tokenA', 'swap_tokenB', 'swap_fee', 'swap_kind', 'swap_multi', 'swapCode']) ok(!!d.getElementById(id), 'ids: #' + id + ' exists');
   eq([d.getElementById('swap_name').value, d.getElementById('swap_fee').value, d.getElementById('swap_kind').value, d.getElementById('swap_multi').value, d.getElementById('swap_tokenA').value, d.getElementById('swap_tokenB').value], ['ArcSwapAMM', '30', 'amm', 'single', '', ''], 'ids: defaults are unchanged');
-  eq([...d.getElementById('swap_kind').options].map((o) => [o.value, o.textContent]), [['amm', 'Constant-product AMM (x*y=k)'], ['orderbook', 'Order-book / limit swap (StableFX-style)']], 'ids: both protocol variants, same labels');
+  eq([...d.getElementById('swap_kind').options].map((o) => [o.value, o.textContent]), [['amm', 'Constant-product AMM (x*y=k)'], ['orderbook', 'Order-book / limit swap (StableFX-style)'], ['mixed', 'Order book (mixed decimals)']], 'ids: both protocol variants, same labels');
   eq([...d.getElementById('swap_multi').options].map((o) => o.value), ['single', 'factory'], 'ids: pair support values unchanged');
   eq(d.getElementById('swap_fee').type, 'number', 'ids: the fee is still a number field');
   eq([...d.querySelectorAll('#sec-swap .btnrow button')].map((b) => [b.textContent, b.getAttribute('data-onclick')]), [['Generate contract', 'genSwap()'], ['Deploy now', "deployFromBuffer('swap')"]], 'buttons: Generate still calls genSwap() and Deploy now still calls deployFromBuffer(swap)');
@@ -104,6 +104,35 @@ const ADDR_A = '0x' + 'a'.repeat(40), ADDR_B = '0x' + 'b'.repeat(40);
   await ev('switchWalletNetwork()');
   eq(calls[0].params[0].chainId,'0x1863d','mainnet wallet switch ID');
   eq(calls[1].params[0],{chainId:'0x1863d',chainName:'Elysium Mainnet',nativeCurrency:{name:'HYPE',symbol:'HYPE',decimals:18},rpcUrls:['https://rpc.elysium.kinetiq.xyz'],blockExplorerUrls:['https://elysium.kinetiq.xyz/explorer']},'mainnet wallet addition');
+}
+
+/* Opt-in template. The testnet example never overwrites user input. */
+{
+  const a=fresh(); const {ev,d}=a;
+  await a.go('swap');
+  const preset=d.getElementById('mixedPreset');
+  ev("activeNetwork='elysium'; updateSideNet()"); await tick();
+  ok(preset.hidden,'AMM keeps the old defaults');
+  a.set('swap_kind','mixed'); await tick();
+  ok(!preset.hidden && !d.getElementById('mixedHelp').hidden,'example offered on empty testnet form');
+  preset.click(); await tick();
+  eq(d.getElementById('swap_tokenA').value,'0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234','WHYPE on 99801');
+  eq(d.getElementById('swap_tokenB').value,'0x7D29d8047B905000459c0E80c34a26CeedcB47b2','USDC on 99801');
+  a.set('swap_tokenA',ADDR_A); preset.click();
+  eq(d.getElementById('swap_tokenA').value,ADDR_A,'no overwrite');
+  for(const mode of ['single','portable','multi','cross']){
+    ev("setMultichainMode('"+mode+"')"); await a.gen();
+    const code=ev('pendingSource.code');
+    eq(ev('pendingSource.template'),'swap-mixed-book',mode+' distinct template');
+    eq(ev('matSwapTemplate()'),'swap-mixed-book',mode+' badge');
+    ok(code.includes('quoteFill(') && code.includes('decimals()') && code.includes('NOT AUDITED'),mode+' scaled quote and maturity');
+    eq(code.includes('constructor(address tokenA_, address tokenB_)'),mode!=='single',mode+' constructor');
+  }
+  ev("activeNetwork='elysiumMain'; updateSideNet()"); await tick();
+  preset.click();
+  ok(preset.hidden&&!ev('swbRead().tokenA')&&!ev('swbRead().tokenB'),'no testnet example on mainnet');
+  a.set('swap_kind','orderbook'); await tick();
+  ok(d.getElementById('mixedHelp').hidden,'legacy form hides optional controls');
 }
 
 /* 2. both protocols still generate through genSwap(), unchanged */

@@ -1529,6 +1529,8 @@ body.light .pg-search{border-color:#8D897D;}
 #sec-swap .swb-arrows svg{width:16px;height:16px;}
 #sec-swap .swb-pair input{font-family:var(--mono);font-size:12px;}
 #sec-swap .swb-note{margin:10px 0 0;padding:8px 10px;border-left:2px solid var(--sw-em-dim);background:rgba(52,211,153,.05);font-size:12px;line-height:1.5;color:var(--sw-muted);}
+#sec-swap #mixedHelp[hidden],#sec-swap #mixedPreset[hidden]{display:none;}
+#sec-swap #mixedPreset{margin-top:8px;max-width:100%;white-space:normal;}
 #sec-swap .swb-note:empty{display:none;}
 #sec-swap .swb-note[data-kind="warn"]{border-left-color:var(--sw-warn);background:rgba(232,176,74,.07);}
 #sec-swap .swb-proto{margin:10px 0 14px;padding:10px 12px;border:1px solid var(--sw-line-2);border-radius:10px;background:var(--sw-raise);font-size:12px;line-height:1.55;color:var(--sw-muted);}

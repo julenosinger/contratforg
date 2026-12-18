@@ -15,7 +15,7 @@ const { ev } = loadApp();
 const M = JSON.parse(ev('JSON.stringify(MATURITY)'));
 
 /* the registry covers every template a generator can produce */
-const TEMPLATES = ['erc20', 'erc721', 'escrow', 'vesting', 'paywall', 'dao', 'smartwallet', 'staking', 'swap-amm-single', 'swap-amm-factory', 'swap-orderbook', 'treasury', 'vault', 'multisend', 'crosschain', 'bridge', 'ai', 'imported'];
+const TEMPLATES = ['erc20', 'erc721', 'escrow', 'vesting', 'paywall', 'dao', 'smartwallet', 'staking', 'swap-amm-single', 'swap-amm-factory', 'swap-orderbook', 'swap-mixed-book', 'treasury', 'vault', 'multisend', 'crosschain', 'bridge', 'ai', 'imported'];
 for (const t of TEMPLATES) ok(!!M[t], `registry has an entry for ${t}`);
 eq(Object.keys(M).filter((k) => !TEMPLATES.includes(k)), [], 'no unknown registry entries');
 
@@ -52,7 +52,7 @@ for (const [k, e] of Object.entries(M).filter(([, x]) => x.level === 'experiment
   ok(!dao.split('\n').some((l) => /^\| \d+ \|/.test(l) && /\| High/.test(l) && /\*\*Open\*\*/.test(l)), 'dao: no High finding is open in docs/dao-review.md');
 }
 /* templates that must stay experimental by evidence in the repo */
-for (const k of ['ai', 'imported', 'erc20', 'crosschain', 'bridge', 'swap-orderbook', 'escrow', 'vesting', 'paywall', 'staking']) {
+for (const k of ['ai', 'imported', 'erc20', 'crosschain', 'bridge', 'swap-orderbook', 'swap-mixed-book', 'escrow', 'vesting', 'paywall', 'staking']) {
   eq(M[k].level, 'experimental', `${k} stays experimental`);
 }
 

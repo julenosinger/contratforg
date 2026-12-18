@@ -30,6 +30,7 @@ const MATURITY = {
   'treasury':          { level: 'reviewed', reason: 'Documented review and a Foundry suite with fuzz tests.', doc: 'generators-review.md', suite: 'Hardening.t.sol' },
   'vault':             { level: 'reviewed', reason: 'Documented review and a Foundry suite with fuzz tests.', doc: 'generators-review.md', suite: 'Hardening.t.sol' },
   'swap-amm-factory':  { level: 'reviewed', reason: 'Documented review and a Foundry suite with unit, fuzz and invariant tests. Anyone can create a pair, and a dishonest token can only hurt its own pair: the operator decides which tokens to list.', doc: 'swap-amm-review.md', suite: 'Factory.t.sol' },
+  'swap-mixed-book':   { level: 'experimental', reason: 'Experimental mixed-decimal settlement. Verify token behavior and units before use. Not audited.', doc: 'generators-review.md' },
   'swap-orderbook':    { level: 'experimental', reason: 'No fuzz or invariant tests for the order book.', doc: 'generators-review.md' },
   'dao':               { level: 'reviewed', reason: 'Reviewed internally (docs/dao-review.md) with unit, fuzz and invariant tests. The admin is a guardian who can cancel proposals until it renounces or hands over the role (two-step transfer, renounceAdmin); there is no vote escrow. NOT audited.', doc: 'dao-review.md', suite: 'Dao.t.sol' },
   'staking':           { level: 'experimental', reason: 'Foundry suite written but not yet executed in CI; re-evaluate with evidence (see docs/phase7-1.md).', doc: 'generators-review.md', suite: 'Staking.t.sol' },
@@ -114,6 +115,7 @@ const MAT_SECTION_TEMPLATE = { treasury: () => 'treasury', vault: () => 'vault',
 function matSwapTemplate(){
   const kind = (document.getElementById('swap_kind') || {}).value || 'amm';
   const multi = (document.getElementById('swap_multi') || {}).value || 'single';
+  if(kind === 'mixed') return 'swap-mixed-book';
   return kind === 'amm' ? (multi === 'factory' ? 'swap-amm-factory' : 'swap-amm-single') : 'swap-orderbook';
 }
 

@@ -55,6 +55,7 @@ for (const [file, cap] of [
 fillAddresses(app, 'arcMain'); set('tre_streaming', 'yes'); ev('genTreasury()'); save('Treasury');
 set('swap_kind', 'amm'); set('swap_multi', 'single'); ev('genSwap()'); save('Amm');
 set('swap_kind', 'orderbook'); ev('genSwap()'); save('Book', [/^contract ArcSwapAMM \{/m, 'contract Orderbook {']);
+set('swap_kind', 'mixed'); ev('genSwap()'); save('MixedBook');
 ev('genCrosschain()'); save('Bridge');
 set('ms_mode', 'both'); ev('genMultisend()'); save('Multisend');
 
