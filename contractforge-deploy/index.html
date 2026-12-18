@@ -246,6 +246,12 @@
                 </div>
               </div>
               <p class="swb-note" id="swbPairNote" role="note"></p>
+              <div id="pairPanel">
+                <label for="pairGuard"><input type="checkbox" id="pairGuard"> Verify pair on-chain</label>
+                <button type="button" class="btn btn-sm" id="pairRun" hidden>Check pair</button>
+                <div class="hint">Single network · Checks contract code and decimals via public RPC. No wallet required. Token authenticity is not guaranteed.</div>
+                <div class="swb-note" id="pairStatus" role="status" aria-live="polite"></div>
+              </div>
             </div>
             <div class="swb-block">
               <h3 class="swb-h"><span class="swb-n" aria-hidden="true">3</span>Protocol Configuration</h3>

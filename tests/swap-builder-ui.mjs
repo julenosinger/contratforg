@@ -389,5 +389,67 @@ async function w_try(a, expr) { try { await a.w.eval(expr); return ''; } catch (
   ok(a.pageErrors.length === 0, 'no page error while moving around', a.pageErrors.join(';'));
 }
 
+// Single-network verification is opt-in. No live RPC or wallet is used by this suite.
+{
+  const alerts = [];
+  const a = fresh({realEthers:true,alerts});
+  const {ev,d,w} = a;
+  const el = id=>d.getElementById(id);
+  const status = ()=>el('pairStatus').textContent;
+  const calls = [];
+  let chain = '0x185d9', code='0x6001', decimals=18, symbol='WHYPE';
+  w.fetch = async (url,{body})=>{
+    const {id,method,params} = JSON.parse(body);
+    calls.push({url,method,params});
+    const result = method==='eth_chainId' ? chain : method==='eth_blockNumber' ? '0xabc' :
+      method==='eth_getCode' ? code : params[0].data==='0x313ce567'
+      ? w.ethers.utils.defaultAbiCoder.encode(['uint256'],[params[0].to.startsWith('0xCD') ? decimals : 6])
+      : w.ethers.utils.defaultAbiCoder.encode(['string'],[params[0].to.startsWith('0xCD') ? symbol : 'USDC']);
+    return {ok:true,json:async()=>({id,result})};
+  };
+  await a.go('swap');
+  ev("activeNetwork='elysium';updateSideNet()");
+  a.set('swap_kind','mixed'); el('mixedPreset').click(); await tick();
+  const token = el('swap_tokenA').value;
+  eq(calls.length,0,'no automatic RPC requests');
+  el('pairGuard').click();
+  await a.gen(); ok(alerts.pop()?.includes('Check this pair'),'generation needs a current check');
+  const check = ()=>ev('runPairCheck()');
+  await check();
+  ok(status().includes('WHYPE · 18') && status().includes('USDC · 6'), 'both on-chain units');
+  ok(calls.length===8 && calls.slice(2).every(c=>c.params[1]==='0xabc'),'one block for all token reads');
+  await a.gen();
+  ok(ev("pendingSource.code.includes('block.chainid == 99801')"),'Solidity network lock');
+  ok(ev("reqBlockReason('elysiumMain')").includes('locked'),'checked source cannot move to another chain');
+  ev('pairCheck.expires=0');
+  ok(ev('pairProblem(swbRead())'),'expiration');
+  decimals=17;
+  const rejection = async expr=>{try{await ev(expr);return '';}catch(e){return e.message;}};
+  const deploy = "deployCompiled({sourceHash:matHash(pendingSource.code)},[],'elysium')";
+  ok((await rejection(deploy)).includes('metadata changed'),'fresh read before signing detects changed decimals');
+  decimals=18; code='0x';
+  ok((await rejection(deploy)).includes('no contract code'),'no deployment with missing code');
+  code='0x6001'; chain='0x1863d';
+  await check(); ok(status().includes('network mismatch'),'wrong RPC chain');
+  chain='0x185d9'; decimals=37;
+  await check(); ok(status().includes('valid decimals'),'unsupported decimals');
+  decimals=18; symbol='<img src=x>';
+  await check(); ok(status().includes('Symbol unavailable') && !el('pairStatus').children.length,'untrusted symbol');
+  a.set('swap_kind','orderbook'); await check();
+  ok(status().includes('Different decimals'),'legacy pricing incompatible with unequal decimals');
+  a.set('swap_kind','amm'); await check(); await a.gen();
+  ok(ev("pendingSource.code.includes('block.chainid == 99801') && pendingSource.template==='swap-amm-single'"),'checked AMM');
+  const stale = check();
+  a.set('swap_tokenA',ADDR_A); await stale; await tick();
+  ok(ev('pairProblem(swbRead())'),'late response discarded');
+  ev("deployFromBuffer('swap')");
+  ok(alerts.pop()?.includes('Generate a checked'),'cannot open old deployment from edited pair');
+  el('pairGuard').click();
+  ev("activeNetwork='elysiumMain';updateSideNet()");
+  a.set('swap_tokenA',token.toLowerCase()); a.set('swap_tokenB',ADDR_B); await a.gen();
+  ok(alerts.pop()?.includes('Testnet address'),'known testnet address blocked on mainnet, even without RPC');
+  w.close();
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

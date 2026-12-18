@@ -1796,7 +1796,129 @@ contract ${name} {
 }`;
 }
 
+// Single-network swaps only. A portable constructor can receive different tokens at deploy time.
+const swapTestTokens = ['0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234','0x7D29d8047B905000459c0E80c34a26CeedcB47b2'];
+let pairCheck = null;
+function pairKey(v){
+  return JSON.stringify([activeNetwork, v.kind, v.needsTokens, v.portable, v.tokenA, v.tokenB]);
+}
+function pairEnabled(){ return document.getElementById('pairGuard').checked; }
+function pairMismatch(v){
+  return v.net === NETWORKS.elysiumMain && [v.tokenA,v.tokenB].some(a=>swapTestTokens.some(t=>t.toLowerCase()===a.toLowerCase()))
+    ? 'Elysium Testnet address detected. Switch to Testnet or enter Mainnet token addresses.' : '';
+}
+function pairProblem(v){
+  if(!v.needsTokens || v.portable) return '';
+  if(pairMismatch(v)) return pairMismatch(v);
+  if(!pairEnabled()) return '';
+  if(pairCheck?.key!==pairKey(v) || !pairCheck.result || Date.now()>=pairCheck.expires)
+    return 'Check this pair on '+v.net.label+' before generating.';
+  return '';
+}
+function resetPairCheck(){
+  clearTimeout(pairCheck?.timer);
+  pairCheck?.controller.abort();
+  pairCheck = null;
+}
+function renderPairCheck(v){
+  const panel = document.getElementById('pairPanel');
+  panel.hidden = !v.needsTokens || v.portable;
+  if(pairCheck && (pairCheck.key!==pairKey(v) || !pairEnabled())) resetPairCheck();
+  const status = document.getElementById('pairStatus');
+  const mismatch = pairMismatch(v);
+  const btn = document.getElementById('pairRun');
+  btn.hidden = !pairEnabled();
+  btn.disabled = !!mismatch || !!pairCheck?.busy;
+  status.dataset.kind = mismatch || pairCheck?.error ? 'warn' : '';
+  status.textContent = mismatch || pairCheck?.message || (pairEnabled() ? pairProblem(v) : '');
+}
+
+async function inspectPair(v, controller){
+  const net = v.net;
+  const addresses = [v.tokenA,v.tokenB];
+  if(!netSolidityDeployOk(activeNetwork) || !net.rpc) throw Error('Select an EVM network with an RPC endpoint.');
+  const issue = reqProblems(addresses.map((value,i)=>({value,label:i?'Token B':'Token A',required:true})),true)[0];
+  if(issue) throw Error(issue+'.');
+  if(pairMismatch(v)) throw Error(pairMismatch(v));
+  let sequence = 0;
+  const timeout = setTimeout(()=>controller.abort(),20000);
+  async function rpc(method,params=[]){
+    const id = ++sequence;
+    const response = await fetch(net.rpc,{method:'POST', credentials:'omit', redirect:'error', signal:controller.signal,
+      headers:{'Content-Type':'application/json'}, body:JSON.stringify({jsonrpc:'2.0',id,method,params})});
+    if(!response.ok) throw Error('RPC unavailable. Try again.');
+    const data = await response.json();
+    if(data.id!==id || data.error || typeof data.result!=='string') throw Error('RPC failed on '+method+'.');
+    return data.result;
+  }
+  try{
+    const chain = await rpc('eth_chainId');
+    if(!/^0x[0-9a-f]+$/i.test(chain) || BigInt(chain)!==BigInt(net.chainIdDec)) throw Error('RPC network mismatch. Expected chain '+net.chainIdDec+'.');
+    const block = await rpc('eth_blockNumber');
+    if(!/^0x[0-9a-f]+$/i.test(block)) throw Error('Invalid RPC block number.');
+    const tokens = await Promise.all(addresses.map(async (to,i)=>{
+      const label = i ? 'Token B' : 'Token A';
+      const code = await rpc('eth_getCode',[to,block]);
+      if(!/^0x(?:[0-9a-f]{2})+$/i.test(code) || /^0x0+$/i.test(code)) throw Error(label+' has no contract code on '+net.label+'.');
+      const call = data=>rpc('eth_call',[{to,data},block]);
+      const raw = await call('0x313ce567');
+      if(!/^0x[0-9a-f]{64}$/i.test(raw) || BigInt(raw)>36n) throw Error(label+' needs valid decimals (0–36).');
+      const decimals = Number(raw);
+      // symbol() is optional. Never use the returned text as HTML or as evidence of identity.
+      let symbol = 'Symbol unavailable';
+      try{
+        const value = await call('0x95d89b41');
+        if(value.length<=386){
+          const s = value.length===66 ? ethers.utils.parseBytes32String(value) : ethers.utils.defaultAbiCoder.decode(['string'],value)[0];
+          if(/^[a-zA-Z0-9.$_+-]{1,24}$/.test(s)) symbol = s;
+        }
+      }catch(_){ /* optional metadata */ }
+      const preset = net===NETWORKS.elysium && swapTestTokens.some(t=>t.toLowerCase()===to.toLowerCase());
+      const source = preset ? 'Testnet preset match' : (i?v.rawB:v.rawA) ? 'Custom address' : 'Network default';
+      return {decimals, symbol, line:label+' · '+symbol+' · '+decimals+' decimals · '+source+'\n'+to};
+    }));
+    if(controller.signal.aborted) throw Error('RPC timed out. Try again.');
+    if(v.kind==='orderbook' && tokens[0].decimals!==tokens[1].decimals)
+      throw Error('Different decimals ('+tokens[0].decimals+' and '+tokens[1].decimals+'). Choose Order book (mixed decimals).');
+    return {tokens,block:BigInt(block).toString()};
+  }finally{ clearTimeout(timeout); controller.abort(); }
+}
+async function runPairCheck(){
+  const v = swbRead();
+  if(!pairEnabled() || !v.needsTokens || v.portable) return;
+  resetPairCheck();
+  const state = pairCheck = {key:pairKey(v),busy:true,controller:new AbortController(),message:'Checking '+v.net.label+'…'};
+  renderPairCheck(v);
+  try{
+    const result = await inspectPair(v,state.controller);
+    if(pairCheck!==state || state.key!==pairKey(swbRead())) return;
+    state.result = result;
+    state.expires = Date.now()+60000;
+    state.message = [v.net.label+' · Chain '+v.net.chainIdDec+' · Block '+result.block,...result.tokens.map(t=>t.line),'Pair checked for 60 seconds. Checked again before deployment.'].join('\n');
+    state.timer = setTimeout(()=>{
+      if(pairCheck===state){ resetPairCheck(); swbRender(); }
+    },60000);
+  }catch(e){
+    state.error = true;
+    state.message = 'Check failed. '+e.message;
+  }finally{
+    state.busy = false;
+    if(pairCheck===state) swbRender();
+  }
+}
+async function recheckPair(source,netKey){
+  const check = source.swapValidation;
+  if(netKey!==source.fixedPairNetwork || activeNetwork!==netKey || isPortable()) throw Error('Regenerate the checked pair in Single mode on its original network.');
+  const current = await inspectPair(check.form,new AbortController());
+  if(current.tokens.some((t,i)=>t.decimals!==check.tokens[i].decimals || t.symbol!==check.tokens[i].symbol))
+    throw Error('Token metadata changed. Check the pair and regenerate.');
+}
+
 function genSwap(){
+  const form = swbRead();
+  const problem = pairProblem(form);
+  if(problem){ alert(problem); return; }
+  const checked = form.needsTokens && !form.portable && pairEnabled();
   const net=NETWORKS[activeNetwork];
   const name=(document.getElementById('swap_name').value||'ArcSwapAMM').replace(/[^A-Za-z0-9]/g,'');
   const tokenA=resolveToken(document.getElementById('swap_tokenA').value,'usdc');
@@ -1812,7 +1934,8 @@ function genSwap(){
   const ZERO='0x0000000000000000000000000000000000000000';
   const portable = isPortable();
   const needsTokens = !(kind==='amm' && multi==='factory');
-  const tokA = portable ? 'tokenA_' : tokenA, tokB = portable ? 'tokenB_' : tokenB;
+  const literal = a=>checked ? ethers.utils.getAddress(a) : a;
+  const tokA = portable ? 'tokenA_' : literal(tokenA), tokB = portable ? 'tokenB_' : literal(tokenB);
   if(needsTokens && !portable){
     const badToken = reqProblems([{ label:'Token A', value:document.getElementById('swap_tokenA').value }, { label:'Token B', value:document.getElementById('swap_tokenB').value }])[0];
     if(badToken){ alert(badToken+'.'); return; }
@@ -2006,10 +2129,16 @@ contract ${name} {
     ];
   }
   const filename = multi==='factory' && kind==='amm' ? name+'Factory.sol' : name+'.sol';
+  if(checked){
+    const ctor = 'constructor() {';
+    if(!code.includes(ctor)) throw Error('Missing single-network constructor.');
+    code = code.replace(ctor, ctor+'\n        require(block.chainid == '+net.chainIdDec+', "wrong chain");');
+  }
   const swapTemplate = kind==='mixed' ? 'swap-mixed-book' : kind==='amm' ? (multi==='factory' ? 'swap-amm-factory' : 'swap-amm-single') : 'swap-orderbook';
   code = matStamp(code, swapTemplate);
   showCode('swapCode', filename, code);
   pendingSource = { name: (multi==='factory' && kind==='amm')?name+'Factory':name, code, template: swapTemplate };
+  if(checked) pendingSource.swapValidation = {form,tokens:pairCheck.result.tokens};
   if(needsTokens && !portable) pendingSource.fixedPairNetwork = activeNetwork;
   renderCtorArgs();
   document.getElementById('pendingContractLabel').value = filename+'  ('+net.label+')';
@@ -2055,6 +2184,8 @@ function swbRead(){
 /* The same checks genSwap() makes before it generates, without its alerts. */
 function swbProblems(v){
   const out = [];
+  const issue = pairProblem(v);
+  if(issue) out.push(issue);
   if(!/^\d+$/.test(v.fee) || Number(v.fee) >= 10000) out.push('Pool fee must be a whole number of basis points below 10000');
   if(v.needsTokens && !v.portable){
     const bad = typeof reqProblems === 'function' ? reqProblems([{ label: 'Token A', value: v.rawA }, { label: 'Token B', value: v.rawB }]) : [];
@@ -2068,7 +2199,7 @@ function swbProblems(v){
   return out;
 }
 
-function swbSig(v){ return JSON.stringify([v.kind, v.multi, v.fee, v.rawA, v.rawB, v.rawName, typeof activeNetwork !== 'undefined' ? activeNetwork : '', v.mode]); }
+function swbSig(v){ return JSON.stringify([pairEnabled(), v.kind, v.multi, v.fee, v.rawA, v.rawB, v.rawName, typeof activeNetwork !== 'undefined' ? activeNetwork : '', v.mode]); }
 
 function swbFeePercent(fee){
   if(!/^\d+$/.test(fee) || Number(fee) >= 10000) return null;
@@ -2087,6 +2218,7 @@ const SWB_CONFIG = {
   signature: (v) => swbSig(v),
   guidance(v){
     // hints that follow the real generator branches
+    renderPairCheck(v);
     const proto = SWB_PROTOCOLS[v.kind];
     document.getElementById('mixedHelp').hidden = v.kind !== 'mixed';
     document.getElementById('mixedPreset').hidden = v.kind !== 'mixed' || v.net !== NETWORKS.elysium || !!v.rawA || !!v.rawB;
@@ -2136,11 +2268,13 @@ const SWB_CONFIG = {
 document.getElementById('mixedPreset').addEventListener('click', () => {
   const v = swbRead();
   if(v.kind !== 'mixed' || activeNetwork !== 'elysium' || v.rawA || v.rawB) return;
-  document.getElementById('swap_tokenA').value = '0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234';
+  document.getElementById('swap_tokenA').value = swapTestTokens[0];
   const b = document.getElementById('swap_tokenB');
-  b.value = '0x7D29d8047B905000459c0E80c34a26CeedcB47b2';
+  b.value = swapTestTokens[1];
   b.dispatchEvent(new Event('input', {bubbles:true}));
 });
+document.getElementById('pairGuard').addEventListener('change',swbRender);
+document.getElementById('pairRun').addEventListener('click',runPairCheck);
 const swbBuilder = CFBuilder.register(SWB_CONFIG);
 function swbRender(){ CFBuilder.render('swap'); }
 
@@ -3733,7 +3867,18 @@ function copySource(){
 }
 
 /* navigate to deploy section + scroll */
-function deployFromBuffer(){
+function deployFromBuffer(section){
+  if(section==='swap'){
+    const form = swbRead();
+    if(form.needsTokens && !form.portable){
+      const mismatch = pairMismatch(form);
+      if(mismatch){ alert(mismatch); return; }
+      if(pairEnabled() && (!pendingSource?.swapValidation || pendingSource.fixedPairNetwork!==activeNetwork ||
+          swbSig(pendingSource.swapValidation.form)!==swbSig(form))){
+        alert('Generate a checked contract for this pair first.'); return;
+      }
+    }
+  }
   navigateTo('deploy');
   window.scrollTo({top:0, behavior:'smooth'});
 }
@@ -4006,6 +4151,15 @@ async function deployCompiled(compiled, ctorValues, netKey){
   // Last line of defence: whatever path got here, a mainnet needs the maturity check to have been confirmed for this exact source.
   if(NETWORKS[netKey].isMainnet && !matIsApproved(compiled.sourceHash, netKey)){
     throw new Error('Mainnet deploy blocked: the maturity check was not confirmed for this contract on '+NETWORKS[netKey].label+'.');
+  }
+  if(pendingSource?.swapValidation){
+    const source = pendingSource;
+    const op = deployOpSnapshot();
+    if(compiled.sourceHash!==op.sourceHash) throw Error('Checked source changed. Compile again.');
+    await recheckPair(source,netKey);
+    await mdAssertReady(netKey,op);
+    assertOpUnchanged(op);
+    if(pendingSource!==source) throw Error('Checked pair changed. Compile again.');
   }
   const factory = new ethers.ContractFactory(compiled.abi, compiled.bytecode, signer);
   logConsole('step','Sending deploy transaction on '+NETWORKS[netKey].label+'… confirm in your wallet.');

@@ -57,6 +57,8 @@ function reqCurrentProblems(){
 /* '' or the sentence that explains why the current source cannot be used. */
 function reqBlockReason(target=activeNetwork){
   const origin = typeof pendingSource !== 'undefined' && pendingSource?.fixedPairNetwork;
+  if(origin && pendingSource.swapValidation && (target!==origin || isPortable()))
+    return 'Checked pair is locked to '+NETWORKS[origin].label+' in Single mode. Regenerate for another target.';
   if(origin && origin !== target && [origin,target].some(k=>k==='elysium'||k==='elysiumMain'))
     return 'Fixed token addresses belong to '+NETWORKS[origin].label+'. Verify both tokens and regenerate the swap for '+NETWORKS[target].label+'.';
   const p = reqCurrentProblems();
