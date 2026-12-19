@@ -63,8 +63,7 @@ Use Node 24, Chromium, Foundry, Slither e os compiladores nativos 0.8.24, 0.8.28
 ```sh
 export BALANCA_ROOT="$(cd ../../BalancaProtocol && pwd)"
 export SOLC30="$(command -v solc-0.8.30)"
-PATH="$(dirname "$(command -v node)"):/usr/bin:/bin" REQUIRE_NATIVE_SOLC=0 node run-all.mjs
-REQUIRE_NATIVE_SOLC=1 node native-solc-bytecode.mjs
+REQUIRE_NATIVE_SOLC=1 REQUIRE_ANVIL=1 npm run test:ratchet
 npm run test:studio
 npm run test:swap
 npm run test:portable
@@ -75,9 +74,9 @@ do
 done
 ```
 
-O teste de classificação do oráculo exige um ambiente com apenas solc-js no PATH. Execute a comparação de bytecode com solc nativo disponível no comando seguinte.
+O teste de classificação isola o cenário com apenas solc-js no subprocesso. O restante da suíte mantém Anvil e o compilador nativo disponíveis. Na primeira repetição agregada, retirar solc do PATH global também ocultou Anvil. A correção mantém as verificações obrigatórias no processo principal e cobre a recusa do cenário sem compilador nativo.
 
-O preset usa Solidity 0.8.30, OpenZeppelin 5.4.0, Paris, via IR e otimização de 200 execuções. O SHA-256 do compilador é `81475c98b6d2094a821fd9d7b6278556d8095ccc23e0b8a1029b1c08a89cd4b2`. A compilação em duplicata e a comparação com o nativo produziram o projeto `251343c262c74b1384ac1567ac9af702e58b256c1cf69ffd6b3b0fba861ddd14`. O solc-js 0.8.24 corresponde byte a byte ao pacote npm travado, conforme a [nota sobre origens](supply-chain.md). O script legado não abriu o caminho relativo do executável para checar seu hash. Os três executáveis nativos foram conferidos separadamente contra a lista oficial linux-amd64.
+O preset usa Solidity 0.8.30, OpenZeppelin 5.4.0, Paris, via IR e otimização de 200 execuções. O SHA-256 do compilador é `81475c98b6d2094a821fd9d7b6278556d8095ccc23e0b8a1029b1c08a89cd4b2`. A compilação em duplicata e a comparação com o nativo produziram o projeto `251343c262c74b1384ac1567ac9af702e58b256c1cf69ffd6b3b0fba861ddd14`. O solc-js 0.8.24 corresponde byte a byte ao pacote npm travado, conforme a [nota sobre origens](supply-chain.md). O script legado não resolvia o executável pelo PATH e usava o catálogo de solc-js para a verificação nativa. O teste agora identifica o arquivo e o catálogo da plataforma. Os três executáveis nativos foram conferidos separadamente contra a lista oficial linux-amd64.
 
 | Criação sem argumentos | Bytes | Keccak-256 |
 |---|---:|---|

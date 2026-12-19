@@ -48,13 +48,23 @@ ok(/0\.8\.24/.test((versionOut.stdout || '') + (versionOut.stderr || '')), 'the 
 /* the native binary's sha256 against the official list.json (best effort, needs network) */
 let verifiedPath = null;
 try {
-  const bin = fs.readFileSync(native);
+  const exe = process.platform === 'win32' ? 'solc.exe' : 'solc';
+  const file = native !== 'solc' ? native : process.env.PATH.split(path.delimiter)
+    .map(dir => path.join(dir, exe)).find(x => {
+      try { fs.accessSync(x, fs.constants.X_OK); return fs.statSync(x).isFile(); } catch { return false; }
+    });
+  if (!file) throw Error('Cannot resolve the native compiler path');
+  const bin = fs.readFileSync(file);
   const sha = crypto.createHash('sha256').update(bin).digest('hex');
-  const resp = await fetch('https://binaries.soliditylang.org/bin/list.json');
+  const platforms = { linux: 'linux-amd64', darwin: 'macosx-amd64', win32: 'windows-amd64' };
+  const platform = platforms[process.platform];
+  if (!platform || process.arch !== 'x64') throw Error('Unsupported native distribution');
+  const resp = await fetch('https://binaries.soliditylang.org/' + platform + '/list.json', { redirect: 'error', signal: AbortSignal.timeout(15000) });
+  if (!resp.ok) throw Error('Compiler catalog HTTP ' + resp.status);
   const list = await resp.json();
-  const matches = (list.builds || []).filter((b) => b.sha256 && String(b.sha256).replace(/^0x/, '').toLowerCase() === sha);
+  const matches = (list.builds || []).filter((b) => b.version === '0.8.24' && !b.prerelease && b.sha256 && String(b.sha256).replace(/^0x/, '').toLowerCase() === sha);
   if (matches.length) { verifiedPath = matches[0].path; ok(true, 'the native binary sha256 matches list.json: ' + matches[0].path); }
-  else { ok(false, 'the native binary sha256 does not match any build in list.json', sha); }
+  else { ok(false, 'the native binary sha256 does not match a 0.8.24 release in list.json', sha); }
 } catch (e) {
   note('NÃO verificado contra o list.json (no network): ' + String(e.message).split('\n')[0]);
 }

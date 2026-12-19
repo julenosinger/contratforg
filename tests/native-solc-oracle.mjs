@@ -22,9 +22,16 @@ ok(isNativeSolcVersion('') === false, 'an empty version is not native');
 /* regression: under the npm PATH (node_modules/.bin first) the oracle still skips */
 {
   const bin = path.join(here, 'node_modules', '.bin');
-  const sep = process.platform === 'win32' ? ';' : ':';
-  const env = { ...process.env, PATH: bin + sep + (process.env.PATH || '') };
-  const r = spawnSync('node', [path.join(here, 'native-solc-bytecode.mjs')], { encoding: 'utf8', env });
+  // This regression exercises an npm-only environment even on a Foundry CI host.
+  // Keep the parent process and the independent native comparison untouched.
+  const env = { ...process.env, PATH: bin, REQUIRE_NATIVE_SOLC: '0' };
+  delete env.SOLC_NATIVE;
+  const cli = spawnSync(process.execPath, [path.join(here, 'node_modules/solc/solc.js'), '--version'], { encoding: 'utf8' });
+  ok(cli.status === 0 && /Emscripten/.test(cli.stdout) && !isNativeSolcVersion(cli.stdout.trim()), 'installed solc-js is classified as a browser build');
+  const oracle = path.join(here, 'native-solc-bytecode.mjs');
+  const required = spawnSync(process.execPath, [oracle], { encoding: 'utf8', env: { ...env, REQUIRE_NATIVE_SOLC: '1' } });
+  ok(required.status === 1 && /native solc 0.8.24 not found/.test(required.stderr), 'native-required mode rejects an npm-only installation');
+  const r = spawnSync(process.execPath, [oracle], { encoding: 'utf8', env });
   ok(r.status === 0, 'the oracle exits 0 under the npm PATH', 'status ' + r.status + ' ' + (r.stderr || '').slice(0, 160));
   ok(/NÃO rodei o oráculo nativo/.test(r.stdout || ''), 'it prints the skip notice (solcjs is not mistaken for a native binary)', (r.stdout || '').slice(0, 120));
 }
