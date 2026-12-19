@@ -18,6 +18,7 @@ try { ({ chromium } = await import('playwright')); } catch (_) { skip('playwrigh
 
 // The production route registry, mirrored here so the test fails if the app and test drift apart.
 const ROUTES = {
+  '/solidity-workspace': 'solidity', '/propamm-builder': 'propamm', '/deployment-wizard': 'installation', '/contract-registry': 'registry',
   '/': 'home', '/token-builder': 'simple', '/swap': 'swap', '/treasury': 'treasury', '/vault': 'vault',
   '/multisend': 'multisend', '/crosschain': 'crosschain', '/compile-deploy': 'deploy', '/ai-auditor': 'auditor',
   '/abi-playground': 'playground', '/test-lab': 'lab', '/deploy-history': 'history', '/gas-estimator': 'gas',
@@ -159,7 +160,7 @@ for (const [name, vp] of viewports) {
   await ctx.close();
 }
 
-// Full route sweep (all 19 routes) on one desktop viewport: every registered path maps to its section and survives refresh.
+// Full route sweep (all 23 routes) on one desktop viewport: every registered path maps to its section and survives refresh.
 {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage();

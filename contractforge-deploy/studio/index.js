@@ -1,9 +1,27 @@
+import {journal,reserved,operation} from './operations.js';
 import {mountWizard} from "./wizard.js";
 import {verified,limits,check,canonical,validate,unzip,github,balanca,openzeppelin,defaults,foundry,pragmas,standard,fromStandard,compile,diagnostics,artifacts} from './project.js';
 import {recoverAttempt,buildInfo,publicStore,deployPlan,manifest,importManifest,hashCode,address,checkChain,json,resolveArgs,inspectReceipt,identity,planCheck,orderAdapter} from './deployment.js';
 import {pins} from './pins.js';
 
 const host=document.querySelector('#workspace'), root=document.querySelector('#studio');
+// Reparent the same workspace so navigation preserves drafts, compiled artifacts and Test Lab.
+const studioRoutes={solidity:'project',propamm:'deploy',installation:'wizard',registry:'registry'};
+let standalone=false;
+function openArea(key){
+  const route=Object.keys(studioRoutes).find(k=>studioRoutes[k]===key);
+  if(standalone&&route)navigateTo(route);
+  else show(key);
+}
+function openSection(section){
+  if(Object.hasOwn(studioRoutes,section)){
+    standalone=true;
+    document.getElementById('mount-'+section).append(root);
+    init();show(studioRoutes[section]);
+  }else if(standalone){
+    standalone=false;host.append(root);
+  }
+}
 const node=(tag,cls='',text='')=>{const n=document.createElement(tag);n.className=cls;n.textContent=text;return n;};
 const add=(parent,...items)=>{parent.append(...items);return items.at(-1);};
 const row=(p,cls='studio-row')=>add(p,node('div',cls));
@@ -137,7 +155,7 @@ async function compileProject(){
   check(!out.errors?.some(e=>e.severity==='error'),'Compilation failed. See file diagnostics.');
   const all=artifacts(out),meta=await buildInfo(input,compiler);
   check(serial===before,'Project changed');
-  const pinned=meta.projectId==='1dbcddc045890c5ee5688a5332b3d1ba229f1db17df72bbfa031d0293671f5e2';
+  const pinned=meta.projectId==='251343c262c74b1384ac1567ac9af702e58b256c1cf69ffd6b3b0fba861ddd14';
   compiled={all,meta,input,compiler,pinned,lines};
   const names=Object.values(all).filter(a=>!a.file.startsWith('@openzeppelin/'));
   options(contracts,names.map(a=>[a.id,a.id+(a.deployable?'':' · abstract / interface')]));
@@ -164,6 +182,10 @@ function formArgs(){
     const label=(compiled.pinned?labels[a.name]?.[param.name]:null)||param.name||'Argument '+i;
     const el=field(args,'arg'+i,label+' · '+param.type);
     el.placeholder=param.type.includes('[')||param.type.startsWith('tuple')?'JSON array':param.type==='address'?'0x… or $alias':'exact value';
+    if(compiled.pinned && a.name==='BalancaAMM' && i<2){
+      const pair=tokens[active().chainIdDec];
+      el.value=(i===0?pair?.wrapped||pair?.whype||pair?.eurc:pair?.usdc)||'';
+    }
     if(compiled.pinned && a.name==='HedgeMandate' && i===0)el.value='$amm';
   }
   if(!a.deployable)note(args,'No creation bytecode. ReserveVault is inherited by BalancaAMM. Interfaces and abstract contracts cannot be deployed separately.');
@@ -254,7 +276,7 @@ function record(r){
 function renderRegistry(){
   const pending=store.list().filter(s=>s && s.intent.chainId===active().chainIdDec && !['Finalized','confirmed','Rejected'].includes(s.status));
   const publicRows=records().map(({abi,...r})=>({...r,abiItems:abi.length}));
-  registry.textContent=json({network:active().label,transactionsToResume:pending,attempts:store.list().filter(s=>s?.chainId===active().chainIdDec).map(({record,intent,...proof})=>proof),contracts:publicRows,local:lastLab?.records||[]});
+  registry.textContent=json({network:active().label,operations:journal(localStorage,active().chainIdDec),transactionsToResume:pending,attempts:store.list().filter(s=>s?.chainId===active().chainIdDec).map(({record,intent,...proof})=>proof),contracts:publicRows,local:lastLab?.records||[]});
 }
 async function deploy(){
   const call=checkWallet(),current=scope(),net=active(),p=ready(),plan=parsePlan(),draft=queue.value;
@@ -263,7 +285,7 @@ async function deploy(){
   await checkChain(call,net);
   remember();
   const result=await deployPlan({
-    steps:plan,artifacts:p.all,build:p.meta,net,wallet,call,store,onRecord:record,
+    reserved:nonce=>reserved(localStorage,net.chainIdDec,wallet,nonce),steps:plan,artifacts:p.all,build:p.meta,net,wallet,call,store,onRecord:record,
     active:()=>scope()===current && compiled===p && queue.value===draft,
     lock:(key,fn)=>navigator.locks.request(key,fn),
     confirm:async({step,args,gas,intent,nonce})=>{
@@ -294,7 +316,11 @@ async function recover(hash){
 function projectPage(p){
   const top=row(p);
   button(top,'Load Balança · PropAMM',preset,true);
-  button(top,'Open deployment wizard',()=>show('wizard'));
+  button(top,'Open deployment wizard',()=>openArea('wizard'));
+  button(top,'Load Balança v2',async()=>{
+    load({files:await verified('balanca-v2.json','943c66f25280a3e9e85db4ee5f6285530b686e5a0b1adfb1db6a45a9bc1fabff'),settings:defaults(),version:'0.8.30',revision:'Balança 9aaba131'});
+    return compileProject();
+  });
   button(top,'Load original Balança v1',async()=>{
     load({files:await verified('balanca-v1.json','6bc49ed9ba4fa261bd0452a0cf08d72943b5103b92be6d17f141cd865a193093'),settings:defaults(),version:'0.8.30',revision:'Legacy Balança b51fb871'});
     return compileProject();
@@ -360,6 +386,15 @@ function projectPage(p){
   });
 }
 function deployPage(p){
+  title(p,'Balança PropAMM');
+  note(p,'Preset · Solidity 0.8.30 · Paris · via IR · OpenZeppelin 5.4.0 · '+ pins.commit.slice(0,8));
+  const quick=row(p);
+  button(quick,'Compile & simulate Balança',async()=>{
+    await preset();const message=await lab('demo');show('deploy');
+    return 'Test Lab only · '+message;
+  },true);
+  button(quick,'Guided deployment',()=>navigateTo('installation'));
+  button(quick,'Contract registry',()=>navigateTo('registry'));
   title(p,'PropAMM & contract plan');
   note(p,'Choose the deployment contract. Use $alias for earlier deployments. The Balança vault is inherited. Its risk checks are in the AMM. The wizard configures recovery, inventory and mandate limits after creation.');
   const controls=row(p);
@@ -367,7 +402,7 @@ function deployPage(p){
   button(controls,'Use registered tokens',async()=>{
     const net=active(),t=tokens[net.chainIdDec],fields=args.querySelectorAll('input');
     check(ready().pinned && contracts.value==='BalancaAMM.sol:BalancaAMM' && t,'Choose the Balança AMM on a supported network');
-    const base=fields[0].value||t.wrapped;check(base,'Enter a verified base token address first');
+    const base=fields[0].value||t.wrapped||t.whype||t.eurc;check(base,'Enter a verified base token address first');
     const evidence=await probe(rpc(net),net,base,t.usdc);
     check(active()===net,'Network changed');
     fields[0].value=base;fields[1].value=t.usdc;
@@ -384,7 +419,7 @@ function deployPage(p){
   note(p,'Each step is simulated and signed separately. A pending transaction pauses the plan. Resume checks receipts and code before continuing. Keep this origin and wallet for recovery.');
   const actions=row(p);
   button(actions,'Review & deploy / resume',deploy,true);
-  button(actions,'Open registry',()=>show('registry'));
+  button(actions,'Open registry',()=>openArea('registry'));
   const adapters=panel(p,'Network adapters · read-only');
   const market=field(adapters,'market','HyperEVM perpetual asset','text','ETH');
   const result=output(adapters);
@@ -532,6 +567,22 @@ function registryPage(p){
     const r=orderAdapter(v,await read('orders',[id]),v==='mixed-v2'?await read('settlements',[id]):null,timestamp);
     check(net===active(),'Network changed');preview.textContent=json(r);
   });
+  const recovery=panel(p,'Recover a post-deployment operation');
+  note(recovery,'Use the original browser and owner wallet. No signing. Leave the hash empty to locate a mined transaction by nonce.');
+  const chosen=field(recovery,'recover-op','Saved operation',[]);
+  const replacement=field(recovery,'recover-hash','Original or replacement hash · optional');
+  function list(){
+    options(chosen,journal(localStorage,active().chainIdDec).map(r=>[r.key,r.op+' · '+(r.status||'legacy')+' · '+r.tx.from+' · nonce '+(r.nonce==null?'unknown':BigInt(r.nonce))]));
+  }
+  recovery.ontoggle=list;
+  button(recovery,'Refresh saved operations',list);
+  button(recovery,'Recover operation without signing',async()=>{
+    const net=active(),s=journal(localStorage,net.chainIdDec).find(r=>r.key===chosen.value);
+    check(s,'Select a saved operation on this network');
+    const result=await operation({storage:localStorage,mode:'recover',net,op:s.op,tx:s.tx,hint:replacement.value,
+      call:checkWallet(),context:()=>check(active()===net,'Network changed'),lock:(k,f)=>navigator.locks.request(k,f)});
+    renderRegistry();list();return result;
+  });
   registry=output(p);
 }
 function init(){
@@ -540,11 +591,11 @@ function init(){
   const nav=row(root);tabs={};sections={};
   status=note(root,'');status.setAttribute('role','status');status.id='cf-status';
   for(const [key,label] of Object.entries({project:'Project',wizard:'Deployment Wizard',deploy:'PropAMM & Deploy',lab:'Test Lab',security:'Security Center',registry:'Registry'})){
-    const b=add(nav,node('button','btn btn-ghost',label));b.type='button';b.id='cf-tab-'+key;b.onclick=()=>show(key);
+    const b=add(nav,node('button','btn btn-ghost',label));b.type='button';b.id='cf-tab-'+key;b.onclick=()=>openArea(key);
     tabs[key]=b;sections[key]=row(root,'studio-page');sections[key].hidden=true;
   }
   projectPage(sections.project);deployPage(sections.deploy);labPage(sections.lab);registryPage(sections.registry);
-  mountWizard(sections.wizard,{row,field,note,button,output,active,rpc,ready,preset,lab,show,deploy,records,download,checkWallet,record,
+  mountWizard(sections.wizard,{status,panel,openArea,row,field,note,button,output,active,rpc,ready,preset,lab,show,deploy,records,download,checkWallet,record,
     tested:()=>!!cycleEvidence,pinned:()=>compiled?.pinned,plan:items=>{queue.value=json(items);}});
   title(sections.security,'Security Center');
   note(sections.security,'Executed outputs only. Review storage, estimated gas and privileged methods. AI feedback is separate in Auditor. A successful compile or simulation is not an audit.');
@@ -558,6 +609,8 @@ for(const link of document.querySelectorAll('[data-studio]'))link.onclick=e=>{
   show(link.dataset.studio==='auditor'?'security':link.dataset.studio);
   host.scrollIntoView({block:'start'});
 };
-if(location.hash==='#workspace'){
+window.addEventListener('cf-section',e=>openSection(e.detail));
+openSection(document.querySelector('.nav-item.active')?.dataset.section);
+if(location.pathname==='/swap' && location.hash==='#workspace'){
   host.open=true;init();requestAnimationFrame(()=>host.scrollIntoView({block:'start'}));
 }

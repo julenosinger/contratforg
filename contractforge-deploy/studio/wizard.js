@@ -1,4 +1,5 @@
-import {check,canonical,sha} from './project.js';
+import {operation} from './operations.js';
+import {check,canonical} from './project.js';
 import {address,creation,identity,inspectReceipt,verifyRuntime,checkChain,json,manifest,finality} from './deployment.js';
 import {probe,tokens,blockPolicy} from './networks.js';
 
@@ -12,91 +13,153 @@ export function units(text,decimals){
 }
 const code='BalancaAMM.sol:BalancaAMM',mandate='HedgeMandate.sol:HedgeMandate';
 const roles={owner:'Owner / Treasury',guardian:'Guardian and initial witness',feed:'Reporter',verifier:'Verifier',backup:'Recovery admin',dedicated:'Dedicated hedge account',observer:'Reconciler',operator:'Operator'};
-const risk={goal:'Inventory target',bound:'Max swap',floor:'Inventory floor',ceiling:'Inventory ceiling',gross:'Gross base limit',skew:'Max inventory deviation',daily:'Daily swap volume',position:'Max hedge position',residual:'Max residual after hedge',margin:'Minimum margin · USDC',hedges:'Daily hedge volume',cap:'Order cap',expiry:'Mandate expiry · UTC ISO 8601'};
+const risk={goal:'Inventory target',bound:'Max swap',floor:'Inventory floor',ceiling:'Inventory ceiling',gross:'Gross base limit',skew:'Max inventory deviation',daily:'Daily swap volume',position:'Max hedge position',residual:'Residual exposure limit',margin:'Minimum margin · USDC',hedges:'Daily hedge volume',cap:'Order cap',expiry:'Mandate expiry · UTC ISO 8601'};
+const help={
+ base:'Reserve asset. WHYPE uses 18 decimals. Arc defaults to EURC with 6 decimals. Validate before use.',quote:'Registered USDC token, 6 decimals. Do not use the native balance.',
+ owner:'Deploys, funds and withdraws reserves. Controls limits, roles and resumption.',
+ guardian:'Can pause the market and witness hedge evidence. Cannot withdraw capital.',
+ feed:'Publishes observations for pricing and liquidity.',verifier:'Independently attests a reference price and time.',
+ backup:'Participates in recovery of treasury control while paused.',
+ dedicated:'Separate account for hedge execution. Only this account signs its orders.',
+ observer:'Records witnessed fills, fees, funding and margin. Cannot self-attest.',
+ operator:'Proposes risk-reducing hedges within the authorized limits and expiry.',
+ goal:'Desired base reserves. Inventory deviation is measured from this target.',
+ bound:'Largest single swap in base tokens.',floor:'Minimum base reserves after a swap or withdrawal.',
+ ceiling:'Maximum base reserves, including deposits.',gross:'Absolute base exposure before any hedge credit.',
+ skew:'Maximum distance from target after a swap.',daily:'Total swap size allowed per UTC day.',
+ position:'Maximum absolute reported hedge position in base tokens.',
+ residual:'Absolute reserves plus signed reported position. Above this limit, swaps must reduce risk.',
+ margin:'Minimum free margin in USDC. Deficits restrict new risk.',
+ hedges:'Sum of proposed hedge sizes per UTC day, in base tokens.',cap:'Largest single hedge request, in base tokens.',
+ expiry:'Last authorization boundary in UTC, e.g. 2027-04-01T00:00:00Z.',
+ baseCapital:'Base tokens to deposit from treasury after approval.',usdCapital:'USDC to deposit from treasury after approval.'
+};
 export function mountWizard(p,ui){
  const {row,field,note,button,output,active,rpc,ready,preset,lab,show,deploy,records,download,checkWallet,record}=ui;
+ const {panel,openArea}=ui;
  const heading=note(p,'Balança · deployment and reserve setup. Only the wallet can sign. All amounts below use human units.');
  const inputs={};let verification,reviewed,compiledId;
- function group(text,list){
-  note(p,text);
-  const grid=row(p,'field-grid');
-  for(const [key,name] of Object.entries(list))inputs[key]=field(grid,'wiz-'+key,name);
+ const actions=row(p);
+ const setup=panel(p,'1–3 · Network and trading pair',true);
+ const limitsPanel=panel(p,'4–5 · Public roles and risk limits');
+ const test=panel(p,'6–9 · Compile, test and simulate');
+ const review=panel(p,'10–11 · Deploy and verify');
+ const manage=panel(p,'12–14 · Configure, fund and export');
+ const stages=[setup,limitsPanel,test,review,manage];
+ const progress=note(p,'');
+ progress.classList.add('wizard-feedback');
+ new MutationObserver(()=>{
+  progress.textContent=ui.status.textContent;
+  progress.classList.toggle('warning',progress.textContent.startsWith('Stopped'));
+ }).observe(ui.status,{childList:true});
+ const pairLabel=note(setup,'');
+ function go(next){
+   for(const el of stages)el.open=el===next;
+   next.querySelector('summary').focus();next.scrollIntoView({block:'start'});
  }
- const choice=field(p,'wiz-chain','1 · Network',Object.entries(NETWORKS).filter(([,n])=>tokens[n.chainIdDec]).map(([k,n])=>[k,n.label]));
+ function group(parent,text,list){
+  note(parent,text);
+  const grid=row(parent,'field-grid');
+  for(const [key,name] of Object.entries(list)){
+    const input=inputs[key]=field(grid,'wiz-'+key,name);
+    const desc=note(input.parentNode,help[key]);desc.id=input.id+'-hint';input.setAttribute('aria-describedby',desc.id);
+    input.maxLength=key==='expiry'?20:66;
+    if(!roles[key]&&!['base','quote','expiry'].includes(key))input.inputMode='decimal';
+  }
+ }
+ const choice=field(setup,'wiz-chain','1 · Network',Object.entries(NETWORKS).filter(([,n])=>tokens[n.chainIdDec]).map(([k,n])=>[k,n.label]));
  const selected=()=>NETWORKS[choice.value];
  const key=()=> 'cf:propamm:public:'+selected().chainIdDec;
- const values=()=>Object.fromEntries(Object.entries(inputs).map(([k,f])=>[k,f.value.trim()]));
+ const values=()=>Object.fromEntries(Object.entries(inputs).map(([k,f])=>[k,f.value.trim().replace(",",".")]));
  const snapshot=()=>canonical([choice.value,values()]);
- const invalidate=()=>{reviewed=null;};
+ const invalidate=()=>{reviewed=null;summary.textContent='';};
  function restore(){
   const n=selected(),t=tokens[n.chainIdDec],saved=JSON.parse(localStorage.getItem(key())||'{}');
   verification=null;invalidate();summary.textContent='';
   for(const [k,f] of Object.entries(inputs))f.value=saved[k]||'';
-  inputs.base.value=inputs.base.value||t.wrapped||t.whype||'';inputs.quote.value=t.usdc;
+  inputs.base.value=inputs.base.value||t.wrapped||t.whype||t.eurc||'';inputs.quote.value=t.usdc;
+  pairLabel.textContent=(t.eurc?'EURC':'WHYPE')+' / USDC · registered pair · validate on chain before deploying.';
   heading.textContent=n.label+' · chain '+n.chainIdDec+' · '+n.gasSymbol+(n.isMainnet?' · real funds':' · test assets')+' · Enter human amounts. Local tests never use these addresses.';
  }
- button(p,'Check HyperEVM block mode',async()=>{
-  const n=requireNet(),owner=inputs.owner.value.trim(),policy=await blockPolicy(rpc(n),n,owner);
+ button(setup,'Check HyperEVM block mode',async()=>{
+  const n=requireNet(),owner=inputs.owner.value.trim();
+  if(tokens[n.chainIdDec].infoURL)check(ethers.utils.isAddress(owner),'Enter the Owner / Treasury address in stage 4 first');
+  const policy=await blockPolicy(rpc(n),n,owner);
   if(!policy)return 'Selected network has no HyperEVM block preference';
   summary.textContent=json({owner,...policy,documentation:'https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/hyperevm/dual-block-architecture'});
   return policy.advice;
  });
  const requireNet=()=>{check(selected()===active(),'Apply the selected network first');return active();};
- button(p,'Apply network',async()=>{
+ button(setup,'Apply network',async()=>{
   const n=selected();
   if(active()!==n){
    if(n.isMainnet)check(await confirmMainnet(n.label),'Network change cancelled');
+   check(selected()===n,"Network changed during review");
    activeNetwork=choice.value;renderNetBar();updateSideNet();
    if(account)await switchWalletNetwork();
   }
   return n.label+' · review wallet chain before signing';
  });
- group('2 · Base asset and quote asset',{base:'Base ERC-20',quote:'USDC · registered address'});
+ group(setup,'2 · Base asset and quote asset',{base:'Base ERC-20',quote:'USDC · registered address'});
  inputs.quote.readOnly=true;
  async function validate(){
   const n=requireNet(),v=values();
+  check(ethers.utils.isAddress(v.base),'Enter a valid base ERC-20 address for '+n.label);
   const evidence=await probe(rpc(n),n,v.base,v.quote);
   check(n===requireNet()&&v.base===values().base,'Token or network changed');
   verification={...evidence,base:v.base,chain:n.chainIdDec};
   return 'Validated at block '+evidence.block+' · base '+evidence.decimals+' decimals · quote 6 decimals';
  }
- button(p,'3 · Validate pair',validate);
- group('4 · Public addresses only',roles);
- group('5 · Risk limits in base units, except margin and expiry',risk);
- group('Reserve amounts for step 13',{baseCapital:'Base allocation',usdCapital:'USDC allocation'});
- const actions=row(p);
+ button(setup,'3 · Validate pair',async()=>{const result=await validate();go(limitsPanel);return result;},true);
+ button(setup,'Continue with an incomplete draft',()=>go(limitsPanel));
+ note(limitsPanel,'Use a different public address for each role. Enter whole tokens or decimals such as 0.25 WHYPE. Conversion uses the validated precision.');
+ group(limitsPanel,'4 · Public addresses only',roles);
+ group(limitsPanel,'5 · Risk limits in base units, except margin and expiry',risk);
+ button(limitsPanel,'Continue to local tests',()=>go(test),true);
+ group(manage,'Reserve amounts for step 13',{baseCapital:'Base allocation',usdCapital:'USDC allocation'});
  button(actions,'Save public draft',()=>{
-   const v=values();for(const k of ['base','quote',...Object.keys(roles)])if(v[k])address(v[k]);
-   for(const k of Object.keys(v))if(!['base','quote',...Object.keys(roles)].includes(k)&&v[k])
-     check(k==='expiry'?/^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d)?Z$/.test(v[k]):/^\d{1,40}(\.\d{1,18})?$/.test(v[k]),'Invalid amount or expiry');
+   const v=values();
+   for(const [k,x] of Object.entries(v)){
+     const safe=roles[k]||k==='base'||k==='quote'?/^(0x[0-9a-f]{0,40})?$/i:k==='expiry'?/^[0-9TZ:-]{0,20}$/:/^\d{0,40}(?:\.\d{0,18})?$/;
+     check(safe.test(x),'Only public address fragments, UTC timestamps and token amounts can be saved · '+(roles[k]||risk[k]||k));
+   }
    localStorage.setItem(key(),JSON.stringify(v));return 'Saved in this browser for '+selected().label;
  });
  button(actions,'Restore draft',restore);
- button(actions,'6 · Compile Balança',async()=>{const msg=await preset();compiledId=ready().meta.projectId;show('wizard');return msg;},true);
- button(actions,'7 · Run isolated tests',async()=>{
-   if(!ui.pinned())await preset();const msg=await lab('demo');show('wizard');
+ button(actions,'Operation recovery',()=>openArea('registry'));
+ note(test,'Balança preset · compilation and isolated tests use pinned sources and disposable accounts. Simulation reads the selected RPC. No wallet signature.');
+ button(test,'6 · Compile Balança',async()=>{try{const msg=await preset();compiledId=ready().meta.projectId;return msg;}finally{show('wizard');}},true);
+ button(test,'7 · Run isolated tests',async()=>{
+   let msg;try{if(!ui.pinned())await preset();msg=await lab('demo');}finally{show('wizard');}
    compiledId=ready().meta.projectId;summary.textContent=msg+' · fixture only. Inspect Test Lab for events and gas.';return msg;
  });
  const summary=output(p);
- function build(){
+ summary.setAttribute('aria-live','polite');
+ function build(future=false){
   const n=requireNet(),v=values(),p=ready();
   check(p.pinned && p.meta.projectId===compiledId,'Compile the pinned Balança build in this wizard');
   check(verification && verification.chain===n.chainIdDec && verification.base===v.base,'Validate this pair before building');
-  const addresses=['base','quote',...Object.keys(roles)].map(k=>address(v[k]));
+  const addresses=['base','quote',...Object.keys(roles)].map(k=>{
+    check(ethers.utils.isAddress(v[k]),'Complete the public address for '+(roles[k]||k));return address(v[k]);
+  });
   check(!addresses.includes(ethers.constants.AddressZero)&&new Set(addresses).size===addresses.length,'Use distinct, nonzero token and role addresses');
-  const u=k=>units(v[k],k==='margin'||k==='usdCapital'?6:verification.decimals);
+  const u=k=>{
+   try{return units(v[k],k==='margin'||k==='usdCapital'?6:verification.decimals);}
+   catch(e){throw Error((risk[k]||k)+' · '+e.message);}
+  };
   const args=[v.base,v.quote,v.owner,v.guardian,v.feed,v.verifier,u('goal'),u('bound')];
   const limits=['floor','ceiling','gross','skew','daily'].map(u),caps=['position','residual','margin','hedges'].map(u);
   const [low,high,gross,skew,daily]=limits.map(BigInt);
   check(low<=BigInt(args[6])&&BigInt(args[6])<=high&&high<=gross&&skew>0n&&daily>=BigInt(args[7])&&BigInt(args[7])>0n,'Review inventory and volume limits');
   const expiry=Date.parse(v.expiry)/1000;
-  check(v.expiry.endsWith('Z')&&Number.isSafeInteger(expiry)&&expiry>Date.now()/1000,'Set a future UTC expiry like 2027-04-01T00:00:00Z');
+  check(/^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d)?Z$/.test(v.expiry)&&Number.isSafeInteger(expiry)&&expiry>0&&(!future||expiry>Date.now()/1000),'Review mandate expiry · future UTC time required for authorization and deployment');
+  check(BigInt(u('cap'))<2n**127n,'Order cap exceeds the signed hedge size');
   check(caps[0]!=='0'&&caps[2]!=='0'&&caps[3]!=='0'&&BigInt(u('cap'))>0n&&BigInt(u('cap'))<=BigInt(caps[0]),'Check margin and position caps');
   return {n,p,v,u,expiry,limits,caps,plan:[{alias:'amm',contract:code,args},{alias:'hedge',contract:mandate,args:['$amm',v.dedicated,v.observer]}]};
  }
- button(actions,'8–9 · Simulate and estimate',async()=>{
+ button(test,'8–9 · Simulate and estimate',async()=>{
    const s=snapshot();await validate();
-   const {p,n,v,plan,limits,caps}=build(),call=rpc(n);
+   const {p,n,v,plan,limits,caps}=build(true),call=rpc(n);
    const policy=await blockPolicy(call,n,v.owner);
    if(policy)summary.textContent=json(policy);
    const tx={from:v.owner,data:creation(p.all[code],plan[0].args),value:'0x0'};
@@ -106,10 +169,11 @@ export function mountWizard(p,ui){
    check(s===snapshot()&&n===active()&&ready()===p,'Draft changed');
    summary.textContent=json({network:n.label,policy,publicDraft:v,init:plan,limits,caps,ammGas:String(BigInt(gas)),runtime,
     mandate:'Depends on the confirmed AMM. Gas and simulation run before its separate signature.'});
-   reviewed=s;return 'Simulated · review public addresses and atomic values';
+   reviewed=s;go(review);return 'Simulated · review public addresses and atomic values';
  });
- button(actions,'10 · Review and sign deployment / resume',async()=>{
-  const {p,plan,v}=build();
+ note(review,'Review the simulation below. The AMM and mandate require separate wallet confirmations. Resume after finality. No funds are deposited during creation.');
+ button(review,'10 · Review and sign deployment / resume',async()=>{
+  const {p,plan,v}=build(true);
   check(reviewed===snapshot()&&ui.tested(),'Test this build and simulate the current draft first');
   check(address((await checkWallet()('eth_accounts'))[0])===address(v.owner),'Connect the owner wallet');
   check(p===ready()&&reviewed===snapshot(),'Draft changed');
@@ -129,11 +193,11 @@ export function mountWizard(p,ui){
    }
    return verified;
  }
- button(actions,'11 · Verify both contracts',async()=>{const result=await verify();summary.textContent=json(result.map(r=>[r.address,r.runtimeBytecodeHash]));return 'Two finalized creations verified';});
- note(p,'12 · Apply the limits and mandate while paused. Resume after reviewing the roles. 13 · Approve exact amounts, then deposit separately. Every operation requires a wallet confirmation.');
- const ops=field(p,'wiz-operation','Operation',['Set guardians','Inventory limits','Hedge limits','Authorize operator','Resume market','Approve base','Deposit base','Approve USDC','Deposit USDC']);
- async function action(send){
-   const draft=snapshot(),op=ops.value,{v,n,limits,caps,u,expiry}=build();
+ button(review,'11 · Verify both contracts',async()=>{const result=await verify();go(manage);summary.textContent=json(result.map(r=>[r.address,r.runtimeBytecodeHash]));return 'Two finalized creations verified';});
+ note(manage,'12 · Apply the limits and mandate while paused, in menu order. Binding permanently connects this AMM to its hedge mandate. Resume after reviewing the roles. 13 · Approve exact amounts, then deposit separately. Every operation requires a wallet confirmation.');
+ const ops=field(manage,'wiz-operation','Operation',['Set guardians','Inventory limits','Hedge limits','Bind hedge mandate','Authorize operator','Resume market','Approve base','Deposit base','Approve USDC','Deposit USDC','Pause market']);
+ async function action(mode){
+   const draft=snapshot(),op=ops.value,{v,n,limits,caps,u,expiry}=build(op==='Authorize operator');
    const [amm,h]=await verify(),call=checkWallet(),wallet=address(v.owner);
    const checkContext=async()=>{
      check(draft===snapshot()&&op===ops.value&&active()===n,'Review draft again');
@@ -143,7 +207,7 @@ export function mountWizard(p,ui){
    const usd=op.endsWith('USDC'),token=usd?v.quote:v.base;
    const [target,method,args]=({
     'Set guardians':[amm,'setGuardians',[v.guardian,v.backup]],'Inventory limits':[amm,'setLimits',limits],
-    'Hedge limits':[h,'setRisk',caps],'Authorize operator':[h,'configure',[v.operator,expiry,u('cap')]],'Resume market':[amm,'resume',[]]
+    'Hedge limits':[h,'setRisk',caps],'Bind hedge mandate':[amm,'bindMandate',[h.address]],'Authorize operator':[h,'configure',[v.operator,expiry,u('cap')]],'Resume market':[amm,'resume',[]],'Pause market':[amm,'pause',[]]
    })[op]||[];
    const abi=new ethers.utils.Interface(target?.abi||['function approve(address,uint256) returns(bool)','function allowance(address,address) view returns(uint256)']);
    let tx;
@@ -151,43 +215,50 @@ export function mountWizard(p,ui){
    else{
     const amount=u(usd?'usdCapital':'baseCapital');check(BigInt(amount)>0n,'Amount required');
     if(op.startsWith('Approve')){
-     const allowance=await call('eth_call',[{to:token,data:abi.encodeFunctionData('allowance',[wallet,amm.address])},'latest']);
-     check(BigInt(allowance)===0n,'Use or revoke the existing allowance first');
      tx={to:token,data:abi.encodeFunctionData('approve',[amm.address,amount])};
     }else tx={to:amm.address,data:new ethers.utils.Interface(amm.abi).encodeFunctionData('deposit',[token,amount])};
    }
    Object.assign(tx,{from:wallet,value:'0x0',chainId:ethers.utils.hexValue(n.chainIdDec)});
-   const key='cf:wizard-tx:'+await sha(canonical(tx));
-   return navigator.locks.request('cf:wallet:'+n.chainIdDec+':'+wallet,async()=>{
-    await checkContext();
-    const stored=JSON.parse(localStorage.getItem(key)||'null');
-    if(stored){
-     check(stored.hash,'Submission uncertain. Check wallet history before proceeding.');
-     const r=await call('eth_getTransactionReceipt',[stored.hash]);
-     check(r && (await call('eth_getBlockByNumber',[r.blockNumber,false])).hash===r.blockHash,'Waiting for canonical receipt');
-     const level=await finality(call,n,r.blockNumber);
-     if(level==='Finalized'&&BigInt(r.status)===0n)localStorage.removeItem(key);
-     return level+' · '+(BigInt(r.status)===1n?'included':'reverted')+' · '+stored.hash;
+   return operation({storage:localStorage,net:n,op,tx,call,context:checkContext,mode,
+    lock:(k,f)=>navigator.locks.request(k,f),
+    approve:(text,nonce,prior)=>confirm((prior?.final?'Repeat a finalized operation? This creates a NEW transaction.':'Sign this operation?')+' Gas applies. Nonce '+BigInt(nonce)+'\n'+text),
+    prepare:async()=>{
+    if(op==='Resume market'){
+      const iface=new ethers.utils.Interface(amm.abi);
+      const result=await call('eth_call',[{to:amm.address,data:iface.encodeFunctionData('hedgeMandate')},'latest']);
+      check(address(iface.decodeFunctionResult('hedgeMandate',result)[0])===address(h.address),'Bind the verified mandate before resuming');
+    }
+    if(op.startsWith('Approve')){
+     const allowance=await call('eth_call',[{to:token,data:abi.encodeFunctionData('allowance',[wallet,amm.address])},'latest']);
+     check(BigInt(allowance)===0n,'Use or revoke the existing allowance first');
     }
     const gas=BigInt(await call('eth_estimateGas',[tx])).toString();
     const out=await call('eth_call',[tx,'latest']);
     if(op.startsWith('Approve'))check(out==='0x'||BigInt(out)===1n,'Approval failed');
     const text=json({operation:op,network:n.label,gas,owner:wallet,amm:amm.address,token,amounts:v,tx});
-    summary.textContent=text;if(!send)return 'Simulation succeeded';
-    check(confirm('Sign this transaction? Each operation spends gas.\n'+text),'Cancelled');
-    await checkContext();
-    localStorage.setItem(key,json({op,tx,at:Date.now()}));
-    try{
-     const hash=await call('eth_sendTransaction',[tx]);localStorage.setItem(key,json({op,tx,hash}));return 'Submitted · '+hash;
-    }catch(e){if(e.code===4001)localStorage.removeItem(key);throw e;}
-   });
+    summary.textContent=text;return text;
+   }});
  }
- const tail=row(p);
- button(tail,'Simulate operation / check receipt',()=>action(false));
- button(tail,'Review and sign operation',()=>action(true));
- button(tail,'14 · Export verified deployment',async()=>download('deployment-manifest.json',manifest(await verify())));
+ const tail=row(manage);
+ note(manage,'Check receipt first. Repeat requires a finalized result and a fresh signature. For missing or replaced hashes open Operation recovery in the registry.');
+ button(tail,'Simulate operation / check receipt',()=>action('check'));
+ button(tail,'Review and sign operation',()=>action('send'));
+ button(tail,'Repeat finalized operation',()=>action('repeat'));
+ button(tail,'14 · Export verified deployment',async()=>{
+  const list=await verify();
+  const [amm,h]=list,iface=new ethers.utils.Interface(amm.abi);
+  const result=await rpc(requireNet())('eth_call',[{to:amm.address,data:iface.encodeFunctionData('hedgeMandate')},'latest']);
+  const bound=address(iface.decodeFunctionResult('hedgeMandate',result)[0])===address(h.address);
+  download('deployment-manifest.json',manifest(list));
+  return bound?'Verified deployment exported · check roles and reserves in Balança':'Exported for review · bind this mandate before D1 registration';
+ });
  choice.onchange=restore;
- p.addEventListener('input',invalidate);
+ p.addEventListener('input',e=>{
+  if(e.target===ops)return;
+  if(e.target===inputs.base)verification=null;
+  if(e.target===inputs.baseCapital||e.target===inputs.usdCapital)summary.textContent='';
+  else invalidate();
+ });
  const sync=()=>{if(tokens[active().chainIdDec]&&selected()!==active()){choice.value=activeNetwork;restore();}};
  choice.value=tokens[active().chainIdDec]?activeNetwork:'elysium';
  restore();window.addEventListener('cf-network',sync);

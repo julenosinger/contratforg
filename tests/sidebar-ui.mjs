@@ -15,6 +15,7 @@ const KEY = 'cf_sidebar_v1';
 const GROUPS = {
   Home: [['home', 'Home']],
   Build: [['wizard', 'Contract Wizard'], ['nlai', 'AI → Solidity'], ['simple', 'Token / Escrow / NFT'], ['swap', 'Swap / AMM'], ['treasury', 'Treasury'], ['vault', 'Vault (ERC-4626)'], ['multisend', 'MultiSend'], ['crosschain', 'Crosschain (CCTP)']],
+  Workspace: [['solidity', 'Solidity Workspace'], ['propamm', 'PropAMM Builder'], ['installation', 'Deployment Wizard'], ['registry', 'Contract Registry']],
   Deploy: [['deploy', 'Compile & Deploy'], ['history', 'Deploy History'], ['verify', 'Verify on Explorer'], ['share', 'Share / Export']],
   Analyze: [['lab', 'Test Lab'], ['auditor', 'AI Auditor'], ['playground', 'ABI Playground'], ['gas', 'Gas Estimator'], ['analytics', 'Analytics'], ['tests', 'Test Generator']],
 };
@@ -24,17 +25,17 @@ const visible = (d) => [...d.querySelectorAll('main section.section')].filter((s
 {
   const a = loadApp(); const d = a.w.document;
   const groups = [...d.querySelectorAll('.nav-group')];
-  eq(groups.map((g) => g.querySelector('h4').textContent), Object.keys(GROUPS), 'four groups: Home, Build, Deploy, Analyze');
+  eq(groups.map((g) => g.querySelector('h4').textContent), Object.keys(GROUPS), 'five groups: Home, Build, Workspace, Deploy, Analyze');
   for (const g of groups) {
     const name = g.querySelector('h4').textContent;
     eq([...g.querySelectorAll('.nav-item')].map((i) => [i.dataset.section, i.querySelector('.nav-label').textContent.trim()]), GROUPS[name], 'group ' + name + ': the destinations, in order');
   }
-  eq(d.querySelectorAll('.nav-item').length, 19, '19 destinations, none lost');
+  eq(d.querySelectorAll('.nav-item').length, 23, '23 destinations, none lost');
   ok([...d.querySelectorAll('.nav-item')].every((i) => i.querySelectorAll('svg.ico[aria-hidden="true"]').length === 1 && !!d.getElementById('sec-' + i.dataset.section)), 'every destination has one decorative icon and its section still exists');
   ok(!d.querySelector('.nav-group[data-group="home"] .nav-group-toggle'), 'Home is a single link, not a folding group');
   ok(groups.every((g) => g.getAttribute('role') === 'group' && g.getAttribute('aria-labelledby') === g.querySelector('h4').id), 'every group is labelled by its heading');
   const toggles = [...d.querySelectorAll('.nav-group-toggle')];
-  eq(toggles.map((t) => [t.tagName, t.getAttribute('aria-expanded'), !!d.getElementById(t.getAttribute('aria-controls'))]), [['BUTTON', 'true', true], ['BUTTON', 'true', true], ['BUTTON', 'true', true]], 'group headings are real buttons that control their list');
+  eq(toggles.map((t) => [t.tagName, t.getAttribute('aria-expanded'), !!d.getElementById(t.getAttribute('aria-controls'))]), [['BUTTON', 'true', true], ['BUTTON', 'true', true], ['BUTTON', 'true', true], ['BUTTON', 'true', true]], 'group headings are real buttons that control their list');
   const c = d.getElementById('sbCollapse');
   eq([c.tagName, c.type, c.getAttribute('aria-expanded'), c.getAttribute('aria-label'), c.getAttribute('aria-controls')], ['BUTTON', 'button', 'true', 'Collapse sidebar', 'mainNav'], 'the collapse button is a labelled button');
   ok(!/\son[a-z]+="/i.test(d.getElementById('sidebar').outerHTML), 'csp: no inline handler in the sidebar');

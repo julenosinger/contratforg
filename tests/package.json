@@ -12,7 +12,7 @@
     "dump": "node dump-swap-sources.mjs && node dump-portable-sources.mjs",
     "test:slither-pin": "node slither-pin.mjs",
     "test:studio:fork": "node studio-integration.mjs --fork-elysium-testnet",
-    "test:studio": "node live-recovery.mjs && node studio-project.mjs && node studio-rpc.mjs && node studio-build.mjs && node studio-integration.mjs && node studio-browser.mjs"
+    "test:studio": "node live-recovery.mjs && node operation-recovery.mjs && node studio-project.mjs && node studio-rpc.mjs && node studio-build.mjs && node studio-integration.mjs && node studio-browser.mjs"
   },
   "devDependencies": {
     "ethers": "5.7.2",

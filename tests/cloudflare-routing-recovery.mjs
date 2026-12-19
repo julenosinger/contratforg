@@ -17,6 +17,7 @@ let chromium;
 try { ({ chromium } = await import('playwright')); } catch (_) { skip('playwright is not installed'); }
 
 const ROUTES = {
+  '/solidity-workspace': 'solidity', '/propamm-builder': 'propamm', '/deployment-wizard': 'installation', '/contract-registry': 'registry',
   '/': 'home', '/token-builder': 'simple', '/swap': 'swap', '/treasury': 'treasury', '/vault': 'vault',
   '/multisend': 'multisend', '/crosschain': 'crosschain', '/compile-deploy': 'deploy', '/ai-auditor': 'auditor',
   '/abi-playground': 'playground', '/test-lab': 'lab', '/deploy-history': 'history', '/gas-estimator': 'gas',

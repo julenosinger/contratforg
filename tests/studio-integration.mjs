@@ -4,6 +4,7 @@ import {createRequire} from 'node:module';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {ethers} from 'ethers';
+import {operation,journal} from '../contractforge-deploy/studio/operations.js';
 import {tokens} from '../contractforge-deploy/studio/networks.js';
 import {createServer} from 'node:net';
 import {build} from './studio-build.mjs';
@@ -51,10 +52,11 @@ try{
   const hash=await call('eth_sendTransaction',[{from:wallet,data:creation(all['Mock.sol:Mock'],[decimals])}]);
   return (await call('eth_getTransactionReceipt',[hash])).contractAddress;
  }
- const base=tokens[chain]?.wrapped||tokens[chain]?.whype||await mock(18),usd=fork?tokens[chain].usdc:await mock(6);
+ const eurc=process.argv.includes('--registered')&&tokens[chain]?.eurc;
+ const base=tokens[chain]?.wrapped||tokens[chain]?.whype||eurc||await mock(18),usd=fork?tokens[chain].usdc:await mock(6);
  if(fork){
-  for(const [to,d] of [[base,18n],[usd,6n]])assert.equal(BigInt(await call('eth_call',[{to,data:'0x313ce567'},'latest'])),d);
-  console.log('PASS isolated fork',chain,'block',sourceBlock,(tokens[chain].wrapped||tokens[chain].whype)?'WHYPE 18':'local mock 18','USDC 6, local chain 31337');
+  for(const [to,d] of [[base,eurc?6n:18n],[usd,6n]])assert.equal(BigInt(await call('eth_call',[{to,data:'0x313ce567'},'latest'])),d);
+  console.log('PASS isolated fork',chain,'block',sourceBlock,(tokens[chain].wrapped||tokens[chain].whype)?'WHYPE 18':eurc?'EURC 6':'local mock 18','USDC 6, local chain 31337');
  }
  if([998,999].includes(chain)){
   // Anvil inherits the fast block's gas cap. Model the documented slow block locally.
@@ -65,7 +67,7 @@ try{
   assert.equal(slow,30000000n);
   console.log('HyperEVM origin gas limit',fast,'local big-block model',slow);
  }
- const steps=[{alias:'amm',contract:'BalancaAMM.sol:BalancaAMM',args:[base,usd,wallet,guardian,reporter,verifier,'50000000000000000000','5000000000000000000']},
+ const steps=[{alias:'amm',contract:'BalancaAMM.sol:BalancaAMM',args:[base,usd,wallet,guardian,reporter,verifier,eurc?'50000000':'50000000000000000000',eurc?'5000000':'5000000000000000000']},
    {alias:'hedge',contract:'HedgeMandate.sol:HedgeMandate',args:['$amm',dedicated,observer]}];
  const memory={getItem(k){return this[k]??null;},setItem(k,v){this[k]=v;}};
  const store=publicStore(memory);
@@ -118,9 +120,23 @@ try{
     const tx=await call('eth_sendTransaction',[{to,from,data:abi.encodeFunctionData(method,args)}]);
     assert.equal(BigInt((await call('eth_getTransactionReceipt',[tx])).status),1n);
    }
+   const hedge=verified.HedgeMandate.iface;
+   const operator=(await call('eth_accounts'))[6];
+   await send(refs.hedge,hedge,'setRisk',[amount,amount,1,amount]);
+   await send(refs.hedge,hedge,'configure',[operator,Math.floor(block.time/1000)+3600,amount]);
+   await send(refs.amm,market,'bindMandate',[refs.hedge]);
    await send(refs.amm,market,'resume');
    await send(base,token,'approve',[refs.amm,amount]);
-   await send(refs.amm,market,'deposit',[base,amount]);
+   const tx={from:wallet,to:refs.amm,data:market.encodeFunctionData('deposit',[base,BigInt(amount)/2n]),value:'0x0',chainId:'0x7a69'};
+   const deposit=mode=>operation({storage:memory,op:'Deposit base',net,tx,call,lock:opts.lock,mode,context:()=>{},prepare:async()=>{
+     await call('eth_call',[tx,'latest']);return 'Anvil only';
+   },approve:()=>true});
+   assert.match(await deposit('send'),/Submitted/);
+   assert.match(await deposit('send'),/Finalized/);
+   assert.match(await deposit('repeat'),/Submitted/);
+   assert.match(await deposit('recover'),/Finalized/);
+   assert.equal(journal(memory,31337)[0].previous.length,1);
+   console.log('PASS two intentional reserve deposits, ordinary double click ignored');
    await send(usd,token,'approve',[refs.amm,'1000000000']);
    const time=Number(BigInt((await call('eth_getBlockByNumber',['latest',false])).timestamp));
    await send(refs.amm,market,'attest',[100000000,time],verifier);
@@ -138,8 +154,17 @@ try{
    if(fs.existsSync(worker)){
     const hash=await call('eth_sendTransaction',[{from:wallet,to:quote.to,data:quote.data,value:quote.value}]);
     assert.equal(BigInt((await call('eth_getTransactionReceipt',[hash])).status),1n);
+    const revision=BigInt(await call('eth_call',[{to:refs.amm,data:market.encodeFunctionData('revision')},'latest']));
+    const id=ethers.utils.id('anvil-proposal'),proof=ethers.utils.id('anvil-partial');
+    await send(refs.hedge,hedge,'propose',[id,revision,-2n*BigInt(unit)],operator);
+    const report=[id,proof,-BigInt(unit),300,-5,1000000,true];
+    await send(refs.hedge,hedge,'attestReport',report,guardian);
+    await send(refs.hedge,hedge,'report',report,observer);
+    const residual=await call('eth_call',[{to:refs.hedge,data:hedge.encodeFunctionData('residual')},'latest']);
+    assert.equal(BigInt(residual),48n*BigInt(unit));
+    console.log('PASS local swap, proposed -2, witnessed partial -1, residual 48');
     await call('anvil_mine',['0x46']);
-    await require(worker).indexCycle(data,{...c,key:'isolated-anvil'},call);
+    await require(worker).indexCycle(data,{...c,key:'isolated-anvil'},call,{hedge:true});
    }
    console.log('PASS Balança unsigned swap calldata simulated on Anvil, reserves and Capital event');
   }

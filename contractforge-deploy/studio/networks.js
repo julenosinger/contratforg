@@ -14,6 +14,7 @@ export const tokens={
     "infoURL": "https://api.hyperliquid.xyz/info"
   },
   "5042": {
+    "eurc": "0xbEf5f6d51CB62b58e6A8f77868681825C6fe21c1",
     "usdc": "0x3600000000000000000000000000000000000000",
     "wrapped": null
   },
@@ -26,6 +27,7 @@ export const tokens={
     "wrapped": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81"
   },
   "5042002": {
+    "eurc": "0x89B50855Aa3bE2F677cD6303Cec089B5F319D72a",
     "usdc": "0x3600000000000000000000000000000000000000",
     "wrapped": null
   }
@@ -45,6 +47,7 @@ export async function probe(call,net,base,quote){
     return Number(BigInt(raw));
   }
   const [a,b]=await Promise.all([digits(base),digits(quote)]);
+  if(t.eurc&&address(base)===address(t.eurc))check(a===6,"Registered EURC must have six decimals");
   check(b===6 && a<=18 && (!(t.wrapped||t.whype===base) || a===18),'Invalid token precision');
   await checkChain(call,net);
   return {block:Number(BigInt(block)),decimals:a};

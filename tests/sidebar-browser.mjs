@@ -14,8 +14,8 @@ const { server, origin } = await startServer();
 let browser;
 try { browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {}); } catch (e) { server.close(); skip('no Chromium could be started (' + String(e.message).split('\n')[0] + ')'); }
 
-const SECTIONS = ['home', 'wizard', 'nlai', 'simple', 'swap', 'treasury', 'vault', 'multisend', 'crosschain', 'deploy', 'history', 'verify', 'share', 'lab', 'auditor', 'playground', 'gas', 'analytics', 'tests'];
-const PATHS = { home: '/', simple: '/token-builder', swap: '/swap', treasury: '/treasury', vault: '/vault', multisend: '/multisend', crosschain: '/crosschain', deploy: '/compile-deploy', auditor: '/ai-auditor', playground: '/abi-playground', lab: '/test-lab', history: '/deploy-history', gas: '/gas-estimator', verify: '/verify', share: '/share', wizard: '/contract-wizard', nlai: '/ai-solidity', analytics: '/analytics', tests: '/test-generator' };
+const SECTIONS = ['solidity', 'propamm', 'installation', 'registry', 'home', 'wizard', 'nlai', 'simple', 'swap', 'treasury', 'vault', 'multisend', 'crosschain', 'deploy', 'history', 'verify', 'share', 'lab', 'auditor', 'playground', 'gas', 'analytics', 'tests'];
+const PATHS = {solidity:'/solidity-workspace', propamm:'/propamm-builder', installation:'/deployment-wizard', registry:'/contract-registry',  home: '/', simple: '/token-builder', swap: '/swap', treasury: '/treasury', vault: '/vault', multisend: '/multisend', crosschain: '/crosschain', deploy: '/compile-deploy', auditor: '/ai-auditor', playground: '/abi-playground', lab: '/test-lab', history: '/deploy-history', gas: '/gas-estimator', verify: '/verify', share: '/share', wizard: '/contract-wizard', nlai: '/ai-solidity', analytics: '/analytics', tests: '/test-generator' };
 const TOL = 0.75;
 const rect = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { top: b.top, left: b.left, right: b.right, bottom: b.bottom, w: b.width, h: b.height }; }, sel);
 
@@ -84,7 +84,7 @@ for (const [name, vp] of [['desktop-1920', { width: 1920, height: 900 }], ['desk
     const r = await page.evaluate((x) => ({ path: location.pathname, active: document.querySelector('.nav-item.active')?.dataset.section, shown: [...document.querySelectorAll('main section.section')].filter((e) => e.style.display === 'block').map((e) => e.id).join(), cur: document.querySelectorAll('.nav-item[aria-current]').length }), s);
     if (r.path !== PATHS[s] || r.active !== s || r.shown !== 'sec-' + s || r.cur !== 1) bad.push(s + ':' + JSON.stringify(r));
   }
-  ok(bad.length === 0, name + ': all 19 destinations open from the rail with the right URL, active item and section', bad.join(' | '));
+  ok(bad.length === 0, name + ': all 23 destinations open from the rail with the right URL, active item and section', bad.join(' | '));
   // the full-height AI workspace follows the same width and never overflows
   for (const [mode, want] of [['collapsed', 68], ['expanded', 248]]) {
     await page.click(`.nav-item[data-section="nlai"]`); await page.waitForTimeout(80);

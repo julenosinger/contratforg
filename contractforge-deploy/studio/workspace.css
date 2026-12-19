@@ -28,3 +28,11 @@
   #studio .studio-files { grid-template-columns:minmax(0,1fr); }
   #studio #cf-paths { height:88px; }
 }
+
+#studio .studio-panel {scroll-margin-top:110px;}
+#studio .field .studio-note {font:12px/1.45 var(--sans,sans-serif);margin:6px 0 0;}
+#studio .studio-panel>.btn {margin:4px 6px 8px 0;}
+#studio .studio-panel>summary {line-height:1.55;}
+#studio .studio-panel>summary:focus-visible {outline:2px solid var(--signal);}
+#studio .wizard-feedback:not(:empty) {border-left:2px solid var(--signal);padding-left:10px;}
+#studio .wizard-feedback.warning {border-color:var(--gold);}

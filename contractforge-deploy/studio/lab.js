@@ -74,6 +74,7 @@ export class Scenario {
     await run('amm','resume',[],4,true);
     await run('amm','setLimits',['0',String(100n*unit),String(100n*unit),String(50n*unit),String(200n*unit)]);
     await run('hedge','setRisk',[String(50n*unit),String(50n*unit),'1',String(50n*unit)]);
+    await run('amm','bindMandate',['$hedge']);
     await run('amm','resume');
     for(const [token,n] of [['base',50n*unit],['usd',20000000000n]]){
       await run(token,'approve',['$amm',String(n)]);

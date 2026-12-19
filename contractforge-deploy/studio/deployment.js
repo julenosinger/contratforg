@@ -160,6 +160,7 @@ async function reconcile({store,call,net,artifact,intent,active},snapshot,hash){
    state.chainId===net.chainIdDec && state.initCodeHash===intent.initCodeHash,'Attempt identity mismatch');
  const anchor=await getBlock(call,state.referenceBlock);
  if(!equal(anchor?.hash,state.referenceHash)||anchor.timestamp!==state.referenceTime)return hold('Reference block reorganized. Review transaction history.');
+ if(!hash)hash=await discoverHash(call,state).catch(()=>null);
  if(!hash)return hold('Submission uncertain. Attach the existing transaction hash to resume.');
  check(/^0x[\da-f]{64}$/i.test(hash),'Invalid transaction hash');
  const tx=await call('eth_getTransactionByHash',[hash]);
@@ -227,7 +228,7 @@ export async function recoverAttempt({call,net,wallet,store,lock,artifacts,build
   return next.status;
  });
 }
-export async function deployPlan({steps,artifacts,build,net,call,wallet,store,confirm,onRecord,lock,active}){
+export async function deployPlan({steps,artifacts,build,net,call,wallet,store,confirm,onRecord,lock,active,reserved=()=>false}){
  planCheck(steps,artifacts);
  const refs=Object.create(null);
  const context=()=>contextCheck(call,net,wallet,active);
@@ -254,7 +255,7 @@ export async function deployPlan({steps,artifacts,build,net,call,wallet,store,co
     await context();
     const b=await getBlock(call,'latest');
     check(b?.hash&&b.timestamp&&b.number&&BigInt(await call('eth_getTransactionCount',[tx.from,'pending']))===BigInt(nonce),'Nonce changed during review');
-    check(!store.list().some(other=>other?.wallet===tx.from&&other.chainId===net.chainIdDec&&!other.retryAllowed&&
+    check(!reserved(nonce)&&!store.list().some(other=>other?.wallet===tx.from&&other.chainId===net.chainIdDec&&!other.retryAllowed&&
       other.status!=='Finalized' && BigInt(other.nonce)===BigInt(nonce)),'Nonce belongs to an unresolved attempt');
     check(canonical(store.get(key))===canonical(state),'Concurrent attempt');
     const now=Date.now();
@@ -287,4 +288,19 @@ export function orderAdapter(version,tuple,settlement,timestamp){
     if(row.active)row.active=expired===null?null:!expired;
   }
   return row;
+}
+
+// Read-only binary search over canonical history. Older transactions can always be attached by hash.
+export async function discoverHash(call,state){
+ const latest=await getBlock(call,'latest');
+ let top=BigInt(latest.number),low=BigInt(state.referenceBlock)+1n;
+ // The account nonce at the end of a block identifies the first possible inclusion.
+ const count=async n=>BigInt(await call('eth_getTransactionCount',[state.wallet,'0x'+n.toString(16)]));
+ if(low>top||await count(top)<=BigInt(state.nonce))return null;
+ while(low<top){
+   const mid=(low+top)/2n;
+   if(await count(mid)>BigInt(state.nonce))top=mid;else low=mid+1n;
+ }
+ const b=await call('eth_getBlockByNumber',['0x'+low.toString(16),true]);
+ return b?.transactions?.find(t=>equal(t.from,state.wallet)&&BigInt(t.nonce)===BigInt(state.nonce))?.hash||null;
 }

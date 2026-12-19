@@ -11,10 +11,10 @@ const app = loadApp(); const { w, ev } = app; const doc = w.document;
 const key = (el, k) => el.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
 
 /* navigation: every section is still reachable */
-const SECTIONS = ['home','simple','swap','treasury','vault','multisend','crosschain','deploy','auditor','playground','history','gas','verify','share','wizard','nlai','analytics','tests','lab'];
+const SECTIONS = ['solidity', 'propamm', 'installation', 'registry', 'home','simple','swap','treasury','vault','multisend','crosschain','deploy','auditor','playground','history','gas','verify','share','wizard','nlai','analytics','tests','lab'];
 const items = [...doc.querySelectorAll('.nav-item')];
-eq(items.map((i) => i.dataset.section).sort(), [...SECTIONS].sort(), 'all 18 sections plus Home are in the menu');
-eq([...doc.querySelectorAll('.nav-group h4')].map((h) => h.textContent), ['Home', 'Build', 'Deploy', 'Analyze'], 'menu groups');
+eq(items.map((i) => i.dataset.section).sort(), [...SECTIONS].sort(), 'all 22 sections plus Home are in the menu');
+eq([...doc.querySelectorAll('.nav-group h4')].map((h) => h.textContent), ['Home', 'Build', 'Workspace', 'Deploy', 'Analyze'], 'menu groups');
 for (const s of SECTIONS) ok(!!doc.getElementById('sec-' + s), `section sec-${s} exists`);
 eq(doc.querySelector('.nav-item.active')?.dataset.section, 'home', 'Home is the landing page');
 eq([...doc.querySelectorAll('main section.section')].filter((x) => x.style.display !== 'none').map((x) => x.id), ['sec-home'], 'only Home is visible at start');

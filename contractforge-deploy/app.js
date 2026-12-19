@@ -404,6 +404,7 @@ function mainnetDeployConfirm(details){
 /* ---------------- URL routing (Phase 11.5) ---------------- */
 /* The single source of truth mapping URL paths to section ids. Every navigable section has a stable URL. */
 const ROUTES = {
+  '/solidity-workspace': 'solidity', '/propamm-builder': 'propamm', '/deployment-wizard': 'installation', '/contract-registry': 'registry',
   '/': 'home',
   '/token-builder': 'simple',
   '/swap': 'swap',
@@ -426,6 +427,7 @@ const ROUTES = {
 };
 const SECTION_PATHS = Object.fromEntries(Object.entries(ROUTES).map(([p, s]) => [s, p]));
 const SECTION_TITLES = {
+  solidity: 'Solidity Workspace', propamm: 'PropAMM Builder', installation: 'Deployment Wizard', registry: 'Contract Registry',
   home: 'Home', simple: 'Token / Escrow / NFT', swap: 'Swap / AMM', treasury: 'Treasury',
   vault: 'Vault (ERC-4626)', multisend: 'MultiSend', crosschain: 'Crosschain (CCTP)', deploy: 'Compile & Deploy',
   auditor: 'AI Auditor', playground: 'ABI Playground', lab: 'Test Lab', history: 'Deploy History',
@@ -442,6 +444,7 @@ function showSection(section){
   target.style.display = 'block';
   document.querySelectorAll('.nav-item').forEach(i => i.classList.toggle('active', i.dataset.section === section));
   if(typeof uiSyncCurrent === 'function') uiSyncCurrent();
+  window.dispatchEvent(new CustomEvent('cf-section',{detail:section}));
   const title = SECTION_TITLES[section];
   document.title = (section !== 'home' && title) ? title + ' | ContractForge' : 'ContractForge — On-Chain Contract Foundry';
   return true;
@@ -452,7 +455,7 @@ function showSection(section){
 function navigateTo(section, opts){
   if(!showSection(section)) return;
   const path = SECTION_PATHS[section] || '/';
-  const url = path + (window.location.hash || '');
+  const url = path + (window.location.hash==='#workspace' && section!=='swap' ? '' : window.location.hash || '');
   if(path === window.location.pathname){
     if(opts && opts.replace) history.replaceState(null, '', url);
     return;   // same route: no new history entry

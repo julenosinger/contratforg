@@ -51,6 +51,15 @@
         <div class="nav-item" data-section="crosschain"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.5 14.5l5-5"/><path d="M8 11l-2.5 2.5a3.2 3.2 0 004.5 4.5L12.5 15.5"/><path d="M16 13l2.5-2.5a3.2 3.2 0 00-4.5-4.5L11.5 8.5"/></svg><span class="num" aria-hidden="true">06</span> <span class="nav-label">Crosschain (CCTP)</span></div>
         </div>
       </div>
+      <div class="nav-group" data-group="studio" role="group" aria-labelledby="ng-studio">
+        <h4 id="ng-studio"><button type="button" class="nav-group-toggle" aria-expanded="true" aria-controls="ngi-studio"><span class="nav-label">Workspace</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg></button></h4>
+        <div class="nav-group-items" id="ngi-studio">
+        <div class="nav-item" data-section="solidity"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 6l-6 6 6 6m8-12 6 6-6 6M14 3l-4 18"/></svg><span class="num" aria-hidden="true">19</span> <span class="nav-label">Solidity Workspace</span></div>
+        <div class="nav-item" data-section="propamm"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 18h18M3 5v13M6 14l4-5 4 3 6-8M16 4h4v4"/></svg><span class="num" aria-hidden="true">20</span> <span class="nav-label">PropAMM Builder</span></div>
+        <div class="nav-item" data-section="installation"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6l2 2 3-4M12 6h8M4 13l2 2 3-4M12 13h8M4 20h16"/></svg><span class="num" aria-hidden="true">21</span> <span class="nav-label">Deployment Wizard</span></div>
+        <div class="nav-item" data-section="registry"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h3"/></svg><span class="num" aria-hidden="true">22</span> <span class="nav-label">Contract Registry</span></div>
+        </div>
+      </div>
       <div class="nav-group" data-group="deploy" role="group" aria-labelledby="ng-deploy">
         <h4 id="ng-deploy"><button type="button" class="nav-group-toggle" aria-expanded="true" aria-controls="ngi-deploy"><span class="nav-label">Deploy</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg></button></h4>
         <div class="nav-group-items" id="ngi-deploy">
@@ -211,6 +220,22 @@
       <div class="codepanel" id="simpleCode" style="display:none;"></div>
     </section>
 
+    <section class="section" id="sec-solidity" style="display:none;">
+      <div class="section-head"><span class="n">19</span><h2>Advanced Solidity Workspace</h2><div class="rule"></div></div>
+      <div id="mount-solidity"></div>
+    </section>
+    <section class="section" id="sec-propamm" style="display:none;">
+      <div class="section-head"><span class="n">20</span><h2>PropAMM Builder</h2><div class="rule"></div></div>
+      <div id="mount-propamm"></div>
+    </section>
+    <section class="section" id="sec-installation" style="display:none;">
+      <div class="section-head"><span class="n">21</span><h2>Deployment Wizard</h2><div class="rule"></div></div>
+      <div id="mount-installation"></div>
+    </section>
+    <section class="section" id="sec-registry" style="display:none;">
+      <div class="section-head"><span class="n">22</span><h2>Contract Registry</h2><div class="rule"></div></div>
+      <div id="mount-registry"></div>
+    </section>
     <!-- ============ 02 SWAP / AMM ============ -->
     <section class="section" id="sec-swap" style="display:none;">
       <div class="section-head"><span class="n">02</span><h2>Swap / AMM Builder</h2><div class="rule"></div><div class="dm-mount"></div></div>
