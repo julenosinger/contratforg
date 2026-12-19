@@ -16,6 +16,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ContractForge — On-Chain Contract Foundry</title>
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="studio/workspace.css">
 </head>
 <body>
 <div class="app">
@@ -214,6 +215,10 @@
     <section class="section" id="sec-swap" style="display:none;">
       <div class="section-head"><span class="n">02</span><h2>Swap / AMM Builder</h2><div class="rule"></div><div class="dm-mount"></div></div>
       <p class="swb-sub">Create a decentralized exchange smart contract: a constant-product AMM (x*y=k) or an order-book limit swap.</p>
+      <details class="studio-host" id="workspace">
+        <summary>Advanced Solidity Workspace · PropAMM Builder</summary>
+        <div id="studio" class="form-panel" aria-label="Advanced Solidity Workspace"><p class="hint" role="status">Loading workspace…</p></div>
+      </details>
       <ol class="swb-stages" id="swbStages" aria-label="Builder steps">
         <li data-step="configure"><span class="swb-dot" aria-hidden="true">1</span><span>Configure</span></li>
         <li data-step="generate"><span class="swb-dot" aria-hidden="true">2</span><span>Generate</span></li>
@@ -259,6 +264,7 @@
               </div>
               <div class="swb-proto" id="swbProto" aria-live="polite"></div>
               <div id="mixedHelp" class="swb-note" hidden>
+                <strong>Book v2</strong> · Cumulative pricing and fees. Orders expire after 30 days by default. Use createUntil for a custom expiry. Fee collectors can sell but cannot buy when fees apply.<br>
                 <strong>Example · 18 → 6 decimals</strong><br>
                 At 50 B per A, enter 50000000 for priceB1e6. Filling 1 A (10¹⁸ units) costs 50000000 units of B before deducting the maker fee. This is an illustration, not a live price.
                 <p>Use fixed-decimal ERC-20s only. Native HYPE must be wrapped separately. Verify both addresses before deploying.</p>
@@ -654,7 +660,8 @@
                 <button class="btn btn-ghost" id="btnDownloadSol" data-onclick="downloadSource()">Download .sol</button>
                 <button class="btn btn-ghost" id="btnCopySol" data-onclick="copySource()">Copy code</button>
               </div>
-            </section>
+              <a class="btn btn-ghost" href="/swap#workspace" data-studio="deploy">Multi-contract deployment & registry</a>
+    </section>
             <section class="bld-card dpl-card" aria-labelledby="dplCtorH">
               <h3 id="dplCtorH"><span class="dpl-n" aria-hidden="true">2</span>Constructor Arguments <span class="dpl-count" id="dplCtorCount"></span></h3>
               <p class="bld-note" id="dplCtorEmpty" role="note"></p>
@@ -734,7 +741,8 @@
               <button class="btn btn-primary" id="runAuditBtn" data-onclick="runAudit()">Run AI Audit</button>
               <button class="btn btn-ghost" data-onclick="downloadAuditReport()">Download Report</button>
             </div>
-          </section>
+            <a class="btn btn-ghost" href="/swap#workspace" data-studio="auditor">Project Security Center</a>
+    </section>
           <section class="bld-card" aria-labelledby="audOutH">
             <h3 class="bld-h" id="audOutH"><span class="bld-n" aria-hidden="true">2</span>Audit report</h3>
             <p class="bld-note" id="audEmpty">No audit has run in this session yet.</p>
@@ -863,7 +871,8 @@
         </div>
         <div id="labContract" class="lab-note" style="margin-bottom:12px;"></div>
         <div id="labArgs" style="display:none;margin-bottom:14px;"></div>
-          </section>
+            <a class="btn btn-ghost" href="/swap#workspace" data-studio="lab">Multi-contract Test Lab</a>
+    </section>
           <section class="bld-card" aria-labelledby="labAccH">
             <h3 class="bld-h" id="labAccH"><span class="bld-n" aria-hidden="true">2</span>Accounts, time and test tokens</h3>
         <div class="lab-card" style="margin-bottom:14px;">
@@ -1260,6 +1269,8 @@
                 <select id="nl_network">
                   <option value="arc">Arc Testnet (USDC gas, stablecoin-native)</option>
                   <option value="arcMain">Arc Mainnet (USDC gas, real funds)</option>
+                  <option value="hyperMain">HyperEVM Mainnet (HYPE gas, real funds)</option>
+                  <option value="hyper">HyperEVM Testnet</option>
                   <option value="elysiumMain">Elysium Mainnet (HYPE gas, real funds)</option>
                   <option value="elysium">Elysium Testnet</option>
                   <option value="robinhood">Robinhood Chain Testnet</option>
@@ -1453,5 +1464,6 @@
 <script src="ui.js"></script>
 <script src="chat-md.js"></script>
 <script src="agent-exec.js"></script>
+<script type="module" src="studio/index.js"></script>
 </body>
 </html>

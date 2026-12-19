@@ -164,12 +164,12 @@ function renderMultiDeployPanel(){
   const hasSource = !!(pendingSource && pendingSource.code);
   if(hasSource) syncCtorArgsFromSource();
   const { testnets, mainnets } = mdNetworks();
-  const chip = ([key, n]) => '<label class="md-chip'+(mdState.selected.has(key)?' on':'')+'"><input type="checkbox" '+(mdState.selected.has(key)?'checked ':'')+'onchange="toggleMdNetwork(\''+key+'\')" /> '+escapeHtml(n.label)+(n.isMainnet?' <span class="md-live">LIVE</span>':'')+'</label>';
+  const chip = ([key, n]) => '<label class="md-chip'+(mdState.selected.has(key)?' on':'')+'"><input type="checkbox" '+(mdState.selected.has(key)?'checked ':'')+'data-onchange="toggleMdNetwork(\''+key+'\')" /> '+escapeHtml(n.label)+(n.isMainnet?' <span class="md-live">LIVE</span>':'')+'</label>';
   let html = '<div class="mc-title">Deploy to several networks <span>'+MC_MODES[multichainMode].label+' mode</span></div>'
     + '<div class="md-group"><div class="md-group-label">Testnets</div>'+testnets.map(chip).join('')+'</div>'
     + '<div class="md-group"><div class="md-group-label">Mainnets (real funds)</div>'+mainnets.map(chip).join('')+'</div>';
   if(multichainMode === 'cross'){
-    html += '<label class="md-bridge"><input type="checkbox" '+(mdState.includeBridge?'checked ':'')+'onchange="toggleMdBridge(this.checked)" /> Also deploy a CCTP V2 USDC bridge on each chain that supports it</label>';
+    html += '<label class="md-bridge"><input type="checkbox" '+(mdState.includeBridge?'checked ':'')+'data-onchange="toggleMdBridge(this.checked)" /> Also deploy a CCTP V2 USDC bridge on each chain that supports it</label>';
   }
   const sel = [...mdState.selected].filter(k => NETWORKS[k]);
   if(hasSource && sel.length && pendingCtorArgs.length){

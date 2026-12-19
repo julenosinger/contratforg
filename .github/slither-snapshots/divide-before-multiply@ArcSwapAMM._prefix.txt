@@ -1,0 +1,1 @@
+function _prefix(uint256 qty, uint256 price) private view returns (uint256 gross, uint256 fee) { uint256 product = qty * price; gross = multiplier > 1 ? product * multiplier : (product - 1) / divisor + 1; fee = (gross / 10000) * FEE_BPS + ((gross % 10000) * FEE_BPS + 9999) / 10000; }

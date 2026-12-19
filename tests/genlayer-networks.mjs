@@ -22,6 +22,8 @@ const FROZEN = {
   robinhoodMain: ['Robinhood Chain', '0xB61F', 46623, true, 'ETH'],
   arcMain: ['Arc Mainnet', '0x13b2', 5042, true, 'USDC'],
   arc: ['Arc Testnet', '0x4cef52', 5042002, false, 'USDC'],
+  hyperMain: ['HyperEVM Mainnet', '0x3e7', 999, true, 'HYPE'],
+  hyper: ['HyperEVM Testnet', '0x3e6', 998, false, 'HYPE'],
   elysiumMain: ['Elysium Mainnet', '0x1863d', 99901, true, 'HYPE'],
   elysium: ['Elysium Testnet', '0x185d9', 99801, false, 'HYPE'],
   robinhood: ['Robinhood Testnet', '0xB626', 46630, false, 'ETH'],
@@ -33,7 +35,7 @@ const FROZEN = {
 };
 {
   const t = 'characterization: ';
-  eq(KEYS.length, 21, t + 'still 21 networks');
+  eq(KEYS.length, 23, t + 'still 23 networks');
   for (const k of Object.keys(FROZEN)) {
     const n = ev(`NETWORKS['${k}']`);
     const id = [n.label, n.chainIdHex, n.chainIdDec, n.isMainnet, n.gasSymbol];

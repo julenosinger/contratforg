@@ -19,7 +19,7 @@ function pgNetKey(){ return (pgTarget && NETWORKS[pgTarget]) ? pgTarget : active
 function pgReadProvider(key){
   const n = NETWORKS[key];
   if(!pgProviders[key] || pgProviders[key].__rpc !== n.rpc){
-    const p = new ethers.providers.StaticJsonRpcProvider(n.rpc, { chainId: n.chainIdDec, name: key });
+    const p = new ethers.providers.StaticJsonRpcProvider(browserRpc(n), { chainId: n.chainIdDec, name: key });
     p.__rpc = n.rpc;
     pgProviders[key] = p;
   }

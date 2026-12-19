@@ -226,6 +226,30 @@
       "doc": "docs/phase5.md",
       "function": "tokenURI",
       "hash": "74115d399ddb1bc7"
+    },
+    {
+      "detector": "reentrancy-balance",
+      "contract": "ArcSwapAMM",
+      "function": "_move",
+      "severity": "High",
+      "reason": "All external order, cancellation and surplus entry points acquire the same nonReentrant lock. Both delta reads bracket one transfer. Callback mutation through the book reverts. Arbitrary rebasing and dishonest balanceOf tokens remain unsupported.",
+      "hash": "f6a8defabd50a83b"
+    },
+    {
+      "detector": "incorrect-equality",
+      "contract": "ArcSwapAMM",
+      "function": "_move",
+      "severity": "Medium",
+      "reason": "The two exact balance deltas reject fee-on-transfer and short-credit tokens. Donations before the transaction are in both snapshots. Relaxing this equality would allow underpayment.",
+      "hash": "f6a8defabd50a83b"
+    },
+    {
+      "detector": "divide-before-multiply",
+      "contract": "ArcSwapAMM",
+      "function": "_prefix",
+      "severity": "Medium",
+      "reason": "Euclidean fee splitting uses gross = 10000*q + r, so ceil(gross*bps/10000) = q*bps + ceil(r*bps/10000). No remainder is discarded. The price scaling branch multiplies only when the divisor is one. Checked overflow rejects oversized orders before custody.",
+      "hash": "8ff2cd074f509800"
     }
   ]
 }

@@ -10,7 +10,8 @@
     "test:portable": "npm run dump && cd solidity && forge test",
     "build:zip": "node ../scripts/build-zip.mjs",
     "dump": "node dump-swap-sources.mjs && node dump-portable-sources.mjs",
-    "test:slither-pin": "node slither-pin.mjs"
+    "test:slither-pin": "node slither-pin.mjs",
+    "test:studio": "node studio-project.mjs && node studio-rpc.mjs && node studio-build.mjs && node studio-integration.mjs && node studio-browser.mjs"
   },
   "devDependencies": {
     "ethers": "5.7.2",

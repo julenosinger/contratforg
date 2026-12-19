@@ -44,7 +44,7 @@ for (const [name, vp] of [['desktop', { width: 1366, height: 800 }], ['tablet', 
   await page.click('#wp-0 .tcard[data-onclick^="wizardPick(\'bridge\'"]'); await page.waitForTimeout(150);
   ok(await page.evaluate(() => document.getElementById('wp-1').classList.contains('active') && document.querySelectorAll('#wz-subtypes .tcard').length === 1), name + ': choosing a goal moves to the contract step');
   await page.click('#wz-subtypes .tcard'); await page.click('#wz-next'); await page.waitForTimeout(150);
-  ok(await page.evaluate(() => document.querySelectorAll('#wz-netbar .netbtn').length === 21), name + ': the network step offers 21 networks');
+  ok(await page.evaluate(() => document.querySelectorAll('#wz-netbar .netbtn').length === 23), name + ': the network step offers 23 networks');
   await noSideways('at the network step');
   ok(await page.evaluate(() => [...document.querySelectorAll('#wz-netbar .netbtn')].every((b) => b.getBoundingClientRect().right <= window.innerWidth + 0.5)), name + ': every network button is inside the screen');
   await page.click('#wz-next'); await page.waitForTimeout(150);

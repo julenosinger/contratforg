@@ -1,0 +1,492 @@
+import {limits,check,canonical,validate,unzip,github,balanca,openzeppelin,defaults,foundry,pragmas,standard,fromStandard,compile,diagnostics,artifacts} from './project.js';
+import {buildInfo,publicStore,deployPlan,manifest,importManifest,hashCode,address,checkChain,json,inspectReceipt,identity,planCheck,orderAdapter} from './deployment.js';
+import {pins} from './pins.js';
+
+const host=document.querySelector('#workspace'), root=document.querySelector('#studio');
+const node=(tag,cls='',text='')=>{const n=document.createElement(tag);n.className=cls;n.textContent=text;return n;};
+const add=(parent,...items)=>{parent.append(...items);return items.at(-1);};
+const row=(p,cls='studio-row')=>add(p,node('div',cls));
+const note=(p,text)=>add(p,node('p','studio-note',text));
+const title=(p,text)=>add(p,node('h3','swb-h',text));
+const panel=(p,text,expanded=false)=>{
+  const box=add(p,node('details','studio-panel'));box.open=expanded;
+  add(box,node('summary','',text));return box;
+};
+function options(select,items){
+  select.replaceChildren(...items.map(o=>Array.isArray(o)?new Option(o[1],o[0]):new Option(o,o)));
+}
+function field(parent,id,label,type='text',value=''){
+  const wrap=add(parent,node('div','field'));
+  const l=add(wrap,node('label','',label));l.htmlFor='cf-'+id;
+  const el=add(wrap,node(Array.isArray(type)?'select':type==='area'?'textarea':'input'));
+  el.id=l.htmlFor;el.autocomplete='off';el.spellcheck=false;
+  if(Array.isArray(type))options(el,type);
+  else if(type!=='area')el.type=type;
+  if(value!=='')el.value=value;
+  return el;
+}
+let busy=false;
+function button(parent,label,fn,primary=false){
+  const b=add(parent,node('button','btn '+(primary?'btn-primary':'btn-ghost'),label));
+  b.type='button';
+  b.onclick=async()=>{
+    if(busy)return;
+    busy=true;root.setAttribute('aria-busy','true');b.disabled=true;
+    status.textContent=label+'…';
+    try{const text=await fn();status.textContent=typeof text==='string'?text:'Ready';}
+    catch(e){status.textContent='Stopped · '+e.message;}
+    finally{b.disabled=false;root.removeAttribute('aria-busy');busy=false;}
+  };
+  return b;
+}
+function download(name,data){
+  const a=node('a');a.href=URL.createObjectURL(new Blob([json(data)],{type:'application/json'}));
+  a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+function output(p){return add(p,node('pre','studio-log'));}
+function saved(key,fallback=[]){try{return JSON.parse(localStorage.getItem('cf:studio:'+key))??fallback;}catch{return fallback;}}
+function save(key,data){localStorage.setItem('cf:studio:'+key,JSON.stringify(data));}
+const active=()=>NETWORKS[activeNetwork];
+const scope=()=>activeNetwork;
+const store=publicStore(localStorage);
+let files={},revision='',compiled=null,extra={},serial=0,worker,lastLab=null,oz,initialized=false;
+let status,tabs,sections,netLabel,editor,paths,origin,versions,sourceFile,form,settings,results,info,diagnostic,
+  contracts,args,alias,steps,queue,registry,labLog,security,history,sequence,labCount,funding,slotAlias,slotNumber;
+function show(key){
+  for(const [k,s] of Object.entries(sections)){
+    s.hidden=k!==key;tabs[k].setAttribute('aria-pressed',String(k===key));
+  }
+  if(key==='registry')renderRegistry();
+  if(key==='security')review();
+}
+function invalidate(clearPlan=true){
+  ++serial;compiled=null;worker?.terminate();worker=null;lastLab=null;
+  labLog.textContent='';diagnostic.textContent='Compile to refresh diagnostics and bytecode.';
+  info.textContent='';args.replaceChildren();options(contracts,[]);
+  if(clearPlan){steps=[];queue.value='[]';}
+}
+function network(){
+  if(!initialized)return;
+  const n=active();netLabel.textContent=n.label+' · '+n.chainIdDec+' · '+n.gasSymbol+(n.isMainnet?' · REAL FUNDS':' · TEST');
+  serial++;steps=[];queue.value='[]';formArgs();renderRegistry();
+  status.textContent='Network selected · Review token addresses and constructor arguments.';
+}
+function config(){
+  return {...extra,evmVersion:settings.evm.value,optimizer:{...extra.optimizer,enabled:settings.opt.value==='on',runs:Number(settings.runs.value)},
+    viaIR:settings.ir.value==='on',metadata:{...extra.metadata,bytecodeHash:settings.hash.value},
+    remappings:settings.maps.value.split('\n').map(s=>s.trim()).filter(Boolean)};
+}
+function configure(s=defaults(),v='0.8.30'){
+  check(['0.8.24','0.8.30'].includes(v),'Unsupported compiler '+v);
+  check([...settings.evm.options].some(x=>x.value===s.evmVersion),'Unsupported EVM target');
+  extra=s;settings.version.value=v;settings.evm.value=s.evmVersion;
+  settings.opt.value=s.optimizer?.enabled?'on':'off';settings.runs.value=s.optimizer?.runs??200;
+  settings.ir.value=s.viaIR?'on':'off';settings.hash.value=s.metadata?.bytecodeHash||'ipfs';
+  settings.maps.value=(s.remappings||[]).join('\n');
+}
+function fileView(name=paths.value){
+  sourceFile=name;paths.value=name;editor.value=files[name]||'';
+  editor.readOnly=!name;
+  origin.textContent=revision+' · '+Object.keys(files).length+' files · '+pragmas(files).join(' / ');
+}
+function load(project){
+  const next=validate(Object.entries(project.files));
+  configure(project.settings,project.version);
+  files=next;revision=project.revision||'Local files';invalidate();
+  options(paths,Object.keys(files).sort());
+  fileView(project.name in files?project.name:paths.value);
+  show('project');
+}
+function project(){
+  return {files:validate(Object.entries(files)),settings:config(),version:settings.version.value,revision,name:sourceFile};
+}
+function remember(){
+  const list=[{...project(),time:new Date().toISOString(),plan:queue.value,network:scope()},...saved('history')].slice(0,12);
+  while(JSON.stringify(list).length>3000000 && list.length>1)list.pop();
+  save('history',list);versionList();
+  return 'Local project version saved';
+}
+function versionList(){options(versions,saved('history').map((x,i)=>[String(i),x.time+' · '+x.revision.slice(0,22)]));}
+async function dependencies(){return oz??=await openzeppelin();}
+async function importFiles(input){
+  const selected=[...input.files];
+  check(selected.length && selected.length<=limits.count && selected.reduce((t,f)=>t+f.size,0)<=limits.archive,'Select up to 128 files / 4 MiB');
+  if(selected.length===1 && selected[0].name.endsWith('.zip')){
+    const entries=await unzip(new Uint8Array(await selected[0].arrayBuffer()));
+    load({files:entries,revision:'ZIP · '+selected[0].name});
+  }else if(selected.length===1 && selected[0].name.endsWith('.json')){
+    const data=JSON.parse(await selected[0].text());
+    if(data.language)load({...fromStandard(data,await dependencies()),version:settings.version.value});
+    else load({files:data.files,settings:data.settings,version:data.version,revision:'Imported project'});
+  }else {
+    const entries=await Promise.all(selected.map(async f=>[f.webkitRelativePath||f.name,await f.text()]));
+    const next=validate(entries);
+    load({files:validate([...Object.entries(files),...Object.entries(next)]),settings:config(),version:settings.version.value});
+  }
+  input.value='';return 'Imported as text. Review paths, pragma and settings before compiling.';
+}
+async function compileProject(){
+  const before=serial;
+  const p=project(),input=standard(p.files,p.settings,await dependencies());
+  const {compiler,output:out}=await compile(input,p.version);
+  check(before===serial,'Files or network changed. Compile again.');
+  const lines=diagnostics(input,out);
+  diagnostic.textContent=lines.join('\n')||'No compiler diagnostics.';
+  check(!out.errors?.some(e=>e.severity==='error'),'Compilation failed. See file diagnostics.');
+  const all=artifacts(out),meta=await buildInfo(input,compiler);
+  check(serial===before,'Project changed');
+  const pinned=meta.projectId==='9d0ff05705bb20fae812eed3e1e6051e03f501ce4d5b5ef7a45afd676c278691';
+  compiled={all,meta,input,compiler,pinned,lines};
+  const names=Object.values(all).filter(a=>!a.file.startsWith('@openzeppelin/'));
+  options(contracts,names.map(a=>[a.id,a.id+(a.deployable?'':' · abstract / interface')]));
+  contracts.value=names.find(a=>a.deployable)?.id||names[0]?.id||'';
+  info.textContent=compiler.version+' · SHA-256 '+compiler.sha256+'\n'+
+    names.map(a=>a.name+' · '+(a.deployable?hashCode('0x'+a.evm.bytecode.object):'no deployable bytecode')).join('\n');
+  formArgs();review();
+  return 'Compiled '+names.length+' project artifacts'+(pinned?' · Balança '+pins.commit.slice(0,8)+' matched':'');
+}
+function ready(){check(compiled,'Compile the project first');return compiled;}
+async function preset(){
+  load({files:await balanca(),settings:defaults(),version:'0.8.30',name:'BalancaAMM.sol',revision:'Balança · '+pins.commit});
+  status.textContent='Compiling verified Balança sources · Paris · via IR…';
+  const msg=await compileProject();check(compiled.pinned,'Balança identity mismatch');
+  show('deploy');return msg;
+}
+const labels={BalancaAMM:{a:'Base token · ERC-20',b:'Quote token · 6 decimals',owner:'Owner / Treasury',stop:'Guardian',feed:'Reporter',independent:'Verifier',goal:'Target inventory · atomic',bound:'Max swap · atomic'},
+  HedgeMandate:{v:'Reserve / AMM address or $amm',dedicated:'Dedicated hedge account',observer:'Reconciler'}};
+function formArgs(){
+  const a=compiled?.all[contracts.value];
+  args.replaceChildren();if(!a)return;
+  alias.value=a.name==='BalancaAMM'?'amm':a.name==='HedgeMandate'?'hedge':a.name;
+  for(const [i,param] of (a.abi.find(x=>x.type==='constructor')?.inputs||[]).entries()){
+    const label=(compiled.pinned?labels[a.name]?.[param.name]:null)||param.name||'Argument '+i;
+    const el=field(args,'arg'+i,label+' · '+param.type);
+    el.placeholder=param.type.includes('[')||param.type.startsWith('tuple')?'JSON array':param.type==='address'?'0x… or $alias':'exact value';
+    if(compiled.pinned && a.name==='HedgeMandate' && i===0)el.value='$amm';
+  }
+  if(!a.deployable)note(args,'No creation bytecode. ReserveVault is inherited by BalancaAMM. Interfaces and abstract contracts cannot be deployed separately.');
+}
+function parsePlan(){const plan=JSON.parse(queue.value);planCheck(plan,ready().all);return plan;}
+function appendStep(){
+  const a=ready().all[contracts.value];check(a?.deployable,'Select a deployable contract');
+  const inputs=a.abi.find(x=>x.type==='constructor')?.inputs||[];
+  const values=[...args.querySelectorAll('input')].map((f,i)=>{
+    const v=f.value.trim(),type=inputs[i].type;
+    check(v || type==='string','Fill every constructor argument');
+    if(type==='bool'){check(['true','false'].includes(v),'Use true or false');return v==='true';}
+    if(type.includes('[')||type.startsWith('tuple'))return JSON.parse(v);
+    return v;
+  });
+  const next=[...JSON.parse(queue.value),{alias:alias.value.trim(),contract:a.id,args:values}];
+  planCheck(next,compiled.all);steps=next;queue.value=json(steps);
+  if(compiled.pinned && a.name==='BalancaAMM'){contracts.value='HedgeMandate.sol:HedgeMandate';formArgs();}
+  return 'Step added · dependencies resolve in the listed order';
+}
+function review(){
+  if(!compiled){security.textContent='No build yet. Static reports require an exact build.';return;}
+  const {meta,all,lines,input}=compiled;
+  const report={build:meta,compilerDiagnostics:lines,dependencies:Object.keys(input.sources).filter(path=>path.startsWith('@')),
+    checks:'Compiler estimates and ABI inventory only. Permissions require manual review. AI has not audited this build.',
+    localIntegration:lastLab?.output?.result||'Not executed for this build',
+    nativeTools:'Foundry and Slither run outside this browser. See the branch security report.',
+    contracts:Object.values(all).filter(a=>!a.file.startsWith('@')).map(a=>({
+      contract:a.id,mutableMethods:a.abi.filter(x=>x.type==='function'&&['nonpayable','payable'].includes(x.stateMutability)).map(x=>x.name),
+      roleGetters:a.abi.filter(x=>x.type==='function' && /owner|guardian|admin|reporter|operator|verifier|treasury|reconciler/i.test(x.name)).map(x=>x.name),
+      storage:a.storageLayout?.storage,gas:a.evm.gasEstimates,immutableReferences:a.evm.deployedBytecode.immutableReferences
+    }))};
+  security.textContent=json(report);
+}
+async function lab(op){
+  const {all,pinned}=ready();
+  if(op==='demo')check(pinned,'Load the pinned Balança project to run the demo.');
+  const starting=['demo','deploy'].includes(op);
+  if(starting){worker?.terminate();worker=new Worker('/studio/lab-worker.js',{type:'module'});lastLab=null;}
+  const w=worker;check(w,'Start a local deployment first');
+  const data={op,artifacts:starting?all:undefined,steps:op==='deploy'?parsePlan():undefined,
+    count:Number(labCount.value),balance:funding.value,sequence:op==='run'?JSON.parse(sequence.value):undefined,
+    alias:slotAlias.value,slot:slotNumber.value};
+  const result=await new Promise((resolve,reject)=>{
+    const timeout=setTimeout(()=>{w.terminate();reject(Error('Local EVM time limit'));},45000);
+    w.onerror=e=>{clearTimeout(timeout);reject(Error(e.message||'Local EVM failed'));};
+    w.onmessage=e=>{clearTimeout(timeout);resolve(e.data);};w.postMessage(data);
+  });
+  check(w===worker,'Project changed');
+  check(!result.error,result.error);
+  lastLab=result;labLog.textContent=json(result);review();renderRegistry();
+  return result.output?.result||'Local EVM · '+op+' completed';
+}
+
+import {tokens,probe,hyperRead,writer} from './networks.js';
+const checkWallet=()=>{
+  check(window.ethereum?.request,'Connect an EVM wallet first');
+  check(netSolidityDeployOk(scope()) && !active().chainIdAmbiguous,'Use a unique EVM chain ID for this manager');
+  return (method,params=[])=>window.ethereum.request({method,params});
+};
+function rpc(net){
+  let id=0;
+  return async(method,params=[])=>{
+    const n=++id;
+    const r=await fetch(browserRpc(net),{method:'POST',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(12000),
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:n,method,params})});
+    check(r.ok,'RPC HTTP '+r.status);
+    const result=await r.json();
+    check(result.id===n && !result.error && 'result' in result,'RPC rejected '+method);
+    return result.result;
+  };
+}
+const records=()=>saved('records').filter(r=>r.chainId===active().chainIdDec);
+function record(r){
+  save('records',[r,...saved('records').filter(x=>x.chainId!==r.chainId||x.address!==r.address)]);
+  renderRegistry();
+}
+function renderRegistry(){
+  const pending=store.list().filter(s=>s && s.intent.chainId===active().chainIdDec && s.status!=='confirmed');
+  const publicRows=records().map(({abi,...r})=>({...r,abiItems:abi.length}));
+  registry.textContent=json({network:active().label,transactionsToResume:pending,contracts:publicRows,local:lastLab?.records||[]});
+}
+async function deploy(){
+  const call=checkWallet(),current=scope(),net=active(),p=ready(),plan=parsePlan(),draft=queue.value;
+  const wallet=(await call('eth_accounts'))[0];check(wallet,'Connect wallet using the header');
+  check(navigator.locks,'Web Locks is required to prevent competing submissions');
+  await checkChain(call,net);
+  remember();
+  const result=await deployPlan({
+    steps:plan,artifacts:p.all,build:p.meta,net,wallet,call,store,onRecord:record,
+    active:()=>scope()===current && compiled===p && queue.value===draft,
+    lock:(key,fn)=>navigator.locks.request('cf:'+key,fn),
+    confirm:async({step,args,gas,intent})=>{
+      const a=p.all[step.contract];
+      if(p.pinned && a.name==='BalancaAMM'){
+        check(new Set(args.slice(0,6).map(address)).size===6,'Use six distinct, verified addresses');
+        await probe(call,net,args[0],args[1]);
+      }
+      check(await matGate([current],{template:'imported',name:a.name,code:canonical(p.input)}),'Review cancelled');
+      const review=(a.abi.find(x=>x.type==='constructor')?.inputs||[]).map((x,i)=>(x.name||x.type)+' = '+JSON.stringify(args[i])).join('\n');
+      return window.confirm('Deploy '+step.alias+' on '+net.label+' ('+net.chainIdDec+')?\nFrom '+wallet+
+        '\nEstimated gas '+gas+' · zero native value\n'+review+'\nInit hash '+intent.initCodeHash+
+        '\nExperimental. Review roles. Each deployment is independent and spends gas.');
+    }
+  });
+  renderRegistry();return 'Confirmed · '+Object.keys(result).join(', ');
+}
+async function recover(txHash){
+  const call=checkWallet(),net=active(),p=ready(),wallet=(await call('eth_accounts'))[0];
+  const all=store.list().filter(x=>x && x.status!=='confirmed' && x.intent.chainId===net.chainIdDec &&
+    x.intent.wallet===address(wallet) && x.intent.projectId===p.meta.projectId);
+  const tx=await call('eth_getTransactionByHash',[txHash]);
+  check(tx && tx.to===null && address(tx.from)===address(wallet),'Not a creation by this wallet');
+  const state=all.find(s=>s.intent.initCodeHash===hashCode(tx.input));
+  check(state && (!state.hash || state.hash===txHash),'Transaction does not match an unresolved deployment');
+  const key=[net.chainIdDec,address(wallet),state.intent.initCodeHash].join(':');
+  await navigator.locks.request('cf:'+key,async()=>{
+    await checkChain(call,net);
+    const receipt=await call('eth_getTransactionReceipt',[txHash]);
+    if(receipt && BigInt(receipt.status)===0n){
+      check(receipt.transactionHash===txHash && receipt.blockHash===tx.blockHash && tx.hash===txHash,'Receipt mismatch');
+      const block=await call('eth_getBlockByNumber',[receipt.blockNumber,false]);
+      check(block.hash===tx.blockHash,'Orphaned transaction');
+      check(confirm('This creation reverted. Allow a manual retry?'),'No change');
+      save('reverted',[{hash:txHash,chainId:net.chainIdDec},...saved('reverted')]);store.put(key,null);
+      return;
+    }
+    const r=await inspectReceipt(call,net,p.all[state.intent.contract],state.intent,txHash,state.simulated);
+    store.put(key,{...state,hash:txHash,status:r?'confirmed':'pending',record:r});
+    if(r)record(r);
+  });
+  renderRegistry();return 'Transaction reconciled. Resume the plan to continue.';
+}
+function projectPage(p){
+  const top=row(p);
+  button(top,'Load Balança · PropAMM',preset,true);
+  button(top,'Import current builder',()=>{
+    check(pendingSource?.code,'Generate a template first');
+    load({files:{'Builder.sol':pendingSource.code},version:'0.8.24',settings:{...defaults(),viaIR:false},revision:'Template copy'});
+  });
+  button(top,'New project',()=>load({files:{'src/Main.sol':'// SPDX-License-Identifier: MIT\npragma solidity ^0.8.24;\ncontract Main {}\n'},version:'0.8.24'}));
+  note(p,'Balança '+pins.commit.slice(0,8)+' · OpenZeppelin 5.4.0 · Paris · optimizer 200 · via IR. The preset replaces the editor. Save your edits first.');
+  const imports=panel(p,'Import files, ZIP or public GitHub');
+  const file=field(imports,'files','Add .sol files or replace from ZIP / project / Standard JSON','file');
+  file.multiple=true;file.accept='.sol,.zip,.json,.toml,.txt';
+  button(imports,'Import selected',()=>importFiles(file));
+  note(imports,'128 source files · 256 KiB per file · 2 MiB project · 4 MiB ZIP. Scripts and package installers never run.');
+  const git=row(imports,'field-grid');
+  const repo=field(git,'repo','Public owner/repo','text',pins.repository);
+  const ref=field(git,'ref','Branch or commit','text',pins.commit);
+  const folder=field(git,'folder','Folder (optional)','text','vault');
+  button(imports,'Resolve commit & import',async()=>{const data=await github(repo.value,ref.value,folder.value);load(data);return 'Read from '+data.revision;});
+  const edit=row(p,'studio-files');
+  const side=row(edit,'studio-tree');
+  paths=field(side,'paths','Project files',[]);paths.size=7;paths.onchange=()=>fileView();
+  const name=field(side,'path','New file path');name.placeholder='src/Pool.sol';
+  button(side,'Add file',()=>{
+    const n=name.value.trim();
+    files=validate([...Object.entries(files),[n,'']]);invalidate();options(paths,Object.keys(files).sort());fileView(n);name.value='';
+  });
+  button(side,'Remove file',()=>{
+    check(sourceFile && confirm('Remove '+sourceFile+' from the editor?'),'No change');
+    delete files[sourceFile];invalidate();options(paths,Object.keys(files));fileView();
+  });
+  editor=field(edit,'editor','Source · plain text','area');
+  editor.oninput=()=>{files[sourceFile]=editor.value;invalidate();revision='Edited locally';origin.textContent=pragmas(files).join(' / ');};
+  origin=note(p,'');
+  const settingsBox=panel(p,'Compiler & build settings',true);
+  form=row(settingsBox,'field-grid');
+  settings={
+    version:field(form,'version','Solidity',['0.8.24','0.8.30']),evm:field(form,'evm','EVM',['paris','london','berlin','shanghai','cancun','prague']),
+    opt:field(form,'opt','Optimizer',['on','off']),runs:field(form,'runs','Optimizer runs','number','200'),
+    ir:field(form,'ir','Via IR',['on','off']),hash:field(form,'metadata','Metadata hash',['ipfs','bzzr1','none']),
+    maps:field(form,'maps','Remappings · one per line','area')
+  };
+  form.oninput=()=>invalidate();
+  button(settingsBox,'Apply Foundry defaults',()=>{
+    check(files['foundry.toml'],'Add foundry.toml at the project root first');
+    const f=foundry(files);configure(f.settings,f.version||settings.version.value);invalidate();
+    return 'Applied the displayed profile.default settings. Review before compiling.';
+  });
+  const build=row(p);
+  button(build,'Compile project',compileProject,true);
+  button(build,'Export Standard JSON',async()=>download('standard-input.json',standard(files,config(),await dependencies())));
+  button(build,'Export project',()=>download('contractforge-project.json',project()));
+  button(build,'Review contracts',()=>{ready();show('deploy');});
+  diagnostic=output(p);info=output(p);
+  const h=panel(p,'Version history · this browser');
+  versions=field(h,'versions','Saved projects',[]);versionList();
+  const controls=row(h);
+  button(controls,'Save version',remember);
+  button(controls,'Restore selected',()=>{
+    const x=saved('history')[Number(versions.value)];check(x,'Save a version first');load(x);
+    if(x.network===scope())queue.value=x.plan||'[]';return 'Restored · recompile to verify artifacts';
+  });
+}
+function deployPage(p){
+  title(p,'PropAMM & contract plan');
+  note(p,'Choose the deployment contract. Use $alias for earlier deployments. The Balança vault is inherited. Its risk checks are in the AMM. No standalone governance, recovery admin or oracle contract exists in this revision.');
+  const controls=row(p);
+  button(controls,'Load Balança · PropAMM',preset);
+  button(controls,'Use registered tokens',async()=>{
+    const net=active(),t=tokens[net.chainIdDec],fields=args.querySelectorAll('input');
+    check(ready().pinned && contracts.value==='BalancaAMM.sol:BalancaAMM' && t,'Choose the Balança AMM on a supported network');
+    const base=fields[0].value||t.wrapped;check(base,'Enter a verified base token address first');
+    const evidence=await probe(rpc(net),net,base,t.usdc);
+    check(active()===net,'Network changed');
+    fields[0].value=base;fields[1].value=t.usdc;
+    return 'Block '+evidence.block+' · base '+evidence.decimals+' decimals · quote 6 decimals';
+  });
+  const grid=row(p,'field-grid');
+  contracts=field(grid,'contracts','Contract / source',[]);contracts.onchange=formArgs;
+  alias=field(grid,'alias','Deployment alias');args=row(p,'field-grid');
+  const edit=row(p);
+  button(edit,'Append step',appendStep,true);
+  button(edit,'Reset plan',()=>{steps=[];queue.value='[]';});
+  button(edit,'Test locally',()=>show('lab'));
+  queue=field(p,'plan','Ordered plan · editable JSON','area','[]');
+  note(p,'Each step is simulated and signed separately. A pending transaction pauses the plan. Resume checks receipts and code before continuing. Keep this origin and wallet for recovery.');
+  const actions=row(p);
+  button(actions,'Review & deploy / resume',deploy,true);
+  button(actions,'Open registry',()=>show('registry'));
+  const adapters=panel(p,'Network adapters · read-only');
+  const market=field(adapters,'market','HyperEVM perpetual asset','text','ETH');
+  const result=output(adapters);
+  button(adapters,'Read L1 oracle & mark',async()=>{const net=active();const data=await hyperRead(net,rpc(net),market.value);check(active()===net,'Network changed');result.textContent=json(data);});
+  button(adapters,'Check CoreWriter code',async()=>{const net=active();const data=await writer(net,rpc(net));check(active()===net,'Network changed');result.textContent=json(data);});
+  note(adapters,'HyperEVM reads only. Elysium EL1Read and ElysiumCoreWriter have no approved ABI in this revision. No action is sent to HyperCore.');
+}
+function labPage(p){
+  title(p,'Local Test Lab');
+  note(p,'Disposable accounts · chain 31337 · no wallet or RPC. The Balança demo loads two mock tokens, the AMM and its hedge mandate. It tests custody, role separation, swap, replay, reentrancy and a simulated hedge report.');
+  const controls=row(p);
+  button(controls,'Run Balança cycle',async()=>{if(!compiled?.pinned)await preset();show('lab');return lab('demo');},true);
+  button(controls,'Deploy current plan locally',()=>lab('deploy'));
+  const grid=row(p,'field-grid');
+  labCount=field(grid,'count','Local accounts','number','9');funding=field(grid,'fund','Native units / account','text','100');
+  sequence=field(p,'calls','Calls · zero-based actor · JSON array','area',json([{alias:'amm',method:'exposure',args:[],actor:0}]));
+  const run=row(p);
+  for(const [op,label] of [['run','Run sequence'],['snapshot','Snapshot'],['revert','Revert to snapshot']])button(run,label,()=>lab(op));
+  const inspect=row(p,'field-grid');
+  slotAlias=field(inspect,'instance','Alias','text','amm');slotNumber=field(inspect,'slot','Storage slot','text','0');
+  button(p,'Inspect storage & balances',()=>lab('inspect'));
+  labLog=output(p);
+}
+
+function registryPage(p){
+  title(p,'Contract Registry');
+  note(p,'Records and transaction history are local to this browser. Compile the exact project before importing a manifest. Public exports include only verified creations from the selected network and build.');
+  const controls=row(p);
+  button(controls,'Refresh records',renderRegistry);
+  button(controls,'Export manifest',async()=>{
+    const p=ready(),net=active();
+    const list=records().filter(r=>r.projectId===p.meta.projectId && r.transactionHash && r.verificationStatus==='receipt-and-runtime');
+    check(list.length,'No verified deployments for this build');
+    const data=manifest(list);await importManifest(data,net,p.all,p.meta,rpc(net));
+    check(active()===net && compiled===p,'Context changed');download('deployment-manifest.json',data);
+  },true);
+  const imported=field(p,'manifest','Import deployment manifest','file');imported.accept='.json';
+  button(p,'Verify & import',async()=>{
+    const f=imported.files[0],p=ready(),net=active();check(f && f.size<=limits.archive,'Select a manifest up to 4 MiB');
+    const accepted=await importManifest(JSON.parse(await f.text()),net,p.all,p.meta,rpc(net));
+    check(active()===net && compiled===p,'Context changed');accepted.forEach(record);return 'Verified '+accepted.length+' deployments';
+  });
+  const manual=panel(p,'Existing contract · no deployment');
+  const addr=field(manual,'address','Address');
+  const abi=field(manual,'abi','ABI JSON · optional if compiled','area');
+  button(manual,'Read on-chain code & register',async()=>{
+    const net=active(),call=rpc(net),a=address(addr.value);await checkChain(call,net);
+    const code=await call('eth_getCode',[a,'latest']);check(code!=='0x' && net===active(),'Missing runtime or network changed');
+    const selected=compiled?.all[contracts.value],i=abi.value.trim()?JSON.parse(abi.value):selected?.abi;
+    check(Array.isArray(i),'Provide an ABI');new ethers.utils.Interface(i);
+    check(!records().some(x=>x.address===a && x.transactionHash),'Preserving an existing receipt');
+    record({contractName:abi.value.trim()?'Imported':selected.name,address:a,abi:i,chainId:net.chainIdDec,network:net.label,
+      environment:net.isMainnet?'mainnet':'testnet',verificationStatus:'observed code only · ABI unverified',
+      runtimeBytecodeHash:hashCode(code),explorerURL:net.explorer+'/address/'+a});
+  });
+  const tx=field(manual,'receipt','Existing creation transaction hash');
+  button(manual,'Verify creation with constructor form',async()=>{
+    const p=ready(),net=active(),call=rpc(net),a=p.all[contracts.value],h=tx.value.trim();
+    const transaction=await call('eth_getTransactionByHash',[h]);check(transaction,'Unknown transaction');
+    const values=[...args.querySelectorAll('input')].map(el=>el.value.trim());
+    const id=await identity(p.meta,a,values,net.chainIdDec,transaction.from);
+    const r=await inspectReceipt(call,net,a,id,h);
+    check(r && net===active() && compiled===p,'Receipt unavailable or context changed');record(r);
+  });
+  button(manual,'Resolve interrupted submission',()=>recover(tx.value.trim()));
+  const book=panel(p,'Order book adapter · read only');
+  const bookAddress=field(book,'book','Contract address');
+  const adapter=field(book,'adapter','ABI version',['mixed-v2','mixed-v1','stable-v1']);
+  const order=field(book,'order','Order ID','text','0');const preview=output(book);
+  button(book,'Read order',async()=>{
+    const net=active(),call=rpc(net),v=adapter.value,id=order.value,to=address(bookAddress.value);
+    await checkChain(call,net);const tag=await call('eth_blockNumber',[]);
+    const i=new ethers.utils.Interface(['function orders(uint256) view returns (address,uint256,uint256'+(v==='stable-v1'?',bool':'')+')',
+      'function settlements(uint256) view returns (uint256,uint256,uint256,uint256)','function BOOK_VERSION() view returns(uint256)']);
+    const read=async (name,a)=>i.decodeFunctionResult(name,await call('eth_call',[{to,data:i.encodeFunctionData(name,a)},tag]));
+    if(v==='mixed-v2')check((await read('BOOK_VERSION',[]))[0].eq(2),'Not v2');
+    const r=orderAdapter(v,await read('orders',[id]),v==='mixed-v2'?await read('settlements',[id]):null);
+    check(net===active(),'Network changed');preview.textContent=json(r);
+  });
+  registry=output(p);
+}
+function init(){
+  if(initialized)return;
+  root.replaceChildren();netLabel=note(root,'');
+  const nav=row(root);tabs={};sections={};
+  status=note(root,'');status.setAttribute('role','status');status.id='cf-status';
+  for(const [key,label] of Object.entries({project:'Project',deploy:'PropAMM & Deploy',lab:'Test Lab',security:'Security Center',registry:'Registry'})){
+    const b=add(nav,node('button','btn btn-ghost',label));b.type='button';b.id='cf-tab-'+key;b.onclick=()=>show(key);
+    tabs[key]=b;sections[key]=row(root,'studio-page');sections[key].hidden=true;
+  }
+  projectPage(sections.project);deployPage(sections.deploy);labPage(sections.lab);registryPage(sections.registry);
+  title(sections.security,'Security Center');
+  note(sections.security,'Executed outputs only. Review storage, estimated gas and privileged methods. AI feedback is separate in Auditor. A successful compile or simulation is not an audit.');
+  security=output(sections.security);
+  initialized=true;network();configure();fileView('');show('project');
+}
+host.addEventListener('toggle',()=>{if(host.open)init();});
+window.addEventListener('cf-network',network);
+for(const link of document.querySelectorAll('[data-studio]'))link.onclick=e=>{
+  e.preventDefault();navigateTo('swap');host.open=true;init();
+  show(link.dataset.studio==='auditor'?'security':link.dataset.studio);
+  host.scrollIntoView({block:'start'});
+};
+if(location.hash==='#workspace'){
+  host.open=true;init();requestAnimationFrame(()=>host.scrollIntoView({block:'start'}));
+}

@@ -1,0 +1,76 @@
+// From BalancaProtocol b51fb87, multi/registry.js and balances/common.js
+export const tokens={
+  "998": {
+    "usdc": "0x2B3370eE501B4a559b57D449569354196457D8Ab",
+    "wrapped": null,
+    "infoURL": "https://api.hyperliquid-testnet.xyz/info"
+  },
+  "999": {
+    "usdc": "0xb88339CB7199b77E23DB6E890353E22632Ba630f",
+    "wrapped": null,
+    "infoURL": "https://api.hyperliquid.xyz/info"
+  },
+  "5042": {
+    "usdc": "0x3600000000000000000000000000000000000000",
+    "wrapped": null
+  },
+  "99801": {
+    "usdc": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+    "wrapped": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234"
+  },
+  "99901": {
+    "usdc": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+    "wrapped": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81"
+  },
+  "5042002": {
+    "usdc": "0x3600000000000000000000000000000000000000",
+    "wrapped": null
+  }
+};
+import {check} from './project.js';
+import {address,checkChain} from './deployment.js';
+export async function probe(call,net,base,quote){
+  const t=tokens[net.chainIdDec];check(t,'No verified Balança pair for this network');
+  check(address(quote)===address(t.usdc) && address(quote)!==address(base),'Expected registered USDC and a different base');
+  if(t.wrapped)check(address(base)===address(t.wrapped),'Expected registered WHYPE');
+  await checkChain(call,net);
+  const block=await call('eth_blockNumber',[]);
+  async function digits(to){
+    check((await call('eth_getCode',[to,block])).length>2,'Missing token code');
+    const raw=await call('eth_call',[{to,data:'0x313ce567'},block]);
+    check(/^0x[0-9a-f]{64}$/i.test(raw),'Invalid decimals');
+    return Number(BigInt(raw));
+  }
+  const [a,b]=await Promise.all([digits(base),digits(quote)]);
+  check(b===6 && a<=18 && (!t.wrapped || a===18),'Invalid token precision');
+  await checkChain(call,net);
+  return {block:Number(BigInt(block)),decimals:a};
+}
+export async function hyperRead(net,call,asset){
+  const url=tokens[net.chainIdDec]?.infoURL;check(url,'Select HyperEVM');
+  await checkChain(call,net);
+  const res=await fetch('/api/studio?chain='+net.chainIdDec+'&market=meta',{method:'POST',credentials:'omit',redirect:'error',headers:{'Content-Type':'application/json'},body:'{"type":"meta"}',signal:AbortSignal.timeout(10000)});
+  check(res.ok,'Metadata unavailable');
+  const {universe}=await res.json();
+  const markets=universe.filter(m=>m.name===asset && !m.isDelisted);
+  check(markets.length===1,'Unknown or ambiguous perpetual');
+  const index=universe.indexOf(markets[0]),d=markets[0].szDecimals;
+  check(Number.isInteger(d) && d>=0 && d<=6,'Unsupported price scale');
+  const b=await call('eth_getBlockByNumber',['latest',false]);
+  const price=async id=>{
+    const raw=await call('eth_call',[{to:'0x'+id.padStart(40,'0'),data:'0x'+index.toString(16).padStart(64,'0')},b.number]);
+    check(/^0x[0-9a-f]{64}$/i.test(raw) && BigInt(raw)>0n && BigInt(raw)<2n**64n,'Invalid L1Read response');
+    return String(BigInt(raw)*10n**BigInt(12+d));
+  };
+  const [oracle,mark]=await Promise.all([price('807'),price('806')]);
+  const age=Date.now()-Number(BigInt(b.timestamp))*1000;
+  check(age>=-2000 && age<=15000,'Stale HyperEVM observation');
+  return {asset,index,block:b.number,scale:18,oracle,mark};
+}
+export async function writer(net,call){
+  check(tokens[net.chainIdDec]?.infoURL,'Select HyperEVM');
+  await checkChain(call,net);
+  const to='0x3333333333333333333333333333333333333333';
+  const code=await call('eth_getCode',[to,'latest']);
+  return {address:to,codePresent:code!=='0x',action:'No action sent'};
+}

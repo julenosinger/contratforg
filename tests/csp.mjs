@@ -43,6 +43,7 @@ ok(!/\son[a-z]+\s*=\s*["']/i.test(html), 'index.html has no inline event handler
 ok(!/<script(?![^>]*\ssrc=)[^>]*>/i.test(html), 'index.html has no inline <script>');
 ok(!/javascript:/i.test(html), 'index.html has no javascript: URL');
 const jsFiles = fs.readdirSync(dir).filter((f) => f.endsWith('.js') && f !== 'lab-evm.js');
+jsFiles.push(...fs.readdirSync(path.join(dir,'studio')).filter(f=>f.endsWith('.js')).map(f=>'studio/'+f));
 for (const f of jsFiles.filter((x) => x !== 'handlers.js')) {
   const src = fs.readFileSync(path.join(dir, f), 'utf8');
   ok(!/\son(click|change|input|keydown|keyup|focus|blur|submit|load|error|mouseover)\s*=\s*\\?["']/.test(src), f + ': the markup it builds has no inline handler attributes');
@@ -97,8 +98,12 @@ ok(refuse("a(b)") && refuse('x.y(1)') && refuse("f(1+1)") && refuse("f(`t`)") &&
 
 /* 5. the hosts: exactly the ones the code uses */
 const N = Object.values(w.eval('JSON.parse(JSON.stringify(NETWORKS))'));
-const origins = (k) => [...new Set(N.map((n) => n[k]).filter(Boolean).map((u) => new URL(u).origin))];
-for (const o of [...origins('rpc'), ...origins('explorerApi'), 'https://api.coingecko.com']) ok(P['connect-src'].includes(o), 'connect-src has ' + o);
+const origins = (k) => [...new Set(N.map((n) => k==='rpc'?w.browserRpc(n):n[k]).filter(Boolean).map((u) => new URL(u).origin))];
+for(const n of N.filter(x=>[998,999].includes(x.chainIdDec))){
+  const url=new URL(w.browserRpc(n));
+  ok(url.origin===w.location.origin && url.pathname==='/api/studio' && url.searchParams.get('chain')===String(n.chainIdDec),'HyperEVM reads are same-origin and chain scoped');
+}
+for (const o of [...origins('rpc').filter(o=>o!==w.location.origin), ...origins('explorerApi'), 'https://api.coingecko.com']) ok(P['connect-src'].includes(o), 'connect-src has ' + o);
 ok(P['img-src'].includes('https://api.qrserver.com'), 'img-src has the QR service');
 ok(JSON.stringify(P['script-src']) === JSON.stringify(["'self'", "'wasm-unsafe-eval'"]), "script-src is 'self' + 'wasm-unsafe-eval' (no external host)", JSON.stringify(P['script-src']));
 ok(JSON.stringify(P['worker-src']) === JSON.stringify(["'self'"]), "worker-src is 'self'", JSON.stringify(P['worker-src']));

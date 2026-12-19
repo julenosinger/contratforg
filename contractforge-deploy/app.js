@@ -102,6 +102,14 @@ const NETWORKS = {
     cctp:{ tokenMessenger:'', messageTransmitter:'' },
     explorerApi:'',
   },
+  hyperMain: {
+    label:'HyperEVM Mainnet', chainIdHex:'0x3e7', chainIdDec:999, isMainnet:true, vm:'evm', solidityDeploy:true,
+    rpc:'https://rpc.hyperliquid.xyz/evm', explorer:'https://hyperevmscan.io',
+    gasSymbol:'HYPE', gasDecimals:18, walletDailyDefault:'0.1',
+    usdc:'', eurc:'', usdcDecimals:6,
+    cctp:{ tokenMessenger:'', messageTransmitter:'' },
+    explorerApi:'',
+  },
 
   /* ── TESTNETS ─────────────────────────────────────────────── */
   arc: {
@@ -205,11 +213,22 @@ const NETWORKS = {
     cctp:{ tokenMessenger:'', messageTransmitter:'' },
     explorerApi:'',
   },
+  hyper: {
+    label:'HyperEVM Testnet', chainIdHex:'0x3e6', chainIdDec:998, isMainnet:false, vm:'evm', solidityDeploy:true,
+    rpc:'https://rpc.hyperliquid-testnet.xyz/evm', explorer:'https://testnet.purrsec.com',
+    gasSymbol:'HYPE', gasDecimals:18, walletDailyDefault:'0.1',
+    usdc:'', eurc:'', usdcDecimals:6,
+    cctp:{ tokenMessenger:'', messageTransmitter:'' },
+    explorerApi:'',
+  },
 };
 
 /* ---- Network capability model (Phase 15) ---- */
 /* A network can deploy Solidity bytecode unless it is a GenVM simulator (Python Intelligent Contracts, no EVM). The
    default is deployable: only networks with vm 'genvm-sim' or solidityDeploy:false are refused. */
+function browserRpc(net){
+  return [998,999].includes(net.chainIdDec) ? new URL('/api/studio?chain='+net.chainIdDec,location.origin).href : net.rpc;
+}
 function netSolidityDeployOk(key){
   const n = NETWORKS[key];
   if(!n) return false;
@@ -315,7 +334,7 @@ function updateSwapNetwork(){
   if(swapFormNetwork === activeNetwork) return;
   const fields = ['swap_tokenA','swap_tokenB'].map(id=>document.getElementById(id));
   if(fields.some(field=>!field)) return;
-  const scope = key => key==='elysium'||key==='elysiumMain' ? key : 'other';
+  const scope = key => ['elysium','elysiumMain','hyper','hyperMain'].includes(key) ? key : 'other';
   const from = scope(swapFormNetwork), to = scope(activeNetwork);
   swapFormNetwork = activeNetwork;
   if(from === to) return;
@@ -327,6 +346,7 @@ function updateSideNet(){
   const net = NETWORKS[activeNetwork];
   if(!net) return;
   updateSwapNetwork();
+  window.dispatchEvent(new CustomEvent('cf-network', { detail:activeNetwork }));
   document.getElementById('sidenet').textContent  = net.label;
   document.getElementById('sidechain').textContent = net.chainIdDec;
   document.getElementById('sidegas').textContent   = net.gasSymbol;
@@ -1697,6 +1717,13 @@ contract ${name} {
         uint256 priceB1e6;
     }
     Order[] public orders;
+    uint256 public constant BOOK_VERSION = 2;
+    uint256 public escrowedA;
+    struct Settlement { uint256 totalA; uint256 paidB; uint256 feesB; uint256 expiry; }
+    mapping(uint256 => Settlement) public settlements;
+    event ExpirySet(uint256 indexed id, uint256 expiry);
+    event SurplusRecovered(address indexed token, uint256 amount);
+    event Payment(uint256 indexed id, address indexed maker, uint256 toMaker, uint256 toCollector);
     event OrderCreated(uint256 indexed id, address indexed maker, uint256 amountA, uint256 priceB1e6);
     event OrderFilled(uint256 indexed id, address indexed taker, uint256 amountA, uint256 grossB, uint256 feeB);
     event OrderCancelled(uint256 indexed id, uint256 refundA);
@@ -1727,57 +1754,106 @@ contract ${name} {
         divisor = db < exponent ? 10 ** (exponent - db) : 1;
     }
 
-    function _quote(uint256 amountA, uint256 priceB1e6)
-        private view returns (uint256 grossB, uint256 feeB, uint256 netB)
-    {
-        // Both operands fit uint128. A scaled result outside uint256 reverts at creation.
-        uint256 product = amountA * priceB1e6;
-        grossB = ((product - 1) / divisor + 1) * multiplier;
-        // Round up per fill without multiplying the entire amount by the fee.
-        feeB = (grossB / 10000) * FEE_BPS + ((grossB % 10000) * FEE_BPS + 9999) / 10000;
-        require(grossB > feeB, "fill too small after fee");
-        netB = grossB - feeB;
+    // Work on prefixes of the original order. A split changes neither the final
+    // price nor the fee. Each product is bounded by two uint128 operands.
+    function _prefix(uint256 qty, uint256 price) private view returns (uint256 gross, uint256 fee) {
+        uint256 product = qty * price;
+        gross = multiplier > 1 ? product * multiplier : (product - 1) / divisor + 1;
+        fee = (gross / 10000) * FEE_BPS + ((gross % 10000) * FEE_BPS + 9999) / 10000;
     }
 
     function quoteFill(uint256 id, uint256 amountA)
         public view returns (uint256 grossB, uint256 feeB, uint256 netB)
     {
         Order storage o = orders[id];
+        Settlement storage s = settlements[id];
         require(amountA > 0 && amountA <= o.remainingA, "invalid fill");
-        return _quote(amountA, o.priceB1e6);
+        require(block.timestamp < s.expiry, "order expired");
+        uint256 left = o.remainingA - amountA;
+        (uint256 paid, uint256 fees) = _prefix(s.totalA - left, o.priceB1e6);
+        grossB = paid - s.paidB;
+        feeB = fees - s.feesB;
+        require(grossB > feeB, "fill too small after fee");
+        netB = grossB - feeB;
+        if (left != 0) {
+            (uint256 full, uint256 allFees) = _prefix(s.totalA, o.priceB1e6);
+            require(full - paid > allFees - fees, "untradable remainder");
+        }
     }
 
-    function createOrder(uint256 amountA, uint256 priceB1e6) external nonReentrant returns (uint256 id) {
+    function createOrder(uint256 amountA, uint256 priceB1e6) external nonReentrant returns (uint256) {
+        return _create(amountA, priceB1e6, block.timestamp + 30 days);
+    }
+
+    function createUntil(uint256 amountA, uint256 priceB1e6, uint256 expiry) external nonReentrant returns (uint256) {
+        require(expiry > block.timestamp, "invalid expiry");
+        return _create(amountA, priceB1e6, expiry);
+    }
+
+    function _create(uint256 amountA, uint256 priceB1e6, uint256 expiry) private returns (uint256 id) {
         require(amountA > 0 && amountA <= type(uint128).max, "invalid quantity");
         require(priceB1e6 > 0 && priceB1e6 <= type(uint128).max, "invalid price");
-        _quote(amountA, priceB1e6);
+        (uint256 gross, uint256 fee) = _prefix(amountA, priceB1e6);
+        require(gross > fee, "order too small");
         id = orders.length;
         orders.push(Order(msg.sender, amountA, priceB1e6));
+        settlements[id] = Settlement(amountA, 0, 0, expiry);
+        escrowedA += amountA;
         _move(tokenA, msg.sender, address(this), amountA);
         emit OrderCreated(id, msg.sender, amountA, priceB1e6);
+        emit ExpirySet(id, expiry);
     }
 
-    /// @notice Preview with quoteFill. maxB caps the gross payment, including the fee.
+    /// @notice A collector selling A receives the entire gross in one transfer.
+    /// A collector buying A cannot charge a fee to itself.
     function fillOrder(uint256 id, uint256 amountA, uint256 maxB, uint256 deadline) external nonReentrant {
         require(block.timestamp <= deadline, "expired");
         (uint256 grossB, uint256 feeB, uint256 netB) = quoteFill(id, amountA);
         require(grossB <= maxB, "payment limit");
         Order storage o = orders[id];
         require(msg.sender != o.maker, "self fill");
+        require(msg.sender != feeCollector || FEE_BPS == 0, "collector buyer");
         o.remainingA -= amountA;
-        _move(tokenB, msg.sender, o.maker, netB);
-        if (feeB != 0 && msg.sender != feeCollector) _move(tokenB, msg.sender, feeCollector, feeB);
+        escrowedA -= amountA;
+        settlements[id].paidB += grossB;
+        settlements[id].feesB += feeB;
+        bool combined = feeCollector == o.maker;
+        _move(tokenB, msg.sender, o.maker, combined ? grossB : netB);
+        if (!combined && feeB != 0) _move(tokenB, msg.sender, feeCollector, feeB);
         _move(tokenA, address(this), msg.sender, amountA);
+        emit Payment(id, o.maker, combined ? grossB : netB, combined ? 0 : feeB);
         emit OrderFilled(id, msg.sender, amountA, grossB, feeB);
     }
 
     function cancelOrder(uint256 id) external nonReentrant {
         Order storage o = orders[id];
-        require(o.maker == msg.sender && o.remainingA > 0, "not cancellable");
+        require((o.maker == msg.sender || block.timestamp >= settlements[id].expiry)
+                 && o.remainingA > 0, "not cancellable");
         uint256 refund = o.remainingA;
         o.remainingA = 0;
-        _move(tokenA, address(this), msg.sender, refund);
+        escrowedA -= refund;
+        _move(tokenA, address(this), o.maker, refund);
         emit OrderCancelled(id, refund);
+    }
+
+    function page(uint256 start, uint256 count) external view returns (Order[] memory rows, Settlement[] memory totals) {
+        require(start <= orders.length && count <= 100, "page bounds");
+        uint256 n = orders.length - start;
+        if (count < n) n = count;
+        rows = new Order[](n);
+        totals = new Settlement[](n);
+        for (uint256 i; i < n; ++i) {
+            rows[i] = orders[start + i];
+            totals[i] = settlements[start + i];
+        }
+    }
+
+    function recoverSurplus(IERC20 token, uint256 amount) external nonReentrant {
+        require(msg.sender == feeCollector && amount > 0, "collector only");
+        uint256 locked = address(token) == address(tokenA) ? escrowedA : 0;
+        require(amount <= token.balanceOf(address(this)) - locked, "escrow protected");
+        _move(token, address(this), feeCollector, amount);
+        emit SurplusRecovered(address(token), amount);
     }
 
     function ordersLength() external view returns (uint256) { return orders.length; }
@@ -2104,7 +2180,7 @@ const SWB_CONFIG = {
       : (v.multi === 'factory' ? 'A factory contract creates pairs on demand with createPair(tokenX, tokenY).' : 'One contract for one pair of tokens.');
     const pairNote = document.getElementById('swbPairNote');
     pairNote.setAttribute('data-kind', 'info');
-    const elysium = v.net === NETWORKS.elysium || v.net === NETWORKS.elysiumMain;
+    const elysium = v.net.gasSymbol === 'HYPE';
     document.getElementById('swap_tokenA').placeholder = elysium ? '0x... ERC-20 on '+v.net.label : '0x... USDC';
     document.getElementById('swap_tokenB').placeholder = elysium ? '0x... ERC-20 on '+v.net.label : '0x... EURC';
     if(v.kind === 'amm' && v.multi === 'factory') pairNote.textContent = 'A factory does not use these two fields: each pair is created later with createPair(tokenX, tokenY).';

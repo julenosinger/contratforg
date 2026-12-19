@@ -1,0 +1,30 @@
+/* Swap / AMM workspace. Reuse the existing form and button tokens. */
+.studio-host { margin:0 0 20px; scroll-margin-top:118px; min-width:0; }
+.studio-host>summary, .studio-panel>summary { font:600 13px var(--mono); padding:15px 0; cursor:pointer; }
+.studio-host>summary { color:var(--gold); border-block:1px solid #2a3a33; }
+.studio-host[open]>summary { border-bottom:0; }
+.light .studio-host>summary { color:var(--vault);border-color:var(--line); }
+#studio { display:grid; gap:14px; min-width:0; grid-template-columns:minmax(0,1fr); }
+#studio .studio-page:not([hidden]),#studio .studio-tree { display:grid; gap:14px; grid-template-columns:minmax(0,1fr); }
+#studio .studio-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+#studio .btn { margin:0; white-space:normal;overflow-wrap:anywhere; }
+#studio .btn[aria-pressed=true] { border-color:var(--signal);box-shadow:inset 0 -2px var(--signal); }
+#studio .studio-panel { border-top:1px solid #596a5e; min-width:0; }
+#studio .studio-panel>*+* { margin-bottom:12px; }
+#studio .studio-files { display:grid; grid-template-columns:minmax(140px,1fr) minmax(0,3fr); gap:16px; }
+#studio .field-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:14px; }
+#studio :is(.field,.studio-files,.btn,.studio-tree) { min-width:0; max-width:100%; }
+#studio :is(input,textarea,select) { width:100%;min-width:0; }
+#studio textarea { min-height:90px;resize:vertical;line-height:1.55; }
+#studio #cf-editor { min-height:340px;flex:1;white-space:pre;overflow:auto;tab-size:4; }
+#studio #cf-plan { min-height:150px; }
+#studio .studio-note,#studio .studio-log { color:#bacbc3;font:12px/1.65 var(--mono);overflow-wrap:anywhere; }
+#studio .studio-log { white-space:pre-wrap; max-height:425px;overflow:auto; }
+#studio .studio-log:empty { display:none; }
+#studio #cf-status { padding-left:10px;border-left:2px solid var(--signal); }
+.light #studio :is(.studio-note,.studio-log,.field label) { color:#32493f; }
+@media(max-width:740px){
+  #studio { padding:14px; }
+  #studio .studio-files { grid-template-columns:minmax(0,1fr); }
+  #studio #cf-paths { height:88px; }
+}

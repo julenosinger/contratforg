@@ -42,7 +42,7 @@ for (const [name, vp] of [['desktop', { width: 1366, height: 800 }], ['tablet', 
   const rect = (sel) => page.evaluate((s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { t: b.top, b: b.bottom, l: b.left, r: b.right, w: b.width, h: b.height }; }, sel);
   const noSideways = async (what) => ok(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth <= 0), name + ': no sideways scroll ' + what);
   await noSideways('with 16 long rows');
-  ok(await page.evaluate(() => document.querySelectorAll('#historyList .hist-row').length === 21 && document.querySelectorAll('#histStats .hist-stat').length === 4), name + ': 21 rows and 4 summary cards');
+  ok(await page.evaluate(() => document.querySelectorAll('#historyList .hist-row').length === 23 && document.querySelectorAll('#histStats .hist-stat').length === 4), name + ': 23 rows and 4 summary cards');
   const cards = await page.evaluate(() => [...document.querySelectorAll('#histStats .hist-stat')].map((c) => { const b = c.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right }; }));
   if (name === 'desktop') ok(new Set(cards.map((c) => Math.round(c.t))).size === 1, name + ': the four cards sit in one row', JSON.stringify(cards));
   if (name === 'phone') ok(new Set(cards.map((c) => Math.round(c.t))).size >= 2, name + ': the cards wrap on a phone');
@@ -50,9 +50,9 @@ for (const [name, vp] of [['desktop', { width: 1366, height: 800 }], ['tablet', 
   ok(await page.evaluate(() => [...document.querySelectorAll('#historyList .haddr')].every((a) => a.getBoundingClientRect().right <= window.innerWidth + 0.5)), name + ': full addresses wrap instead of overflowing');
   ok(await page.evaluate(() => [...document.querySelectorAll('#sec-history button, #sec-history select, #sec-history input')].filter((e) => e.offsetParent).every((e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5)), name + ': every control is inside the screen');
   const live = await page.evaluate(() => [...document.querySelectorAll('#historyList .hist-row[data-live="1"]')].length);
-  ok(live === 10, name + ': 10 live rows are marked');
+  ok(live === 11, name + ': 11 live rows are marked');
   await page.click('[data-scope="mainnet"]'); await page.waitForTimeout(100);
-  ok(await page.evaluate(() => document.querySelectorAll('#historyList .hist-row').length === 10 && /Showing 10 of 21/.test(document.getElementById('histCount').textContent)), name + ': Mainnets shows 10 and says so');
+  ok(await page.evaluate(() => document.querySelectorAll('#historyList .hist-row').length === 11 && /Showing 11 of 23/.test(document.getElementById('histCount').textContent)), name + ': Mainnets shows 11 and says so');
   await page.fill('#histSearch', 'Contract3'); await page.waitForTimeout(100);
   ok(await page.evaluate(() => document.querySelectorAll('#historyList .hist-row').length >= 1), name + ': the search narrows the list');
   const before = await page.evaluate(() => localStorage.getItem('contractforge_deploy_history'));

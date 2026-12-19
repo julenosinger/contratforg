@@ -1,6 +1,6 @@
 // Phase 10.1: Deploy History (section 10). The records are untouched (same key, shape, order and indexes); the view only decides what to DRAW.
 // These tests prove: nothing is written when the list is drawn or filtered, every button acts on the record's storage index even when others are
-// hidden, all 21 networks are shown with the right kind and LIVE flag, the 50-record limit behaves as before (and the page says so), and
+// hidden, all 23 networks are shown with the right kind and LIVE flag, the 50-record limit behaves as before (and the page says so), and
 // stored text never becomes markup or an attribute.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -50,14 +50,14 @@ const NETS = (a) => JSON.parse(a.ev('JSON.stringify(Object.entries(NETWORKS).map
   eq(a.pageErrors.length, 0, 'no page errors on load');
 }
 
-/* 2. all 21 networks, one deployment each */
+/* 2. all 23 networks, one deployment each */
 {
   const a = fresh(); const { d } = a; const nets = NETS(a);
   const entries = nets.map(([k], i) => ({ name: 'Token' + i, address: hx(i + 1), network: k, abi: [], txHash: tx(i + 1), timestamp: 1_700_000_000_000 + i * 1000 })).reverse();   // storage is newest first
   a.seed(entries);
-  eq(a.rowsEl().length, 21, '21 rows');
+  eq(a.rowsEl().length, 23, '23 rows');
   const cards = Object.fromEntries([...d.querySelectorAll('#histStats .hist-stat')].map((c) => [c.querySelector('.hist-k').textContent, c.querySelector('b').textContent]));
-  eq([cards.Deployments, cards.Networks, cards['Live (mainnet)'], cards.Latest], ['21', '21', '10', 'Token20'], 'summary: 21 deployments, 21 networks, 10 live, latest is the newest timestamp');
+  eq([cards.Deployments, cards.Networks, cards['Live (mainnet)'], cards.Latest], ['23', '23', '11', 'Token22'], 'summary: 23 deployments, 23 networks, 11 live, latest is the newest timestamp');
   for (const [k, label, main, chain, explorer] of nets) {
     const row = a.rowsEl().find((r) => r.querySelector('.hnet').textContent === label);
     ok(!!row, `${k}: has a row with its label`);
@@ -66,17 +66,17 @@ const NETS = (a) => JSON.parse(a.ev('JSON.stringify(Object.entries(NETWORKS).map
     eq(!!row.querySelector('.hbtns [data-onclick^="openExternal"]'), !!explorer, `${k}: an Explorer button exactly when the network has an explorer`);
     eq(row.querySelector('.haddr').textContent.length, 42, `${k}: the full address is shown`);
   }
-  eq(d.querySelectorAll('#histNet option').length, 22, 'the network list offers all 21 networks and "All networks"');
+  eq(d.querySelectorAll('#histNet option').length, 24, 'the network list offers all 23 networks and "All networks"');
   eq([...d.querySelectorAll('#histNet option')].every((o) => o.value === '' || /^\d+$/.test(o.value)), true, 'its values are positions, never text from storage');
   /* 3. filters: only what is drawn changes */
   const before = a.w.localStorage.getItem(HK);
   let writes = 0; const setItem = a.w.Storage.prototype.setItem, removeItem = a.w.Storage.prototype.removeItem;
   a.w.Storage.prototype.setItem = function (...x) { writes++; return setItem.apply(this, x); }; a.w.Storage.prototype.removeItem = function (...x) { writes++; return removeItem.apply(this, x); };
   d.querySelector('[data-scope="mainnet"]').click(); await tick();
-  eq([a.rowsEl().length, d.getElementById('histCount').textContent, d.querySelector('[data-scope="mainnet"]').getAttribute('aria-pressed')], [10, 'Showing 10 of 21', 'true'], 'Mainnets: 10 rows and the count says so');
+  eq([a.rowsEl().length, d.getElementById('histCount').textContent, d.querySelector('[data-scope="mainnet"]').getAttribute('aria-pressed')], [11, 'Showing 11 of 23', 'true'], 'Mainnets: 11 rows and the count says so');
   eq(a.rowsEl().every((r) => r.getAttribute('data-live') === '1'), true, 'every mainnet row is flagged');
   d.querySelector('[data-scope="testnet"]').click(); await tick();
-  eq([a.rowsEl().length, a.rowsEl().some((r) => r.getAttribute('data-live') === '1')], [11, false], 'Testnets: 11 rows and none is LIVE');
+  eq([a.rowsEl().length, a.rowsEl().some((r) => r.getAttribute('data-live') === '1')], [12, false], 'Testnets: 12 rows and none is LIVE');
   d.querySelector('[data-scope="all"]').click(); await tick();
   await a.setv('histNet', String([...d.querySelectorAll('#histNet option')].find((o) => o.textContent === 'Base').value), 'change');
   eq(a.names().length, 1, 'one network: one row'); eq(a.rowsEl()[0].querySelector('.hnet').textContent, 'Base', 'the right one');
@@ -88,7 +88,7 @@ const NETS = (a) => JSON.parse(a.ev('JSON.stringify(Object.entries(NETWORKS).map
   await a.setv('histSearch', 'zzz');
   ok(/No deployment matches these filters/.test(d.getElementById('historyList').textContent) && !!d.querySelector('#historyList [data-onclick="histResetFilters()"]'), 'no match: a message and a reset button');
   d.querySelector('[data-onclick="histResetFilters()"]').click(); await tick();
-  eq([a.rowsEl().length, d.getElementById('histSearch').value, d.getElementById('histNet').value, d.querySelector('[data-scope="all"]').getAttribute('aria-pressed')], [21, '', '', 'true'], 'reset puts every filter back');
+  eq([a.rowsEl().length, d.getElementById('histSearch').value, d.getElementById('histNet').value, d.querySelector('[data-scope="all"]').getAttribute('aria-pressed')], [23, '', '', 'true'], 'reset puts every filter back');
   eq([writes, a.w.localStorage.getItem(HK) === before], [0, true], 'drawing, filtering and resetting never wrote to storage');
   a.w.Storage.prototype.setItem = setItem; a.w.Storage.prototype.removeItem = removeItem;
   eq(a.pageErrors.length, 0, 'no page errors');

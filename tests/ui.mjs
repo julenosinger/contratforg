@@ -59,9 +59,9 @@ eq(items.filter((i) => i.hasAttribute('aria-current')).length, 1, 'one current i
   const home = doc.getElementById('sec-home');
   eq(home.querySelector('h1').textContent, 'Build something powerful.', 'Home has the title');
   ok(/Create, audit and deploy Solidity contracts on testnets and mainnets/.test(home.textContent), 'Home has the introduction text');
-  ok(/21 NETWORKS/.test(home.querySelector('.head-meta').textContent), 'Home shows the network count');
+  ok(/23 NETWORKS/.test(home.querySelector('.head-meta').textContent), 'Home shows the network count');
   eq(home.querySelectorAll('.home-grid:not(.home-modes) .home-card').length, 6, 'six contract families');
-  eq(home.querySelectorAll('#homeNetworks .home-net').length, 21, 'every network is listed');
+  eq(home.querySelectorAll('#homeNetworks .home-net').length, 23, 'every network is listed');
   ok(home.querySelectorAll('#homeNetworks .home-net.current').length === 1, 'the active network is highlighted');
   for (const [go, sec] of [['wizard', 'sec-wizard'], ['nlai', 'sec-nlai'], ['simple', 'sec-simple'], ['swap', 'sec-swap'], ['crosschain', 'sec-crosschain']]) {
     doc.querySelector('.nav-item[data-section="home"]').click();
@@ -700,7 +700,7 @@ const consoleText = (d) => [...d.querySelectorAll('#deployConsole .line')].map((
 /* texts */
 ok(!/All features free|Tier gates/.test(doc.querySelector('.spine').textContent), 'stale tier text removed');
 ok(/multichain/.test(doc.getElementById('headVersion').textContent), 'version text updated');
-ok(/21 NETWORKS/.test(doc.querySelector('.head-meta').textContent), 'header counts networks', doc.querySelector('.head-meta').textContent);
+ok(/23 NETWORKS/.test(doc.querySelector('.head-meta').textContent), 'header counts networks', doc.querySelector('.head-meta').textContent);
 ok(!!doc.querySelector('#globalBar #themeBtn') && !doc.querySelector('.spine #themeBtn') && !!doc.querySelector('.spine #resetSavedBtn') && !!doc.getElementById('sidenet'), 'sidebar controls kept (the theme toggle now lives in the header)');
 ok(!doc.getElementById('mcSelector') && !doc.querySelector('.spine .mc-box, .spine .dm-mount'), 'the old multichain mode selector is gone from the sidebar');
 
