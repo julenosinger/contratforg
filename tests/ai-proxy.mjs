@@ -128,6 +128,10 @@ for (const [name, run] of PLATFORMS) {
   eq(p.messages.length, 1, t('chat: the user message is forwarded'));
   eq(p.messages[0].role, 'user', t('chat: and it is a user message'));
   calls.length = 0;
+  r = await run(req({ ip: fresh(), body: chat([m('user', 'hi')], { system: 'CLIENT OVERRIDE' }) }));
+  eq(r.status, 200, t('chat: an extra nested system field does not break the request'));
+  ok(!JSON.stringify(anthropic()[0].payload).includes('CLIENT OVERRIDE'), t('chat: a nested system field cannot replace the server prompt'));
+  calls.length = 0;
   r = await run(req({ ip: fresh(), body: chat([m('user', 'a'), m('assistant', 'b'), m('user', 'c')]) }));
   p = anthropic()[0].payload;
   eq(p.messages.map((x) => x.role).join(','), 'user,assistant,user', t('chat: multi-turn messages are forwarded in order'));

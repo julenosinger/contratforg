@@ -39,8 +39,8 @@ M=[
  ('proxy (Cloudflare): Sec-Fetch-Site ignored','functions/api/ai.js',"if (fetchSite && fetchSite !== 'same-origin') return false;","",'ai-proxy.mjs'),
  ('proxy (Vercel): rate limit off','api/ai.js',"if (!rl.ok) {","if (false) {",'ai-proxy.mjs'),
  ('proxy (Cloudflare): rate limit off','functions/api/ai.js',"if (!rl.ok)","if (false)",'ai-proxy.mjs'),
- ('proxy (Vercel): client system prompt honoured','api/ai.js',"  if (built.system) payload.system = built.system;","  if (built.system || (body && body.system)) payload.system = (body && body.system) || built.system;",'ai-proxy.mjs'),
- ('proxy (Cloudflare): client system prompt honoured','functions/api/ai.js',"  if (built.system) payload.system = built.system;","  if (built.system || (body && body.system)) payload.system = (body && body.system) || built.system;",'ai-proxy.mjs'),
+ ('proxy (Vercel): client system prompt honoured','api/ai.js','  const built = aiBuild(body);','  const built = aiBuild(body); if (built.ok && body.system) built.system = body.system;','ai-proxy.mjs'),
+ ('proxy (Cloudflare): client system prompt honoured','functions/api/ai.js','  const built = aiBuild(body);','  const built = aiBuild(body); if (built.ok && body.system) built.system = body.system;','ai-proxy.mjs'),
  ('required: the placeholder is accepted by the validator','contractforge-deploy/required.js',"  if(REQ_PLACEHOLDER_RE.test(v)) return 'is a placeholder address, enter a real one';\n","",'ui.mjs'),
  ('required: the regex second layer never matches','contractforge-deploy/required.js',"const REQ_PLACEHOLDER_IN_CODE = /0x0{34,36}(dEaD|bEEF|cAfE)/i;","const REQ_PLACEHOLDER_IN_CODE = /(?!)/;",'ui.mjs'),
  ('required: a draft is never blocked','contractforge-deploy/required.js',"  if(p.length) return 'Draft: ' + p.join('; ') + '.';","  if(false) return '';",'ui.mjs'),
@@ -103,7 +103,7 @@ M=[
  # ---- phase 8: the AI chat (ai-proxy.mjs, xss.mjs, ui.mjs)
  ('chat: the renderer accepts any link','contractforge-deploy/chat-md.js','const LINK_RE = /^https?:\\/\\//i;','const LINK_RE = /./;','xss.mjs'),
  ('chat: an assistant-first conversation is accepted','api/ai.js','if (msgs[0].role !== \'user\' || msgs[msgs.length - 1].role !== \'user\') return bad(\'Invalid request\');','if (msgs[msgs.length - 1].role !== \'user\') return bad(\'Invalid request\');','ai-proxy.mjs'),
- ('chat: the client system prompt is honoured','api/ai.js','return { ok: true, system, messages: msgs.map((m) => ({ role: m.role, content: m.content })), maxTokens: AI_MAX_TOKENS.chat };','return { ok: true, system: p.system || system, messages: msgs.map((m) => ({ role: m.role, content: m.content })), maxTokens: AI_MAX_TOKENS.chat };','ai-proxy.mjs'),
+ ('chat: the client system prompt is honoured','api/ai.js','return { ok: true, system, messages: outMessages, maxTokens: AI_MAX_TOKENS.chat };','return { ok: true, system: p.system || system, messages: outMessages, maxTokens: AI_MAX_TOKENS.chat };','ai-proxy.mjs'),
  ('chat: Use adopts the code without the AI stamp','contractforge-deploy/app.js',"  const code = matStamp(String(rawCode || ''), 'ai');","  const code = String(rawCode || '');",'ui.mjs'),
  # ---- phase 7.1: native oracle, Foundry compile, chat normalisation
  ('oracle: the Emscripten build is accepted as native','tests/native-solc-version.mjs','if (/Emscripten/i.test(v)) return false;','if (/Emscripten/i.test(v)) return true;','native-solc-oracle.mjs'),
@@ -126,11 +126,11 @@ M=[
  ('identity: the authorized account is no longer verified','contractforge-deploy/app.js',"  if((op.account || '').toLowerCase() !== current.accounts[0]){","  if(false){",'deploy-final.mjs'),
  ('status: an aborted batch is reported as success','contractforge-deploy/multideploy.js',"  if(aborted) return 'aborted';","  if(false) return 'aborted';",'deploy-final.mjs'),
  # ---- phase 11.2: vault decimal integrity
- ('vault: the deposit cap reverts to hardcoded six decimals','contractforge-deploy/app.js',"  const capExpr = capS.isZero ? '0' : (capS.digits + ' * 10**uint256(asset.decimals())' + (capS.scale ? ' / 10**' + capS.scale : ''));","  const capExpr = capS.isZero ? '0' : (capS.digits + ' * 10**6' + (capS.scale ? ' / 10**' + capS.scale : ''));",'vault-decimals.mjs'),
+ ('vault: the deposit cap reverts to hardcoded six decimals','contractforge-deploy/app.js','    lines.push(`${name} = ${d} * 10**_vltDec;`);','    lines.push(`${name} = ${d} * 10**6;`);','vault-decimals.mjs'),
  ('vault: the deposit cap ignores the assets already held','contractforge-deploy/app.js',"        if (depositCap > 0) require(assetsBefore + assets <= depositCap, \"exceeds deposit cap\");","        if (depositCap > 0) require(assets <= depositCap, \"exceeds deposit cap\");",'vault-decimals.mjs'),
  # ---- phase 11.2.1: positive-cap safety
- ('vault: a positive cap can truncate to unlimited again','contractforge-deploy/app.js',"  const capGuardLines = (capS.isZero || (typeof isPortable === 'function' && isPortable()))","  const capGuardLines = (true)",'vault-decimals.mjs'),
- ('vault: leading zeros are not stripped again','contractforge-deploy/app.js',"  const digits = (m[1] + (m[2] || '')).replace(/^0+/, '');","  const digits = m[1] + (m[2] || '');",'vault-decimals.mjs'),
+ ('vault: a positive cap can truncate to unlimited again','contractforge-deploy/app.js',"  const capGuardLines = (capLines.length === 0 || (typeof isPortable === 'function' && isPortable()))",'  const capGuardLines = (true)','vault-decimals.mjs'),
+ ('vault: leading zeros are not stripped again','contractforge-deploy/app.js',"  const digits = (m[1] + frac).replace(/^0+/, '');",'  const digits = m[1] + frac;','vault-decimals.mjs'),
  # ---- phase 11.2.2: exact decimal representation, validation before arithmetic
  ('vault: a nonrepresentable cap silently truncates again','contractforge-deploy/app.js',"    lines.push(`if (_vltDec >= ${s}) { ${name} = ${d} * 10**(_vltDec - ${s}); } else { require(${d} % 10**(${s} - _vltDec) == 0, \"deposit cap is not representable\"); ${name} = ${d} / 10**(${s} - _vltDec); }`);","    lines.push(`if (_vltDec >= ${s}) { ${name} = ${d} * 10**(_vltDec - ${s}); } else { ${name} = ${d} / 10**(${s} - _vltDec); }`);",'vault-decimals.mjs'),
  ('vault: the decimals are not validated before the exponentiation','contractforge-deploy/app.js',"    'require(_vltDec <= 38, \"asset decimals out of range\");'","    '// decimals unchecked'",'vault-decimals.mjs'),

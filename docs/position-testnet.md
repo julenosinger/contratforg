@@ -64,3 +64,11 @@ done
 ```
 
 Os geradores antigos mantêm [28 alertas altos e 34 médios triados](live-slither.md), inclusive dois riscos de arredondamento em modelos legados. Estes resultados não dão autorização financeira nem certificam produção. A primeira tentativa local de medição de contraste usou Chromium 143 e divergiu em duas cores do modal histórico. O Chromium 158.0.8127.18 fixado pelo projeto aprovou as 461 verificações nas duas revisões. A descrição de residual foi corrigida para manter a terminologia testada. Nenhuma referência de cor ou asserção antiga foi relaxada.
+
+## Leitura pública e limites da evidência
+
+Em 19/12/2026, às 14h38min57s de Brasília, no bloco 72687975 da HyperEVM Testnet, o Wizard obteve oráculo de 111,9965 USD e marca de 70,951 USD para HYPE. O desvio de 36,6489% ultrapassou 1%. O RPC direto e o proxy do preview repetiram os dois valores após a finalização. Aguarde uma leitura compatível antes de financiar o teste. A validação de par e decimais pode ser feita enquanto isso.
+
+Na verificação suplementar da HyperEVM Mainnet, o mesmo bloco 54335458 e o mesmo hash retornaram valores diferentes em consultas sucessivas às precompiles. O par oráculo e marca passou de 65,4075 e 65,3667 USD para 65,353 e 65,313 USD, depois para 65,4638 e 65,426 USD. A consulta simultânea via proxy e RPC direto concordou no terceiro par. A origem da variação não foi estabelecida. O número do bloco por si só não reproduziu os preços históricos. Guarde os retornos e hashes originais das observações, consulte de novo antes de cada assinatura e suspenda o crédito se houver discrepância de posição. A concordância de duas rotas para o mesmo RPC não constitui uma segunda atestação.
+
+Foram exercitados também os perfis prolongados de fuzz e invariantes do Foundry. Seis casos de mutação da base não encontravam mais os trechos de teste para prompts no servidor e escala de depósitos do Vault. Os alvos foram atualizados para as implementações existentes, com verificação adicional de campo aninhado nas duas plataformas. Para reproduzir as 90 mutações em cópias descartáveis, execute `python3 tests/mutation-check.py` a partir da raiz. As alterações nesses testes não modificam os geradores nem os serviços publicados.
