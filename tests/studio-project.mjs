@@ -47,10 +47,15 @@ const bad=standard({'x.sol':'pragma solidity ^0.8.24;\ncontract {'},defaults(),o
 assert.match(diagnostics(bad,JSON.parse(solc.compile(JSON.stringify(bad)))).join(''),/x.sol:2/);
 const hash='1'.repeat(40),urls=[];
 const repo=await github('julenosinger/BalancaProtocol','feature/test','vault',async(url,options)=>{
- assert.equal(options.credentials,'omit');urls.push(url);
+ assert.equal(options.credentials,'omit');if(url.includes('?archive='))return new Response(null,{status:502});urls.push(url);
  const results=[{sha:hash,commit:{tree:{sha:hash}}},{truncated:false,tree:[{path:'vault/Ok.sol',mode:'100644',size:main.length,sha:hash,type:'blob'},{path:'vault/install.sh',type:'blob'}]},{sha:hash,encoding:'base64',content:btoa(main)}];
  return Response.json(results[urls.length-1]);
 });
+const zipped=zip('repo-hash/vault/Main.sol',main);
+zipped.writeUInt16LE(hash.length,zipped.length-2);
+const snapshot=Buffer.concat([zipped,Buffer.from(hash)]);
+assert.equal((await unzip(snapshot,{ref:hash,prefix:'vault/'})).files['Main.sol'],main);
+await assert.rejects(()=>unzip(snapshot,{ref:'2'.repeat(40),prefix:'vault/'}));
 assert.equal(repo.revision,hash);assert.equal(repo.files['Ok.sol'],main);assert.equal(urls.length,3);
 assert.throws(()=>resolveArgs(['$future'],{}));
 assert.equal(orderAdapter('stable-v1',['maker',1,2,false]).active,false);

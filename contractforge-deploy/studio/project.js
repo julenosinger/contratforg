@@ -46,13 +46,19 @@ function crc(bytes){
   return (~c)>>>0;
 }
 // Read only text to memory. Never extract paths, follow symlinks, or run imported build steps.
-export async function unzip(bytes){
+export async function unzip(bytes,githubOptions=null){
   check(bytes.byteLength<=limits.archive,'Archive too large');
   const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
   const u16=i=>view.getUint16(i,true), u32=i=>view.getUint32(i,true);
   let end=bytes.length-22;
   while(end>=0 && end>=bytes.length-65557 && u32(end)!==0x06054b50)end--;
   check(end>=0 && u32(end)===0x06054b50 && end+22+u16(end+20)===bytes.length && !u32(end+4),'Invalid ZIP');
+  let root='',revision='';
+  if(githubOptions){
+    revision=decode(bytes.slice(end+22));
+    check(/^[a-f0-9]{40}$/.test(revision),'Missing archive commit');
+    if(/^[0-9a-f]{40}$/i.test(githubOptions.ref))check(revision===githubOptions.ref.toLowerCase(),'GitHub commit mismatch');
+  }
   let p=u32(end+16), total=0;
   const count=u16(end+10), entries=[], start=p;
   check(count<=512 && p+u32(end+12)===end,'Invalid ZIP directory or too many entries');
@@ -65,20 +71,36 @@ export async function unzip(bytes){
     check(u32(offset)===0x04034b50 && u16(offset+8)===method && pos+packed<=start &&
       decode(bytes.slice(offset+30,offset+30+u16(offset+26)))===path,'ZIP header mismatch');
     p+=46+n+u16(p+30)+u16(p+32);
-    if(!allowed(path))continue;
+    let name=path;
+    if(githubOptions){
+      const [top,...rest]=path.split('/');
+      if(!root)root=top;
+      check(root===top && rest.length,'Invalid GitHub project root');
+      name=rest.join('/');
+      if(!name.startsWith(githubOptions.prefix))continue;
+      name=name.slice(githubOptions.prefix.length);
+    }
+    if(!allowed(name))continue;
     check([0,8].includes(method) && length<=limits.individual && (total+=length)<=limits.project,'Unsupported compression or ZIP too large');
     const block=bytes.slice(pos,pos+packed);
     const out=method===0?block:await bounded(new Blob([block]).stream().pipeThrough(new DecompressionStream('deflate-raw')),length);
     check(length===out.length && crc(out)===checksum,'Corrupt ZIP entry');
-    entries.push([path,decode(out)]);
+    entries.push([name,decode(out)]);
   }
   check(p===end,'Invalid ZIP directory');
-  return validate(entries);
+  const files=validate(entries);
+  return githubOptions?{files,revision}:files;
 }
 export async function github(repo,ref,folder='',request=fetch){
   const match=/^(?:https:\/\/github\.com\/)?([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/.exec(repo.trim());
   check(match && !match.slice(1).some(x=>/^\.{1,2}$/.test(x)) && /^[\w./-]{1,180}$/.test(ref) && !ref.includes('..') && ref!=='.','Use owner/repo and a branch or commit');
-  const base='/repos/'+match[1]+'/'+match[2];
+  const prefix=folder?safePath(folder.replace(/\/$/,''))+'/':'';
+  const repoId=match[1]+'/'+match[2];
+  const zip=await request('/api/studio?archive='+encodeURIComponent(repoId)+'&ref='+encodeURIComponent(ref),
+    {credentials:'omit',redirect:'error',signal:AbortSignal.timeout(25000)});
+  if(zip.ok)return unzip(await bounded(zip.body,limits.archive),{ref,prefix});
+  // A large repository may still have a small source folder. Ask for immutable blobs only.
+  const base='/repos/'+repoId;
   async function get(path){
     const r=await request('/api/studio?github='+encodeURIComponent(base+path),{credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)});
     check(r.ok,'GitHub HTTP '+r.status+' · check the public ref or use ZIP');
@@ -89,7 +111,6 @@ export async function github(repo,ref,folder='',request=fetch){
   if(/^[a-f0-9]{40}$/i.test(ref)) check(commit.sha===ref.toLowerCase(),'Unexpected Git commit');
   const tree=await get('/git/trees/'+commit.commit.tree.sha+'?recursive=1');
   check(!tree.truncated,'Truncated Git tree. Use ZIP.');
-  const prefix=folder?safePath(folder.replace(/\/$/,''))+'/':'';
   const selected=tree.tree.filter(x=>x.type==='blob' && x.path.startsWith(prefix) && allowed(x.path));
   check(selected.length<=limits.count && selected.reduce((n,x)=>n+x.size,0)<=limits.project,'Repository exceeds limits');
   const entries=[];

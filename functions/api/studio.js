@@ -14,7 +14,7 @@ function githubPath(path){
   if(!m || m[2]==='.' || path.includes('..') || /%(?!2F)/i.test(path) || path.includes('/./'))return null;
   return 'https://api.github.com'+path;
 }
-async function read(stream,limit){
+async function read(stream,limit,binary=false){
   if(!stream)throw Error('Empty input');
   const reader=stream.getReader(),parts=[];let total=0;
   try{
@@ -24,7 +24,8 @@ async function read(stream,limit){
       if(total>limit){await reader.cancel();throw Error('Size limit');}
       parts.push(value);
     }
-    return await new Blob(parts).text();
+    const blob=new Blob(parts);
+    return binary?await blob.arrayBuffer():await blob.text();
   }finally{reader.releaseLock();}
 }
 export async function onRequest({request}){
@@ -34,8 +35,14 @@ export async function onRequest({request}){
   // Workers support manual redirects. No headers or credentials are copied from the client.
   const opts={redirect:'manual',signal:AbortSignal.timeout(15000),
     headers:{Accept:'application/json','User-Agent':'ContractForge-ReadOnly'}};
-  let target;
-  if(request.method==='GET'){
+  let target,archive=false;
+  if(request.method==='GET' && q.has('archive')){
+    const repo=q.get('archive'),ref=q.get('ref')||'';
+    if(!/^[A-Za-z0-9_-]{1,64}\/[A-Za-z0-9_.-]{1,100}$/.test(repo) || repo.endsWith('/.') || repo.includes('..') ||
+      !/^[\w.-][\w./-]{0,179}$/.test(ref)||ref.split('/').some(x=>!x||x==='.'||x.includes('..')))return fail(400,'Invalid repository or ref');
+    target='https://codeload.github.com/'+repo+'/zip/'+ref;
+    archive=true;opts.headers.Accept='application/zip';
+  }else if(request.method==='GET'){
     target=githubPath(q.get('github')||'');if(!target)return fail(400,'Unsupported GitHub path');
   }else if(request.method==='POST'){
     const chain=q.get('chain');
@@ -59,6 +66,11 @@ export async function onRequest({request}){
     if(upstream.status>=300 && upstream.status<400)return fail(502,'Upstream redirect refused');
     if(!upstream.ok)return fail(upstream.status,'Public provider unavailable');
     stage='size';
+    if(archive){
+      const bytes=await read(upstream.body,4194304,true);
+      if(new DataView(bytes).getUint32(0,true)!==0x04034b50)return fail(502,'Invalid GitHub archive');
+      return new Response(bytes,{headers:{...headers,'Content-Type':'application/zip','Content-Disposition':'attachment; filename="project.zip"'}});
+    }
     const body=await read(upstream.body,4194304);
     stage='json';
     JSON.parse(body);

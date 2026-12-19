@@ -17,6 +17,7 @@ try{
     assert.equal((await req('github='+encodeURIComponent(x))).status,400);
   assert.equal((await req('chain=999',rpc,'https://outside.test')).status,403);
   assert.equal((await req('chain=123',rpc)).status,400);
+  assert.equal((await req('archive=owner%2Frepo&ref=..%2Fadmin')).status,400);
   assert.equal(outbound.length,0);
   for(const chain of ['998','999'])assert.equal((await req('chain='+chain,rpc)).status,200);
   await req('chain=999&market=meta',{type:'unexpected'});
