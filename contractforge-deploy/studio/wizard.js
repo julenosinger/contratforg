@@ -1,7 +1,7 @@
 import {operation} from './operations.js';
 import {check,canonical} from './project.js';
 import {address,creation,identity,inspectReceipt,verifyRuntime,checkChain,json,manifest,finality} from './deployment.js';
-import {probe,tokens,blockPolicy} from './networks.js';
+import {probe,tokens,blockPolicy,hyperRead} from './networks.js';
 
 export function units(text,decimals){
  check(Number.isInteger(decimals)&&decimals>=0&&decimals<=18,'Validate token precision first');
@@ -76,6 +76,7 @@ export function mountWizard(p,ui){
  function restore(){
   const n=selected(),t=tokens[n.chainIdDec],saved=JSON.parse(localStorage.getItem(key())||'{}');
   verification=null;invalidate();summary.textContent='';
+  priceCheck.style.display=t.infoURL?'':'none';priceView.textContent='';
   for(const [k,f] of Object.entries(inputs))f.value=saved[k]||'';
   inputs.base.value=inputs.base.value||t.wrapped||t.whype||t.eurc||'';inputs.quote.value=t.usdc;
   pairLabel.textContent=(t.eurc?'EURC':'WHYPE')+' / USDC · registered pair · validate on chain before deploying.';
@@ -89,6 +90,18 @@ export function mountWizard(p,ui){
   summary.textContent=json({owner,...policy,documentation:'https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/hyperevm/dual-block-architecture'});
   return policy.advice;
  });
+ const priceCheck=button(setup,'Check HYPE prices',async()=>{
+   priceView.textContent='';
+   const n=requireNet();
+   check(tokens[n.chainIdDec]?.whype===inputs.base.value.trim(),'Use the registered HyperEVM WHYPE pair for this check');
+   const data=await hyperRead(n,rpc(n),'HYPE');
+   check(requireNet()===n&&tokens[n.chainIdDec].whype===inputs.base.value.trim(),'Target changed during market read');
+   priceView.textContent='HyperEVM L1Read · HYPE · block '+BigInt(data.block)+' · oracle '+ethers.utils.formatUnits(data.oracle,18)+
+     ' USD · mark '+ethers.utils.formatUnits(data.mark,18)+' USD · '+(data.withinBand?'Within 1% at this block. Recheck before trading.':'Outside 1%. Recheck before funding. Current prices fail the swap and hedge checks.');
+   return priceView.textContent;
+ });
+ const priceView=note(setup,'');
+ priceView.setAttribute('role','status');
  const requireNet=()=>{check(selected()===active(),'Apply the selected network first');return active();};
  button(setup,'Apply network',async()=>{
   const n=selected();
@@ -255,7 +268,7 @@ export function mountWizard(p,ui){
  choice.onchange=restore;
  p.addEventListener('input',e=>{
   if(e.target===ops)return;
-  if(e.target===inputs.base)verification=null;
+  if(e.target===inputs.base){verification=null;priceView.textContent='';}
   if(e.target===inputs.baseCapital||e.target===inputs.usdCapital)summary.textContent='';
   else invalidate();
  });

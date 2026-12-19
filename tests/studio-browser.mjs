@@ -43,6 +43,7 @@ try{
    await page.locator('#cf-wiz-chain').selectOption(key);
    const n=await page.evaluate(k=>NETWORKS[k],key);
    const registered=tokens[n.chainIdDec];
+   assert.equal(await page.getByText('Check HYPE prices',{exact:true}).isVisible(),!!registered.infoURL);
    assert.equal(await page.locator('#cf-wiz-quote').inputValue(),registered.usdc);
    if(n.usdc)assert.equal(n.usdc.toLowerCase(),registered.usdc.toLowerCase());
    const base=await page.locator('#cf-wiz-base').inputValue();

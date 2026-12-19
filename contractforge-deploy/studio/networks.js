@@ -62,16 +62,34 @@ export async function hyperRead(net,call,asset){
   check(markets.length===1,'Unknown or ambiguous perpetual');
   const index=universe.indexOf(markets[0]),d=markets[0].szDecimals;
   check(Number.isInteger(d) && d>=0 && d<=6,'Unsupported price scale');
-  const b=await call('eth_getBlockByNumber',['latest',false]);
-  const price=async id=>{
+  const snap=await priceSnapshot(net,call,index,d);
+  return {asset,index,...snap};
+}
+// Retry only a read-only snapshot. Never combine two heights or reuse a stale price.
+export async function priceSnapshot(net,call,index,d){
+ check(tokens[net.chainIdDec]?.infoURL&&Number.isSafeInteger(index)&&index>=0&&Number.isInteger(d)&&d>=0&&d<=6,'Invalid HyperEVM market');
+ for(let attempt=0;attempt<2;attempt++){
+  await checkChain(call,net);
+  try{
+   const b=await call('eth_getBlockByNumber',['latest',false]);
+   check(/^0x[0-9a-f]{64}$/i.test(b?.hash)&&/^0x[0-9a-f]+$/i.test(b.number),'Missing HyperEVM block');
+   const price=async id=>{
     const raw=await call('eth_call',[{to:'0x'+id.padStart(40,'0'),data:'0x'+index.toString(16).padStart(64,'0')},b.number]);
     check(/^0x[0-9a-f]{64}$/i.test(raw) && BigInt(raw)>0n && BigInt(raw)<2n**64n,'Invalid L1Read response');
-    return String(BigInt(raw)*10n**BigInt(12+d));
-  };
-  const [oracle,mark]=await Promise.all([price('807'),price('806')]);
-  const age=Date.now()-Number(BigInt(b.timestamp))*1000;
-  check(age>=-2000 && age<=15000,'Stale HyperEVM observation');
-  return {asset,index,block:b.number,scale:18,oracle,mark};
+    return BigInt(raw)*10n**BigInt(12+d);
+   };
+   const [oracle,mark]=await Promise.all([price('807'),price('806')]);
+   const verified=await call('eth_getBlockByNumber',[b.number,false]);
+   check(verified?.hash===b.hash&&verified.number===b.number,'L1Read block reorganized');
+   await checkChain(call,net);
+   const age=Date.now()-Number(BigInt(b.timestamp))*1000;
+   check(age>=-2000 && age<=15000,'Stale HyperEVM observation');
+   const distance=mark>oracle?mark-oracle:oracle-mark;
+   return {block:b.number,hash:b.hash,scale:18,oracle:String(oracle),mark:String(mark),withinBand:distance*100n<=oracle};
+  }catch(e){
+   if(attempt||/chain|reorganized|Invalid|Stale/i.test(e.message))throw e;
+  }
+ }
 }
 export async function writer(net,call){
   check(tokens[net.chainIdDec]?.infoURL,'Select HyperEVM');

@@ -3,7 +3,7 @@ import {crc32,deflateRawSync} from 'node:zlib';
 import solc from 'solc';
 import {validate,unzip,github,standard,defaults,foundry,fromStandard,pragmas,diagnostics} from '../contractforge-deploy/studio/project.js';
 import {orderAdapter,resolveArgs} from '../contractforge-deploy/studio/deployment.js';
-import {probe,tokens,blockPolicy} from '../contractforge-deploy/studio/networks.js';
+import {probe,tokens,blockPolicy,priceSnapshot} from '../contractforge-deploy/studio/networks.js';
 import {oz} from './studio-build.mjs';
 
 function zip(path,content,override={}){
@@ -86,3 +86,23 @@ for(const chainIdDec of [998,999]){
  }
 }
 console.log('PASS decimal conversions and HyperEVM gas class selection');
+
+for(const chainIdDec of [998,999]){
+ let attempts=0,delta=100n,orphan=false;
+ const id='0x'+chainIdDec.toString(16);
+ const rpc=async (method,[param,tag]=[])=>{
+  if(method==='eth_chainId')return id;
+  if(method==='eth_getBlockByNumber'){
+   if(param==='latest'&&++attempts===1)throw Error('RPC rejected eth_getBlockByNumber');
+   return {number:'0x15',hash:'0x'+(orphan&&param!=='latest'?'01':'02').repeat(32),timestamp:Math.floor(Date.now()/1000)};
+  }
+  assert.equal(method,'eth_call');assert.equal(tag,'0x15');
+  return '0x'+(param.to.endsWith('807')?10000n:10000n+delta).toString(16).padStart(64,'0');
+ };
+ const read=()=>priceSnapshot({chainIdDec},rpc,135,2);
+ assert.equal((await read()).withinBand,true);assert.equal(attempts,2);
+ delta=101n;assert.equal((await read()).withinBand,false);
+ delta=-101n;assert.equal((await read()).withinBand,false);
+ orphan=true;await assert.rejects(read(),/reorganized/);
+}
+console.log('PASS public HyperEVM preflight, temporary block error, 1% boundary and canonical read');
