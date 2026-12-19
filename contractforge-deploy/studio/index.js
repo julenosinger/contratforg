@@ -1,4 +1,6 @@
 import {journal,reserved,operation} from './operations.js';
+import {followAttempt,finalizedRecord} from './deployment.js';
+import {recoveryBuild,v4} from './recovery.js';
 import {mountWizard} from "./wizard.js";
 import {verified,limits,check,canonical,validate,unzip,github,balanca,openzeppelin,defaults,foundry,pragmas,standard,fromStandard,compile,diagnostics,artifacts} from './project.js';
 import {recoverAttempt,buildInfo,publicStore,deployPlan,manifest,importManifest,hashCode,address,checkChain,json,resolveArgs,inspectReceipt,identity,planCheck,orderAdapter} from './deployment.js';
@@ -270,6 +272,8 @@ function rpc(net){
 }
 const records=()=>saved('records').filter(r=>r.chainId===active().chainIdDec);
 function record(r){
+  const prior=records().find(x=>x.address.toLowerCase()===r.address.toLowerCase()&&x.transactionHash);
+  check(!prior||prior.transactionHash.toLowerCase()===r.transactionHash?.toLowerCase(),'Conflicting stored receipt');
   save('records',[r,...saved('records').filter(x=>x.chainId!==r.chainId||x.address!==r.address)]);
   renderRegistry();
 }
@@ -278,14 +282,49 @@ function renderRegistry(){
   const publicRows=records().map(({abi,...r})=>({...r,abiItems:abi.length}));
   registry.textContent=json({network:active().label,operations:journal(localStorage,active().chainIdDec),transactionsToResume:pending,attempts:store.list().filter(s=>s?.chainId===active().chainIdDec).map(({record,intent,...proof})=>proof),contracts:publicRows,local:lastLab?.records||[]});
 }
+let publicBuild,progress=()=>{},watching=false,watchEpoch=0;
+const lock=(key,fn)=>navigator.locks.request(key,fn);
+async function pinnedBuild(){
+ if(compiled?.pinned)return compiled;
+ if(!publicBuild)publicBuild=recoveryBuild().catch(e=>{publicBuild=null;throw e;});
+ return publicBuild;
+}
+async function watch(){
+ if(watching||busy||document.hidden||!initialized||!navigator.locks)return;
+ const net=active(),epoch=watchEpoch;
+ const current=()=>active()===net&&epoch===watchEpoch;
+ watching=true;
+ try{
+  const pending=store.list().filter(s=>s?.attemptId&&s.chainId===net.chainIdDec&&!s.final&&s.status!=='Rejected');
+  for(const s of pending){
+   if(!current()||busy)break;
+   try{
+    const p=s.intent.projectId===v4?await pinnedBuild():compiled;
+    if(!current()||!p||p.meta.projectId!==s.intent.projectId)continue;
+    const result=await followAttempt({call:rpc(net),net,store,artifacts:p.all,build:p.meta,active:current,lock,onRecord:record},s);
+    if(!current())break;
+    progress(s.intent,result.status,result.hash,result);
+    if(result.inclusion&&s.inclusion!==result.inclusion)refreshBalance();
+    if(!busy&&result.final&&status.textContent.includes('checking automatically'))
+      status.textContent=result.status+' · '+result.intent.contract+' · review the next step';
+   }catch(e){
+    if(current())progress(s.intent,'Recovery Required',s.hash,{reason:e.message});
+   }
+  }
+  if(pending.length&&current())renderRegistry();
+ }finally{watching=false;}
+}
+window.addEventListener('cf-network',()=>{watchEpoch++;});
+setInterval(()=>watch().catch(()=>{}),15000);
 async function deploy(){
   const call=checkWallet(),current=scope(),net=active(),p=ready(),plan=parsePlan(),draft=queue.value;
   const wallet=(await call('eth_accounts'))[0];check(wallet,'Connect wallet using the header');
   check(navigator.locks,'Web Locks is required to prevent competing submissions');
   await checkChain(call,net);
   remember();
+  try{
   const result=await deployPlan({
-    reserved:nonce=>reserved(localStorage,net.chainIdDec,wallet,nonce),steps:plan,artifacts:p.all,build:p.meta,net,wallet,call,store,onRecord:record,
+    known:records,onProgress:progress,reserved:nonce=>reserved(localStorage,net.chainIdDec,wallet,nonce),steps:plan,artifacts:p.all,build:p.meta,net,wallet,call,store,onRecord:record,
     active:()=>scope()===current && compiled===p && queue.value===draft,
     lock:(key,fn)=>navigator.locks.request(key,fn),
     confirm:async({step,args,gas,intent,nonce})=>{
@@ -305,13 +344,24 @@ async function deploy(){
         '\nExperimental. Review roles. Each deployment is independent and spends gas.');
     }
   });
-  renderRegistry();return 'Confirmed · '+Object.keys(result).join(', ');
+  renderRegistry();return 'Finalized · '+Object.keys(result).join(', ');
+  }catch(e){
+   // A failed read after submission must never trigger another signature.
+   const pending=store.list().find(s=>s?.chainId===net.chainIdDec&&s.intent?.projectId===p.meta.projectId&&
+    s.wallet===address(wallet)&&s.hash&&!s.final&&s.status!=='Rejected');
+   if(pending&&active()===net&&compiled===p){
+     const reason=pending.reason||e.message;
+     progress(pending.intent,pending.status,pending.hash,{reason});
+     return pending.status+' · '+reason+' · checking automatically, no resend';
+   }
+   throw e;
+  }finally{refreshBalance();setTimeout(()=>watch().catch(()=>{}),2000);}
 }
 async function recover(hash){
   const call=checkWallet(),net=active(),p=ready(),wallet=(await call('eth_accounts'))[0];
   return recoverAttempt({call,net,wallet,store,artifacts:p.all,build:p.meta,hash,
     lock:(key,fn)=>navigator.locks.request(key,fn),active:()=>active()===net && p===compiled,
-    onRecord:record,approve:s=>confirm(s.status+' on chain · nonce '+BigInt(s.nonce)+' · '+s.hash+' · allow a new attempt?')});
+    onRecord:r=>{record(r);refreshBalance();},approve:s=>confirm(s.status+' on chain · nonce '+BigInt(s.nonce)+' · '+s.hash+' · allow a new attempt?')});
 }
 function projectPage(p){
   const top=row(p);
@@ -553,7 +603,7 @@ function registryPage(p){
     const values=formValues(a);
     const id=await identity(p.meta,a,values,net.chainIdDec,transaction.from);
     const r=await inspectReceipt(call,net,a,id,h);
-    check(r && net===active() && compiled===p,'Receipt unavailable or context changed');record(r);
+    check(r && await finalizedRecord(call,net,r) && net===active() && compiled===p,'Finality unavailable or context changed');record(r);
   });
   button(manual,'Resolve interrupted submission',()=>recover(tx.value.trim()));
   const book=panel(p,'Order book adapter · read only');
@@ -599,12 +649,12 @@ function init(){
     tabs[key]=b;sections[key]=row(root,'studio-page');sections[key].hidden=true;
   }
   projectPage(sections.project);deployPage(sections.deploy);labPage(sections.lab);registryPage(sections.registry);
-  mountWizard(sections.wizard,{status,panel,openArea,row,field,note,button,output,active,rpc,ready,preset,lab,show,deploy,records,download,checkWallet,record,
+  progress=mountWizard(sections.wizard,{busy:()=>busy,store,pinnedBuild,status,panel,openArea,row,field,note,button,output,active,rpc,ready,preset,lab,show,deploy,records,download,checkWallet,record,
     tested:()=>!!cycleEvidence,pinned:()=>compiled?.pinned,plan:items=>{queue.value=json(items);}});
   title(sections.security,'Security Center');
   note(sections.security,'Executed outputs only. Review storage, estimated gas and privileged methods. AI feedback is separate in Auditor. A successful compile or simulation is not an audit.');
   security=output(sections.security);
-  initialized=true;network();configure();fileView('');show('project');
+  initialized=true;setTimeout(()=>watch().catch(()=>{}),500);network();configure();fileView('');show('project');
 }
 host.addEventListener('toggle',()=>{if(host.open)init();});
 window.addEventListener('cf-network',network);

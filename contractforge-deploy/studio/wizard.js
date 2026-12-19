@@ -1,6 +1,8 @@
+import {contracts,readCreation,v4,validHash} from './recovery.js';
+import {equal,attemptKey,finalizedRecord} from './deployment.js';
 import {operation} from './operations.js';
 import {check,canonical} from './project.js';
-import {address,creation,identity,inspectReceipt,verifyRuntime,checkChain,json,manifest,finality} from './deployment.js';
+import {address,creation,identity,inspectReceipt,verifyRuntime,checkChain,json,manifest} from './deployment.js';
 import {probe,tokens,blockPolicy,hyperRead} from './networks.js';
 
 export function units(text,decimals){
@@ -45,6 +47,132 @@ export function mountWizard(p,ui){
  const test=panel(p,'6–9 · Compile, test and simulate');
  const review=panel(p,'10–11 · Deploy and verify');
  const manage=panel(p,'12–14 · Configure, fund and export');
+ // Recovery is a read-only path. Hashes and public drafts never authorize a wallet call.
+ const resumeBox=panel(p,'Recover existing deployments · no signature');
+ p.insertBefore(resumeBox,setup);
+ note(resumeBox,'Apply the original network. Enter creation hashes only. For approvals, deposits and settings use Operation recovery.');
+ const hashes=['BalancaAMM','HedgeMandate'].map((name,i)=>field(resumeBox,'recover-'+i,name+' transaction hash'));
+ const rows=[note(p,''),note(p,'')];
+ for(const r of rows){p.insertBefore(r,setup);r.style.overflowWrap='anywhere';}
+ const result=note(resumeBox,'');
+ const onHashChange=()=>{cancelRecovery();reviewed=null;for(const r of rows)r.textContent='';};
+ const resumeKey=()=> 'cf:creations:v4:'+selected().chainIdDec;
+ let epoch=0,timer,restored=null;
+ function display(i,s){
+   const n=selected(),r=rows[i],hash=s.hash;
+   const fee=s.fee==null?'': ' · Fee '+ethers.utils.formatUnits(s.fee,n.gasDecimals||18)+' '+n.gasSymbol;
+   r.textContent=[i?'HedgeMandate':'BalancaAMM',s.status==='Recovery Required'?'Recovery required':s.status,
+    s.address||s.contractAddress,s.reason].filter(Boolean).join(' · ')+fee;
+   if(validHash(hash)){
+     const a=document.createElement('a');a.href=n.explorer+'/tx/'+hash;a.target='_blank';a.rel='noopener noreferrer';a.textContent=hash;
+     r.append(' · ',a);
+   }
+ }
+ function progressFor(intent,status,hash,state={}){
+   const i=contracts.indexOf(intent.contract);
+   if(i<0||intent.projectId!==v4||intent.chainId!==selected().chainIdDec)return;
+   const stored=ui.store.get(attemptKey(intent));
+   display(i,{...stored,...state,status,hash});
+   if(validHash(hash)&&(!hashes[i].value||equal(hashes[i].value,state.replacedHash)))hashes[i].value=hash;
+ }
+ function cancelRecovery(){
+   clearTimeout(timer);epoch++;restored=null;result.textContent='';
+ }
+ function restoreRecovery(){
+   cancelRecovery();
+   const n=selected(),params=new URLSearchParams(location.search);
+   const saved=JSON.parse(localStorage.getItem(resumeKey())||'null');
+   const linked=params.get('chain')===String(n.chainIdDec)&&validHash(params.get('amm'));
+   for(let i=0;i<2;i++){
+    const pending=ui.store.list().filter(x=>x?.chainId===n.chainIdDec&&x.intent?.contract===contracts[i]&&x.intent.projectId===v4&&x.status!=='Rejected');
+    const prior=pending.length===1?pending[0]:null;
+    const hash=linked?params.get(i?'hedge':'amm'):saved?.[i]||prior?.hash;
+    hashes[i].value=validHash(hash)?hash:'';
+    rows[i].textContent='';
+    if(validHash(hash))display(i,{hash,status:'Recheck required'});
+   }
+   if(hashes[0].value){
+    resumeBox.open=true;
+    if(saved&&saved.join()===hashes.map(x=>x.value).join()&&active()===n)schedule(1000);
+   }
+ }
+ function schedule(delay){
+   const id=epoch;
+   clearTimeout(timer);
+   timer=setTimeout(()=>{
+    if(id!==epoch)return;
+    if(document.hidden||p.hidden||ui.busy())return schedule(5000);
+    recoverPair(false).catch(e=>{if(id===epoch){result.textContent=e.message;schedule(30000);}});
+   },delay);
+ }
+ async function recoverPair(manual){
+   const n=requireNet(),call=rpc(n),ids=hashes.map(x=>x.value.trim());
+   check(validHash(ids[0])&&(!ids[1]||validHash(ids[1])),'Enter creation transaction hashes');
+   cancelRecovery();reviewed=null;const id=epoch,original=snapshot();
+   const same=()=>epoch===id&&n===selected()&&n===active();
+   if(manual)localStorage.setItem(resumeKey(),JSON.stringify(ids));
+   result.textContent='Checking pinned V4 build, receipts and canonical blocks…';
+   const project=await ui.pinnedBuild(),list=[];
+   for(const [i,hash] of ids.entries()){
+    if(!hash)break;
+    if(!same())return;
+    let item;
+    try{
+     item=await readCreation(call,n,project,i,hash,list[0]);
+     if(!same())return;
+     display(i,item);
+     if(!item.record){
+       if(item.status!=='Reverted')schedule(15000);
+       return result.textContent=item.status+' · '+item.reason;
+     }
+     const r=item.record;
+     const existing=ui.store.get(attemptKey(r));
+     if(existing?.attemptId&&!existing.retryAllowed){
+       check(BigInt(existing.nonce)===BigInt(item.nonce)&&(!existing.hash||equal(existing.hash,hash))&&
+         (!existing.simulated||existing.simulated===r.runtimeBytecodeHash),'Local attempt differs. Resolve the replacement in Registry.');
+     }
+     record(r);list.push(r);
+    }catch(e){
+     if(!same())return;
+     display(i,{hash,status:'Recovery Required',reason:e.message});
+     schedule(30000);return result.textContent='Automatic read retry in 30s · no transaction will be sent';
+    }
+   }
+   if(!same())return;
+   const args=list[0].constructorArguments;
+   const pair=await probe(call,n,args[0],args[1]);
+   const iface=new ethers.utils.Interface(list[0].abi);
+   const raw=await call('eth_call',[{to:list[0].address,data:iface.encodeFunctionData('hedgeMandate')},'latest']);
+   const bound=iface.decodeFunctionResult('hedgeMandate',raw)[0];
+   check(bound===ethers.constants.AddressZero||equal(bound,list[1]?.address),'AMM already bound to another mandate. Check registry.');
+   check(same()&&snapshot()===original,'Draft or network changed. Recheck before continuing.');
+   const patch=Object.fromEntries(['base','quote','owner','guardian','feed','verifier'].map((k,i)=>[k,args[i]]));
+   patch.goal=ethers.utils.formatUnits(args[6],pair.decimals);
+   patch.bound=ethers.utils.formatUnits(args[7],pair.decimals);
+   if(list[1])[,patch.dedicated,patch.observer]=list[1].constructorArguments;
+   for(const [k,v] of Object.entries(patch)){
+    const prior=values()[k];
+    if(prior)check(['goal','bound'].includes(k)?units(prior,pair.decimals)===units(v,pair.decimals):equal(prior,v),
+      'Saved draft differs at '+k+'. Review the draft before importing. No fields overwritten.');
+   }
+   for(const [k,v] of Object.entries(patch))if(!inputs[k].value)inputs[k].value=v;
+   verification={...pair,base:values().base,chain:n.chainIdDec};
+   reviewed=null;compiledId=project.meta.projectId;
+   restored={project,list,chain:n.chainIdDec};
+   refreshBalance();
+   result.textContent=list.length===2?'Both creations finalized · '+(bound===ethers.constants.AddressZero?'binding pending':'bound')+
+    '. Complete remaining public roles and limits in 4–5. Skip creation.':'AMM finalized. Attach the mandate hash if already submitted. Never sign a second creation for a pending deployment.';
+   return result.textContent;
+ }
+ for(const input of hashes)input.oninput=onHashChange;
+ button(resumeBox,'Recover creation hashes',async()=>{
+   try{return await recoverPair(true);}
+   catch(e){if(!timer)result.textContent=e.message;throw e;}
+ },true);
+ button(resumeBox,'Continue to 12–14',()=>{
+   check(restored?.list.length===2&&requireNet().chainIdDec===restored.chain,'Verify both creation hashes first');
+   go(manage);return 'Existing deployments · complete remaining roles and limits in 4–5 before configuring';
+ });
  const stages=[setup,limitsPanel,test,review,manage];
  const progress=note(p,'');
  progress.classList.add('wizard-feedback');
@@ -75,7 +203,7 @@ export function mountWizard(p,ui){
  const invalidate=()=>{reviewed=null;summary.textContent='';};
  function restore(){
   const n=selected(),t=tokens[n.chainIdDec],saved=JSON.parse(localStorage.getItem(key())||'{}');
-  verification=null;invalidate();summary.textContent='';
+  restoreRecovery();verification=null;invalidate();summary.textContent='';
   priceCheck.style.display=t.infoURL?'':'none';priceView.textContent='';
   for(const [k,f] of Object.entries(inputs))f.value=saved[k]||'';
   inputs.base.value=inputs.base.value||t.wrapped||t.whype||t.eurc||'';inputs.quote.value=t.usdc;
@@ -111,7 +239,7 @@ export function mountWizard(p,ui){
    activeNetwork=choice.value;renderNetBar();updateSideNet();
    if(account)await switchWalletNetwork();
   }
-  return n.label+' · review wallet chain before signing';
+  restoreRecovery();return n.label+' · review wallet chain before signing';
  });
  group(setup,'2 · Base asset and quote asset',{base:'Base ERC-20',quote:'USDC · registered address'});
  inputs.quote.readOnly=true;
@@ -149,7 +277,7 @@ export function mountWizard(p,ui){
  const summary=output(p);
  summary.setAttribute('aria-live','polite');
  function build(future=false){
-  const n=requireNet(),v=values(),p=ready();
+  const n=requireNet(),v=values(),p=restored?.project||ready();
   check(p.pinned && p.meta.projectId===compiledId,'Compile the pinned Balança build in this wizard');
   check(verification && verification.chain===n.chainIdDec && verification.base===v.base,'Validate this pair before building');
   const addresses=['base','quote',...Object.keys(roles)].map(k=>{
@@ -161,6 +289,11 @@ export function mountWizard(p,ui){
    catch(e){throw Error((risk[k]||k)+' · '+e.message);}
   };
   const args=[v.base,v.quote,v.owner,v.guardian,v.feed,v.verifier,u('goal'),u('bound')];
+  if(restored){
+   const prior=restored.list[0];
+   check(creation(p.all[code],args)===creation(p.all[code],prior.constructorArguments),'AMM creation fields changed. Recheck the original draft.');
+   if(restored.list[1])check(equal(v.dedicated,restored.list[1].constructorArguments[1])&&equal(v.observer,restored.list[1].constructorArguments[2]),'Mandate fields changed');
+  }
   const limits=['floor','ceiling','gross','skew','daily'].map(u),caps=['position','residual','margin','hedges'].map(u);
   const [low,high,gross,skew,daily]=limits.map(BigInt);
   check(low<=BigInt(args[6])&&BigInt(args[6])<=high&&high<=gross&&skew>0n&&daily>=BigInt(args[7])&&BigInt(args[7])>0n,'Review inventory and volume limits');
@@ -171,6 +304,8 @@ export function mountWizard(p,ui){
   return {n,p,v,u,expiry,limits,caps,plan:[{alias:'amm',contract:code,args},{alias:'hedge',contract:mandate,args:['$amm',v.dedicated,v.observer]}]};
  }
  button(test,'8–9 · Simulate and estimate',async()=>{
+   check(!restored||restored.list.length<2,'Both contracts already recovered. Continue to 12–14.');
+   if(restored){check(ui.pinned(),'Compile the same V4 build in step 6 to continue');restored.project=ready();}
    const s=snapshot();await validate();
    const {p,n,v,plan,limits,caps}=build(true),call=rpc(n);
    const policy=await blockPolicy(call,n,v.owner);
@@ -186,6 +321,8 @@ export function mountWizard(p,ui){
  });
  note(review,'Review the simulation below. The AMM and mandate require separate wallet confirmations. Resume after finality. No funds are deposited during creation.');
  button(review,'10 · Review and sign deployment / resume',async()=>{
+  check(!restored||restored.list.length<2,'Both creations finalized. Use 12–14.');
+  check(!hashes.some((f,i)=>f.value&&!records().some(x=>equal(x.transactionHash,f.value)&&x.contract===contracts[i])),'Resolve existing creation hashes before signing');
   const {p,plan,v}=build(true);
   check(reviewed===snapshot()&&ui.tested(),'Test this build and simulate the current draft first');
   check(address((await checkWallet()('eth_accounts'))[0])===address(v.owner),'Connect the owner wallet');
@@ -198,11 +335,13 @@ export function mountWizard(p,ui){
     const a=p.all[step.contract],args=[...step.args];
     if(step.alias==='hedge')args[0]=verified[0].address;
     const intent=await identity(p.meta,a,args,n.chainIdDec,v.owner);
-    const match=records().find(x=>x.deploymentId===intent.deploymentId&&x.chainId===n.chainIdDec);
+    const matches=records().filter(x=>x.initCodeHash===intent.initCodeHash&&equal(x.wallet,intent.wallet)&&x.chainId===n.chainIdDec);
+    check(matches.length===1,'Missing or ambiguous creation for '+step.alias);
+    const match=matches[0];
     check(match,'Verify or resume '+step.alias+' in the deployment plan');
     const r=await inspectReceipt(call,n,a,intent,match.transactionHash);
-    check(r&&await finality(call,n,r.deploymentBlock)==='Finalized','Waiting for finality');
-    check(active()===n&&p===ready(),'Context changed');record(r);verified.push(r);
+    check(r&&equal(r.address,match.address)&&r.runtimeBytecodeHash===match.runtimeBytecodeHash&&await finalizedRecord(call,n,r),'Waiting for finality');
+    check(active()===n&&p===(restored?.project||ready()),'Context changed');record(r);verified.push(r);
    }
    return verified;
  }
@@ -233,7 +372,7 @@ export function mountWizard(p,ui){
     }else tx={to:amm.address,data:new ethers.utils.Interface(amm.abi).encodeFunctionData('deposit',[token,amount])};
    }
    Object.assign(tx,{from:wallet,value:'0x0',chainId:ethers.utils.hexValue(n.chainIdDec)});
-   return operation({storage:localStorage,net:n,op,tx,call,context:checkContext,mode,
+   const message=await operation({storage:localStorage,net:n,op,tx,call,context:checkContext,mode,
     lock:(k,f)=>navigator.locks.request(k,f),
     approve:(text,nonce,prior)=>confirm((prior?.final?'Repeat a finalized operation? This creates a NEW transaction.':'Sign this operation?')+' Gas applies. Nonce '+BigInt(nonce)+'\n'+text),
     prepare:async()=>{
@@ -252,6 +391,8 @@ export function mountWizard(p,ui){
     const text=json({operation:op,network:n.label,gas,owner:wallet,amm:amm.address,token,amounts:v,tx});
     summary.textContent=text;return text;
    }});
+   if(/Included|Confirmed|Finalized|Reverted/.test(message))refreshBalance();
+   return message;
  }
  button(manage,'Check position and margin',async()=>{
    const [amm,h]=await verify(),net=requireNet(),call=rpc(net),iface=new ethers.utils.Interface(h.abi);
@@ -288,5 +429,7 @@ export function mountWizard(p,ui){
  });
  const sync=()=>{if(tokens[active().chainIdDec]&&selected()!==active()){choice.value=activeNetwork;restore();}};
  choice.value=tokens[active().chainIdDec]?activeNetwork:'elysium';
+ if(new URLSearchParams(location.search).get('chain')==='99801')choice.value='elysium';
  restore();window.addEventListener('cf-network',sync);
+ return progressFor;
 }

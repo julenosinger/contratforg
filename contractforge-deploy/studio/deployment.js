@@ -68,17 +68,19 @@ export async function inspectReceipt(call,net,artifact,intent,txHash,simHash){
   check(/^0x[0-9a-f]{64}$/i.test(txHash),'Invalid transaction hash');
   const r=await call('eth_getTransactionReceipt',[txHash]);
   if(!r)return null;
-  check(equal(r.transactionHash,txHash) && BigInt(r.status)===1n && r.contractAddress,'Creation reverted or receipt mismatch');
+  check(equal(r.transactionHash,txHash) && quantity(r.status) && BigInt(r.status)===1n && r.contractAddress && r.to===null && equal(r.from,intent.wallet) && word(r.blockHash) && quantity(r.blockNumber),'Creation reverted or receipt mismatch');
   const tx=await call('eth_getTransactionByHash',[txHash]);
-  check(tx && equal(tx.hash,txHash) && equal(tx.from,intent.wallet) && tx.to===null && BigInt(tx.value)===0n &&
+  check(tx && equal(tx.hash,txHash) && equal(tx.from,intent.wallet) && tx.to===null && quantity(tx.value) && BigInt(tx.value)===0n && quantity(tx.nonce) &&
+    (tx.chainId==null||BigInt(tx.chainId)===BigInt(net.chainIdDec)) &&
     equal(tx.blockHash,r.blockHash) && tx.blockNumber===r.blockNumber && hashCode(tx.input)===intent.initCodeHash &&
     equal(eth().getContractAddress({from:tx.from,nonce:tx.nonce}),r.contractAddress),'Transaction or constructor mismatch');
   const block=await call('eth_getBlockByNumber',[r.blockNumber,false]);
-  check(equal(block?.hash,r.blockHash),'Receipt is not on the canonical chain');
+  check(block?.number===r.blockNumber&&equal(block.hash,r.blockHash),'Receipt is not on the canonical chain');
   const runtime=await call('eth_getCode',[r.contractAddress,'latest']);
   const digest=verifyRuntime(artifact,runtime);
   check(!simHash || simHash===digest,'Runtime differs from simulated creation');
   await checkChain(call,net);
+  check(equal((await getBlock(call,r.blockNumber))?.hash,r.blockHash),'Reorg during runtime read');
   return registryEntry(intent,artifact,net,r,digest);
 }
 export async function importManifest(data,net,artifacts,build,call){
@@ -92,7 +94,7 @@ export async function importManifest(data,net,artifacts,build,call){
     check(a?.deployable,'Compile the original project before verifying');
     const intent=await identity(build,a,r.constructorArguments,r.chainId,r.wallet);
     const expected=await inspectReceipt(call,net,a,intent,r.transactionHash);
-    check(expected && canonical(expected)===canonical(r),'Manifest field or runtime mismatch');
+    check(expected && await finalizedRecord(call,net,expected) && canonical(expected)===canonical(r),'Manifest field or runtime mismatch');
     check(!list.some(e=>e.address===expected.address),'Duplicate contract');
     list.push(expected);
   }
@@ -134,28 +136,49 @@ function transition(store,key,s,status,updates={}){
  if(s.status!==status)next.history=[...s.history,{status,at:next.changedAt,hash:next.hash||null}];
  store.put(key,next);return next;
 }
-export async function finality(call,net,height){
- if(net.chainIdDec===31337 && net.label==='Local Testnet')return 'Finalized';
- for(const [tag,state] of [['finalized','Finalized'],['safe','Confirmed']]){
+const quantity=x=>typeof x==='string'&&/^0x[0-9a-f]+$/i.test(x);
+const word=x=>typeof x==='string'&&/^0x[0-9a-f]{64}$/i.test(x);
+export async function finalityReport(call,net,height){
+ if(net.chainIdDec===31337 && net.label==='Local Testnet')return {status:'Finalized',reason:'Local test only'};
+ const notes=[];
+ for(const [tag,status] of [['finalized','Finalized'],['safe','Confirmed']]){
    try{
     const b=await getBlock(call,tag);
-    if(b?.hash && BigInt(b.number)>=BigInt(height) && equal((await getBlock(call,b.number))?.hash,b.hash))return state;
-   }catch{ /* lack of a network finality signal cannot release a nonce */ }
+    check(quantity(b?.number)&&word(b.hash),'Missing head');
+    const canonical=await getBlock(call,b.number);
+    check(canonical?.number===b.number&&equal(canonical.hash,b.hash),'Inconsistent head');
+    notes.push(tag+' #'+BigInt(b.number)+(BigInt(b.number)<BigInt(height)?' behind inclusion':''));
+    if(BigInt(b.number)>=BigInt(height))return {status,reason:notes.join(' · ')};
+   }catch{notes.push(tag+' unavailable or inconsistent');}
  }
- return 'Included';
+ return {status:'Included',reason:notes.join(' · ')};
 }
-async function reconcile({store,call,net,artifact,intent,active},snapshot,hash){
+export async function finality(call,net,height){return (await finalityReport(call,net,height)).status;}
+export async function finalizedRecord(call,net,r){
+ const level=await finality(call,net,r.deploymentBlock);
+ await checkChain(call,net);
+ const block=await getBlock(call,eth().hexValue(r.deploymentBlock));
+ return level==='Finalized'&&equal(block?.hash,r.blockHash);
+}
+export function paidFee(r){
+ return quantity(r.gasUsed)&&quantity(r.effectiveGasPrice)?String(BigInt(r.gasUsed)*BigInt(r.effectiveGasPrice)):null;
+}
+async function reconcile({store,call,net,artifact,intent,active,publicRead=false},snapshot,hash){
+ const verifyContext=async()=>{
+   if(!publicRead)return contextCheck(call,net,intent.wallet,active);
+   await checkChain(call,net);check(active(),'Network changed during public read');
+ };
  const key=attemptKey(intent);
  let state=store.get(key);
  check(state && canonical(state)===canonical(snapshot) && canonical(state.intent)===canonical(intent),'Attempt changed');
- await contextCheck(call,net,intent.wallet,active);
+ await verifyContext();
  const put=(status,fields)=>state=transition(store,key,state,status,fields);
  const hold=msg=>{put('Recovery Required',{reason:msg,final:false,retryAllowed:false});throw Error(msg);};
  if(!state.attemptId){
    // Legacy hashes can prove inclusion, never release an unbound attempt.
    if(state.hash && equal(state.hash,hash)){
     const record=await inspectReceipt(call,net,artifact,intent,hash,state.simulated);
-    check(record&&await finality(call,net,record.deploymentBlock)==='Finalized','Legacy transaction is pending');return {record,status:'Finalized'};
+    check(record&&await finalizedRecord(call,net,record),'Legacy transaction is pending');return {record,status:'Finalized'};
    }
    throw Error('Legacy attempt lacks a verifiable nonce. Do not resend.');
  }
@@ -172,12 +195,15 @@ async function reconcile({store,call,net,artifact,intent,active},snapshot,hash){
   check(equal(state.hash,hash),'Transaction not found');
   return state;
  }
- check(equal(tx.hash,hash)&&equal(tx.from,intent.wallet)&&BigInt(tx.nonce)===BigInt(state.nonce)&&
+ check(equal(tx.hash,hash)&&equal(tx.from,intent.wallet)&&quantity(tx.nonce)&&BigInt(tx.nonce)===BigInt(state.nonce)&&
    (tx.chainId==null||BigInt(tx.chainId)===BigInt(intent.chainId)),'Not this attempt or nonce');
  const replaced=state.hash&&!equal(hash,state.hash);
+ if(!quantity(tx.value)||typeof tx.input!=='string'||!/^0x([0-9a-f]{2})*$/i.test(tx.input)||tx.to===undefined)
+   return hold('Incomplete RPC creation fields. Recheck without signing.');
  const creationMatches=tx.to===null && hashCode(tx.input)===intent.initCodeHash && BigInt(tx.value)===0n;
- const cancellation=equal(tx.to,intent.wallet)&&tx.input==='0x'&&BigInt(tx.value)===0n;
- check(creationMatches||cancellation,'Other replacement needs manual review');
+ const cancellation=(replaced||!state.hash||state.replacedHash)&&equal(tx.to,intent.wallet)&&tx.input==='0x'&&BigInt(tx.value)===0n;
+ if(!creationMatches&&!cancellation)return hold(replaced?'Other replacement needs manual review':
+   'Creation data inconsistent · check destination, value and init hash. No replacement established.');
  if(tx.blockNumber!=null)check(BigInt(tx.blockNumber)>BigInt(state.referenceBlock),'Receipt predates submission');
  const r=await call('eth_getTransactionReceipt',[hash]);
  if(!r){
@@ -186,13 +212,12 @@ async function reconcile({store,call,net,artifact,intent,active},snapshot,hash){
    return state;
  }
  check(equal(r.transactionHash,hash)&&equal(r.blockHash,tx.blockHash)&&tx.blockNumber===r.blockNumber&&
-    equal(r.from,state.wallet)&&BigInt(r.blockNumber)>BigInt(state.referenceBlock),'Stale or unrelated receipt');
+    quantity(r.status)&&word(r.blockHash)&&equal(r.from,state.wallet)&&BigInt(r.blockNumber)>BigInt(state.referenceBlock),'Stale or unrelated receipt');
  const b=await getBlock(call,r.blockNumber);
  if(!equal(b?.hash,r.blockHash)||BigInt(b.timestamp)<BigInt(state.referenceTime))return hold('Noncanonical inclusion');
  if(state.inclusion&&!equal(state.inclusion,r.blockHash)&&state.status!=='Recovery Required')return hold('Inclusion changed. Recheck before recovery.');
  if(replaced||cancellation)put('Replaced',{replacedHash:state.hash||null,hash});
- put('Included',{hash,final:false,retryAllowed:false,inclusion:r.blockHash,includedAt:r.blockNumber,reason:null});
- const level=await finality(call,net,r.blockNumber);
+ const {status:level,reason}=await finalityReport(call,net,r.blockNumber);
  const reverted=BigInt(r.status)===0n;
  check(reverted || BigInt(r.status)===1n,'Receipt has no outcome');
  let record;
@@ -200,9 +225,10 @@ async function reconcile({store,call,net,artifact,intent,active},snapshot,hash){
    record=await inspectReceipt(call,net,artifact,intent,hash,state.simulated);
    if(!record || !equal(record.blockHash,r.blockHash))return hold('Receipt changed during runtime verification');
  }
- await contextCheck(call,net,intent.wallet,active);
+ await verifyContext();
  if(!equal((await getBlock(call,r.blockNumber))?.hash,r.blockHash))return hold('Reorg during verification');
- if(level!=='Included')put('Confirmed');
+ put(level==='Finalized'?'Confirmed':level,{hash,final:false,retryAllowed:false,inclusion:r.blockHash,
+   includedAt:r.blockNumber,reason,fee:paidFee(r),contractAddress:record?.address??null});
  if(level==='Finalized'){
   if(reverted||cancellation)put(reverted?'Reverted':'Replaced',{final:true,retryAllowed:false});
   else put('Finalized',{record,final:true});
@@ -231,7 +257,7 @@ export async function recoverAttempt({call,net,wallet,store,lock,artifacts,build
   return next.status;
  });
 }
-export async function deployPlan({steps,artifacts,build,net,call,wallet,store,confirm,onRecord,lock,active,reserved=()=>false}){
+export async function deployPlan({steps,artifacts,build,net,call,wallet,store,confirm,onRecord,lock,active,reserved=()=>false,known=()=>[],onProgress=()=>{}}){
  planCheck(steps,artifacts);
  const refs=Object.create(null);
  const context=()=>contextCheck(call,net,wallet,active);
@@ -243,6 +269,16 @@ export async function deployPlan({steps,artifacts,build,net,call,wallet,store,co
   await lock(walletKey(intent),async()=>{
    await context();
    let state=store.get(key);
+   const found=known().filter(x=>x.chainId===intent.chainId&&equal(x.wallet,intent.wallet)&&equal(x.initCodeHash,intent.initCodeHash));
+   if(found.length){
+    check(!state?.attemptId||state.retryAllowed||equal(state.hash,found[0].transactionHash),'Resolve local nonce conflict before continuing');
+    check(found.length===1,'Multiple matching creations. Review registry.');
+    const r=await inspectReceipt(call,net,artifact,intent,found[0].transactionHash,state?.simulated);
+    check(r&&equal(r.address,found[0].address)&&r.runtimeBytecodeHash===found[0].runtimeBytecodeHash&&
+      await finalizedRecord(call,net,r),'Existing creation requires recovery. Do not resend.');
+    await context();
+    refs[step.alias]=r.address;await onRecord(r);return;
+   }
    if(state)check(canonical(state.intent)===canonical(intent),'Another identity owns this creation');
    if(state?.retryAllowed && state.status!=='Rejected'){
     check(state.final&&['Reverted','Replaced'].includes(state.status)&&equal((await getBlock(call,state.includedAt))?.hash,state.inclusion)
@@ -266,12 +302,18 @@ export async function deployPlan({steps,artifacts,build,net,call,wallet,store,co
       initCodeHash:intent.initCodeHash,nonce,createdAt:now,referenceBlock:b.number,referenceHash:b.hash,referenceTime:b.timestamp,
       status:'Recovery Required',simulated,history:[{status:'Awaiting wallet',at:now}],previous:state?[...(state.previous||[]),evidenceOf(state)]:[]};
     store.put(key,state);
+    onProgress(intent,'Awaiting signature');
     let hash;
     try{hash=await call('eth_sendTransaction',[{...tx,nonce}]);}
-    catch(e){if(Number(e.code)===4001)transition(store,key,state,'Rejected',{retryAllowed:true});throw e;}
-    state=transition(store,key,state,'Submitted',{hash});
+    catch(e){
+      if(Number(e.code)===4001)transition(store,key,state,'Rejected',{retryAllowed:true});
+      onProgress(intent,Number(e.code)===4001?'Rejected':'Recovery Required');
+      throw e;
+    }
+    state=transition(store,key,state,'Submitted',{hash});onProgress(intent,'Submitted',hash);
    }
    const next=await reconcile({store,call,net,artifact,intent,active},state,state.hash);
+   onProgress(intent,next.status,next.hash);
    check(next.status==='Finalized'&&next.record,next.status+' · '+(next.hash||'unknown transaction')+' · resume after finality');
    refs[step.alias]=next.record.address;await onRecord(next.record);
   });
@@ -306,4 +348,21 @@ export async function discoverHash(call,state){
  }
  const b=await call('eth_getBlockByNumber',['0x'+low.toString(16),true]);
  return b?.transactions?.find(t=>equal(t.from,state.wallet)&&BigInt(t.nonce)===BigInt(state.nonce))?.hash||null;
+}
+
+// Resume the persisted intent under the original nonce lock. Public RPC only.
+// No account impersonation, send path or permission to reopen a failed attempt.
+export async function followAttempt({store,call,net,artifacts,build,active,lock,onRecord},id){
+ return lock(walletKey(id),async()=>{
+  const state=store.get(attemptKey(id));
+  check(state?.attemptId===id.attemptId&&state.chainId===net.chainIdDec&&active(),'Stale recovery');
+  if(state.final||state.status==='Rejected')return state;
+  const artifact=artifacts[state.intent.contract];
+  const intent=await identity(build,artifact,state.intent.constructorArguments,net.chainIdDec,state.wallet);
+  let hash=state.hash;
+  if(hash&&!await call('eth_getTransactionByHash',[hash]))hash=await discoverHash(call,state).catch(()=>null)||hash;
+  const result=await reconcile({store,call,net,artifact,intent,active,publicRead:true},state,hash);
+  if(active()&&result.status==='Finalized')await onRecord(result.record);
+  return result;
+ });
 }
