@@ -155,7 +155,7 @@ async function compileProject(){
   check(!out.errors?.some(e=>e.severity==='error'),'Compilation failed. See file diagnostics.');
   const all=artifacts(out),meta=await buildInfo(input,compiler);
   check(serial===before,'Project changed');
-  const pinned=meta.projectId==='251343c262c74b1384ac1567ac9af702e58b256c1cf69ffd6b3b0fba861ddd14';
+  const pinned=meta.projectId==='efcfe2e4f5f9589e6ba399f12fb674d53fc30c8477075cea0cb5259bce07ade3';
   compiled={all,meta,input,compiler,pinned,lines};
   const names=Object.values(all).filter(a=>!a.file.startsWith('@openzeppelin/'));
   options(contracts,names.map(a=>[a.id,a.id+(a.deployable?'':' · abstract / interface')]));
@@ -317,6 +317,10 @@ function projectPage(p){
   const top=row(p);
   button(top,'Load Balança · PropAMM',preset,true);
   button(top,'Open deployment wizard',()=>openArea('wizard'));
+  button(top,'Load Balança v3',async()=>{
+    load({files:await verified('balanca-v3.json','d03c9ef919404c0b9ecf3a741b02e44d8ec4a20e0344b3cdf3d6168bae117fec'),settings:defaults(),version:'0.8.30',revision:'Balança 4af78134'});
+    return compileProject();
+  });
   button(top,'Load Balança v2',async()=>{
     load({files:await verified('balanca-v2.json','943c66f25280a3e9e85db4ee5f6285530b686e5a0b1adfb1db6a45a9bc1fabff'),settings:defaults(),version:'0.8.30',revision:'Balança 9aaba131'});
     return compileProject();

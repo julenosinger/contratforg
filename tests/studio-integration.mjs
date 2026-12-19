@@ -86,6 +86,11 @@ try{
  assert.deepEqual(await deployPlan(opts),refs);
  assert.equal(sends,2);
  const data=manifest([...rows.values()]);
+ assert.equal(data.contracts[1].positionMaxAge,300);
+ assert.equal(data.contracts[1].protocolRevision,trusted.revision);
+ assert.equal(data.contracts[1].version,4);
+ const tampered=structuredClone(data);tampered.contracts[1].positionMaxAge=600;
+ await assert.rejects(()=>importManifest(tampered,net,all,trusted.info,call));
  assert.equal((await importManifest(data,net,all,trusted.info,call)).length,2);
  for(const [key,value] of [['runtimeBytecodeHash','0x00'],['abi',[]],['chainId',999],['sourceHash','bad'],['compilerVersion','0.8.24'],['address',wallet],['blockHash','0x00'],['constructorArguments',[]]]){
   const bad=structuredClone(data);bad.contracts[0][key]=value;
@@ -103,6 +108,7 @@ try{
   const b=await call('eth_getBlockByNumber',['latest',false]);
   const block={tag:b.number,height:Number(BigInt(b.number)),hash:b.hash,time:Number(BigInt(b.timestamp))*1000,chain:31337};
   const verified=await reader.verify(data,c,call,pin,block);
+  await assert.rejects(()=>reader.verify(tampered,c,call,pin,block));
   const state=await reader.inspect(verified,block,call);
   assert.equal(state.paused,true);assert.equal(state.base.tracked,0n);
   await assert.rejects(()=>reader.prepare(verified,block,true,'100',wallet),/Paused/);
@@ -125,6 +131,15 @@ try{
    await send(refs.hedge,hedge,'setRisk',[amount,amount,1,amount]);
    await send(refs.hedge,hedge,'configure',[operator,Math.floor(block.time/1000)+3600,amount]);
    await send(refs.amm,market,'bindMandate',[refs.hedge]);
+   const readGuard=async name=>hedge.decodeFunctionResult(name,await call('eth_call',[{to:refs.hedge,data:hedge.encodeFunctionData(name)},'latest']))[0];
+   assert.equal(await readGuard('marginFresh'),false);
+   const pair=await readGuard('marketId');
+   const stamp=Number(BigInt((await call('eth_getBlockByNumber',['latest',false])).timestamp));
+   const sample=[dedicated,pair,1,0,1000000,stamp-1,ethers.utils.id('local info')];
+   await send(refs.hedge,hedge,'attestPosition',[sample],guardian);
+   await send(refs.hedge,hedge,'reconcilePosition',[sample[6],[...sample.slice(0,5),stamp,ethers.utils.id('local native')]],observer);
+   assert.equal(await readGuard('positionFresh'),true);
+   console.log('PASS bound initial absolute position and two independent signers');
    await send(refs.amm,market,'resume');
    await send(base,token,'approve',[refs.amm,amount]);
    const tx={from:wallet,to:refs.amm,data:market.encodeFunctionData('deposit',[base,BigInt(amount)/2n]),value:'0x0',chainId:'0x7a69'};

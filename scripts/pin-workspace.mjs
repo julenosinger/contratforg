@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {resolve,relative} from 'node:path';
 import assert from 'node:assert/strict';
 const upstream=resolve(process.argv[2]), dest=resolve('contractforge-deploy/studio');
-const commit='4af7813430bcc9413463030f21e81d4b379d7a01';
+const commit='23623ce7edf5c54ebf2587c28bdf163dfdbbb2ba';
 const git=(...args)=>execFileSync('git',['-C',upstream,...args],{encoding:'utf8'}).trim();
 assert.equal(git('rev-parse','HEAD'),commit);
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');

@@ -17,18 +17,18 @@ const risk={goal:'Inventory target',bound:'Max swap',floor:'Inventory floor',cei
 const help={
  base:'Reserve asset. WHYPE uses 18 decimals. Arc defaults to EURC with 6 decimals. Validate before use.',quote:'Registered USDC token, 6 decimals. Do not use the native balance.',
  owner:'Deploys, funds and withdraws reserves. Controls limits, roles and resumption.',
- guardian:'Can pause the market and witness hedge evidence. Cannot withdraw capital.',
+ guardian:'Pauses the market and witnesses the first Hyperliquid account observation. Cannot withdraw capital.',
  feed:'Publishes observations for pricing and liquidity.',verifier:'Independently attests a reference price and time.',
  backup:'Participates in recovery of treasury control while paused.',
  dedicated:'Separate account for hedge execution. Only this account signs its orders.',
- observer:'Records witnessed fills, fees, funding and margin. Cannot self-attest.',
+ observer:'Confirms position and margin from a separate L1Read observation. Records witnessed fills, fees and funding.',
  operator:'Proposes risk-reducing hedges within the authorized limits and expiry.',
  goal:'Desired base reserves. Inventory deviation is measured from this target.',
  bound:'Largest single swap in base tokens.',floor:'Minimum base reserves after a swap or withdrawal.',
  ceiling:'Maximum base reserves, including deposits.',gross:'Absolute base exposure before any hedge credit.',
  skew:'Maximum distance from target after a swap.',daily:'Total swap size allowed per UTC day.',
  position:'Maximum absolute reported hedge position in base tokens.',
- residual:'Absolute reserves plus signed reported position. Above this limit, swaps must reduce risk.',
+ residual:'Gross reserves plus the fresh signed position. Outside this limit each swap must reduce the absolute residual.',
  margin:'Minimum free margin in USDC. Deficits restrict new risk.',
  hedges:'Sum of proposed hedge sizes per UTC day, in base tokens.',cap:'Largest single hedge request, in base tokens.',
  expiry:'Last authorization boundary in UTC, e.g. 2027-04-01T00:00:00Z.',
@@ -207,7 +207,8 @@ export function mountWizard(p,ui){
    return verified;
  }
  button(review,'11 · Verify both contracts',async()=>{const result=await verify();go(manage);summary.textContent=json(result.map(r=>[r.address,r.runtimeBytecodeHash]));return 'Two finalized creations verified';});
- note(manage,'12 · Apply the limits and mandate while paused, in menu order. Binding permanently connects this AMM to its hedge mandate. Resume after reviewing the roles. 13 · Approve exact amounts, then deposit separately. Every operation requires a wallet confirmation.');
+ note(manage,'12 · Apply the limits and mandate while paused, in menu order. Binding permanently connects this AMM to its hedge mandate. Export the bound manifest and open Risk in Balança. Witness and reconciler must confirm the dedicated account, even if flat. 13 · Resume and fund each reserve separately. Every operation requires a wallet confirmation.');
+ note(manage,'Position and free margin expire together 5 minutes after the first reading. Renew in Risk before trading. Liquidations and external trades require a new pair of observations. A fill cannot renew this window.');
  const ops=field(manage,'wiz-operation','Operation',['Set guardians','Inventory limits','Hedge limits','Bind hedge mandate','Authorize operator','Resume market','Approve base','Deposit base','Approve USDC','Deposit USDC','Pause market']);
  async function action(mode){
    const draft=snapshot(),op=ops.value,{v,n,limits,caps,u,expiry}=build(op==='Authorize operator');
@@ -252,6 +253,19 @@ export function mountWizard(p,ui){
     summary.textContent=text;return text;
    }});
  }
+ button(manage,'Check position and margin',async()=>{
+   const [amm,h]=await verify(),net=requireNet(),call=rpc(net),iface=new ethers.utils.Interface(h.abi);
+   const b=await call('eth_getBlockByNumber',['latest',false]);
+   const read=async method=>iface.decodeFunctionResult(method,await call('eth_call',[{to:h.address,data:iface.encodeFunctionData(method)},b.number]))[0];
+   const [user,market,position,margin,at,age,fresh,aligned,active]=await Promise.all(['account','marketId','position','margin','positionAt','MAX_AGE','marginFresh','nativeAligned','active'].map(read));
+   check(net===requireNet()&&(await call('eth_getBlockByNumber',[b.number,false])).hash===b.hash,'Refresh after a network or block change');
+   const valid=fresh&&aligned&&Date.now()<=Number(at.add(age))*1000;
+   summary.textContent=json({network:net.label,block:b.number,amm:amm.address,mandate:h.address,account:user,market,
+     lastPosition:ethers.utils.formatUnits(position,verification.decimals),freeMarginUSD:ethers.utils.formatUnits(margin,6),
+     expiresUTC:at.isZero()?null:new Date(Number(at.add(age))*1000).toISOString(),active,validAtRead:valid,
+     source:tokens[net.chainIdDec]?.whype?'Dual observations and native HyperEVM check':'Dual attestations · compare with independent exchange evidence in Balança'});
+   return valid?'Current at the displayed block. Check the price band before trading.':'No current protection. Reconcile in Balança Risk.';
+ });
  const tail=row(manage);
  note(manage,'Check receipt first. Repeat requires a finalized result and a fresh signature. For missing or replaced hashes open Operation recovery in the registry.');
  button(tail,'Simulate operation / check receipt',()=>action('check'));

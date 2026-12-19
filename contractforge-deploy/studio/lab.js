@@ -75,6 +75,14 @@ export class Scenario {
     await run('amm','setLimits',['0',String(100n*unit),String(100n*unit),String(50n*unit),String(200n*unit)]);
     await run('hedge','setRisk',[String(50n*unit),String(50n*unit),'1',String(50n*unit)]);
     await run('amm','bindMandate',['$hedge']);
+    const [market]=await run('hedge','marketId');
+    const at=BigInt(this.lab.timestamp);
+    const first=[dedicated,market,1,0,1000,String(at-1n),u().id('lab exchange observation')];
+    const second=[dedicated,market,1,0,1000,String(at),u().id('lab independent observation')];
+    await run('hedge','attestPosition',[first],1);
+    await run('hedge','reconcilePosition',[first[6],second],1,true);
+    await run('hedge','reconcilePosition',[first[6],second],6);
+    check((await run('hedge','marginFresh'))[0],'Missing initial position check');
     await run('amm','resume');
     for(const [token,n] of [['base',50n*unit],['usd',20000000000n]]){
       await run(token,'approve',['$amm',String(n)]);

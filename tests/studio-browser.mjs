@@ -108,6 +108,7 @@ try{
     assert.equal(await page.locator('#cf-wiz-owner').inputValue(),'0x12');
     assert.equal(await page.locator('#cf-wiz-goal').inputValue(),'50.0001');
     assert.equal(await page.locator('#cf-wiz-operation option',{hasText:'Bind hedge mandate'}).count(),1);
+    assert.equal(await page.getByRole('button',{name:'Check position and margin',includeHidden:true}).count(),1);
     await click('Operation recovery');
     assert.equal(new URL(page.url()).pathname,'/contract-registry');
   }

@@ -50,7 +50,10 @@ export async function identity(build,artifact,args,chainId,wallet){
   return {...intent,deploymentId:await sha(canonical(intent))};
 }
 export function registryEntry(intent,artifact,network,receipt,runtimeBytecodeHash){
-  return {...intent,contractName:artifact.name,version:1,network:network.label,
+  const protocol=intent.projectId==='efcfe2e4f5f9589e6ba399f12fb674d53fc30c8477075cea0cb5259bce07ade3'
+    ?{version:4,protocolRevision:'23623ce7edf5c54ebf2587c28bdf163dfdbbb2ba',...(artifact.name==='HedgeMandate'?{positionMaxAge:300}:{})}
+    :{version:1};
+  return {...intent,contractName:artifact.name,...protocol,network:network.label,
     environment:network.isMainnet?'mainnet':'testnet',address:address(receipt.contractAddress),
     abi:artifact.abi,runtimeBytecodeHash,transactionHash:receipt.transactionHash,
     deploymentBlock:Number(BigInt(receipt.blockNumber)),blockHash:receipt.blockHash,
