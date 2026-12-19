@@ -1,5 +1,5 @@
 import {limits,check,canonical,validate,unzip,github,balanca,openzeppelin,defaults,foundry,pragmas,standard,fromStandard,compile,diagnostics,artifacts} from './project.js';
-import {buildInfo,publicStore,deployPlan,manifest,importManifest,hashCode,address,checkChain,json,inspectReceipt,identity,planCheck,orderAdapter} from './deployment.js';
+import {buildInfo,publicStore,deployPlan,manifest,importManifest,hashCode,address,checkChain,json,resolveArgs,inspectReceipt,identity,planCheck,orderAdapter} from './deployment.js';
 import {pins} from './pins.js';
 
 const host=document.querySelector('#workspace'), root=document.querySelector('#studio');
@@ -50,6 +50,7 @@ const active=()=>NETWORKS[activeNetwork];
 const scope=()=>activeNetwork;
 const store=publicStore(localStorage);
 let files={},revision='',compiled=null,extra={},serial=0,worker,lastLab=null,oz,initialized=false;
+let labMethod,labAlias,callFields,actor,expected,cycleEvidence;
 let status,tabs,sections,netLabel,editor,paths,origin,versions,sourceFile,form,settings,results,info,diagnostic,
   contracts,args,alias,steps,queue,registry,labLog,security,history,sequence,labCount,funding,slotAlias,slotNumber;
 function show(key){
@@ -61,7 +62,7 @@ function show(key){
 }
 function invalidate(clearPlan=true){
   ++serial;compiled=null;worker?.terminate();worker=null;lastLab=null;
-  labLog.textContent='';diagnostic.textContent='Compile to refresh diagnostics and bytecode.';
+  clearLocal();labLog.textContent='';diagnostic.textContent='Compile to refresh diagnostics and bytecode.';
   info.textContent='';args.replaceChildren();options(contracts,[]);
   if(clearPlan){steps=[];queue.value='[]';}
 }
@@ -167,16 +168,19 @@ function formArgs(){
   if(!a.deployable)note(args,'No creation bytecode. ReserveVault is inherited by BalancaAMM. Interfaces and abstract contracts cannot be deployed separately.');
 }
 function parsePlan(){const plan=JSON.parse(queue.value);planCheck(plan,ready().all);return plan;}
-function appendStep(){
-  const a=ready().all[contracts.value];check(a?.deployable,'Select a deployable contract');
+function formValues(a){
   const inputs=a.abi.find(x=>x.type==='constructor')?.inputs||[];
-  const values=[...args.querySelectorAll('input')].map((f,i)=>{
+  return [...args.querySelectorAll('input')].map((f,i)=>{
     const v=f.value.trim(),type=inputs[i].type;
     check(v || type==='string','Fill every constructor argument');
     if(type==='bool'){check(['true','false'].includes(v),'Use true or false');return v==='true';}
     if(type.includes('[')||type.startsWith('tuple'))return JSON.parse(v);
     return v;
   });
+}
+function appendStep(){
+  const a=ready().all[contracts.value];check(a?.deployable,'Select a deployable contract');
+  const values=formValues(a);
   const next=[...JSON.parse(queue.value),{alias:alias.value.trim(),contract:a.id,args:values}];
   planCheck(next,compiled.all);steps=next;queue.value=json(steps);
   if(compiled.pinned && a.name==='BalancaAMM'){contracts.value='HedgeMandate.sol:HedgeMandate';formArgs();}
@@ -187,7 +191,7 @@ function review(){
   const {meta,all,lines,input}=compiled;
   const report={build:meta,compilerDiagnostics:lines,dependencies:Object.keys(input.sources).filter(path=>path.startsWith('@')),
     checks:'Compiler estimates and ABI inventory only. Permissions require manual review. AI has not audited this build.',
-    localIntegration:lastLab?.output?.result||'Not executed for this build',
+    localIntegration:cycleEvidence||'Not executed for this build',
     nativeTools:'Foundry and Slither run outside this browser. See the branch security report.',
     contracts:Object.values(all).filter(a=>!a.file.startsWith('@')).map(a=>({
       contract:a.id,mutableMethods:a.abi.filter(x=>x.type==='function'&&['nonpayable','payable'].includes(x.stateMutability)).map(x=>x.name),
@@ -200,7 +204,7 @@ async function lab(op){
   const {all,pinned}=ready();
   if(op==='demo')check(pinned,'Load the pinned Balança project to run the demo.');
   const starting=['demo','deploy'].includes(op);
-  if(starting){worker?.terminate();worker=new Worker('/studio/lab-worker.js',{type:'module'});lastLab=null;}
+  if(starting){clearLocal();worker?.terminate();worker=new Worker('/studio/lab-worker.js',{type:'module'});lastLab=null;}
   const w=worker;check(w,'Start a local deployment first');
   const data={op,artifacts:starting?all:undefined,steps:op==='deploy'?parsePlan():undefined,
     count:Number(labCount.value),balance:funding.value,sequence:op==='run'?JSON.parse(sequence.value):undefined,
@@ -212,7 +216,14 @@ async function lab(op){
   });
   check(w===worker,'Project changed');
   check(!result.error,result.error);
-  lastLab=result;labLog.textContent=json(result);review();renderRegistry();
+  lastLab=result;
+  if(starting){
+    options(labAlias,result.records.map(r=>[r.alias,r.alias+' · '+r.contract]));
+    if(result.records.some(r=>r.alias==='amm'))labAlias.value='amm';
+    localMethods();
+    if(op==='demo')cycleEvidence=result.output.result;
+  }
+  labLog.textContent=json(result);review();renderRegistry();
   return result.output?.result||'Local EVM · '+op+' completed';
 }
 
@@ -391,6 +402,64 @@ function deployPage(p){
   button(adapters,'Check CoreWriter code',async()=>{const net=active();const data=await writer(net,rpc(net));check(active()===net,'Network changed');result.textContent=json(data);});
   note(adapters,'HyperEVM reads only. Elysium EL1Read and ElysiumCoreWriter have no approved ABI in this revision. No action is sent to HyperCore.');
 }
+// Only encode functions present on the selected local instance. No provider or wallet.
+function clearLocal(){
+  cycleEvidence=null;lastLab=null;
+  options(labAlias,[]);options(labMethod,[]);callFields.replaceChildren();
+}
+function localInterface(){
+  const instance=lastLab?.records.find(x=>x.alias===labAlias.value);
+  check(instance,'Deploy locally first');
+  return new ethers.utils.Interface(ready().all[instance.contract].abi);
+}
+function localMethods(){
+  const abi=localInterface();
+  options(labMethod,Object.keys(abi.functions).sort());
+  localFields();
+}
+function localFields(){
+  callFields.replaceChildren();
+  if(!labMethod.value)return;
+  const fn=localInterface().getFunction(labMethod.value);
+  let index=0;
+  const render=param=>{
+    if(param.baseType==='tuple'){
+      const children=param.components.map(render);
+      return ()=>children.map(read=>read());
+    }
+    const input=field(callFields,'param'+index++, (param.name||'Argument')+' · '+param.type,param.type==='bool'?['true','false']:'text');
+    input.placeholder=param.baseType==='array'?'JSON array':param.type==='address'?'0x… or $alias':'exact value';
+    return ()=>{
+      const value=input.value.trim();
+      check(value || param.type==='string','Complete the ABI parameters');
+      return param.type==='bool'?value==='true':param.baseType==='array'?JSON.parse(value):value;
+    };
+  };
+  const readers=fn.inputs.map(render);
+  callFields.read=()=>readers.map(read=>read());
+}
+function localCallBuilder(p){
+  const box=panel(p,'Build a local call from the ABI');
+  note(box,'Run a local deployment first. All values are in atomic units. Use the actor index from the accounts list. Only Run sequence executes these calls in the local EVM.');
+  const controls=row(box,'field-grid');
+  labAlias=field(controls,'localAlias','Instance',[]);labAlias.onchange=localMethods;
+  labMethod=field(controls,'method','Function',[]);labMethod.onchange=localFields;
+  actor=field(controls,'actor','Actor index','number','0');
+  expected=field(controls,'expect','Expected result',['success','revert']);
+  callFields=row(box,'field-grid');
+  const bar=row(box);
+  button(bar,'Clear sequence',()=>{sequence.value='[]';});
+  button(bar,'Append local call',()=>{
+    const abi=localInterface(),fn=abi.getFunction(labMethod.value),values=callFields.read();
+    const list=JSON.parse(sequence.value),index=Number(actor.value);
+    check(Array.isArray(list)&&list.length<100,'Maximum 100 calls');
+    check(actor.value!=='' && Number.isInteger(index)&&lastLab.accounts[index],'Choose an existing local actor');
+    const refs=Object.fromEntries(lastLab.records.map(x=>[x.alias,x.address]));
+    abi.encodeFunctionData(fn,resolveArgs(values,refs));
+    sequence.value=json([...list,{alias:labAlias.value,method:labMethod.value,args:values,actor:index,expectRevert:expected.value==='revert'}]);
+    return 'Added '+fn.name+' to the local sequence';
+  });
+}
 function labPage(p){
   title(p,'Local Test Lab');
   note(p,'Disposable accounts · chain 31337 · no wallet or RPC. The Balança demo loads two mock tokens, the AMM and its hedge mandate. It tests custody, role separation, swap, replay, reentrancy and a simulated hedge report.');
@@ -399,12 +468,14 @@ function labPage(p){
   button(controls,'Deploy current plan locally',()=>lab('deploy'));
   const grid=row(p,'field-grid');
   labCount=field(grid,'count','Local accounts','number','9');funding=field(grid,'fund','Native units / account','text','100');
+  localCallBuilder(p);
   sequence=field(p,'calls','Calls · zero-based actor · JSON array','area',json([{alias:'amm',method:'exposure',args:[],actor:0}]));
   const run=row(p);
   for(const [op,label] of [['run','Run sequence'],['snapshot','Snapshot'],['revert','Revert to snapshot']])button(run,label,()=>lab(op));
   const inspect=row(p,'field-grid');
   slotAlias=field(inspect,'instance','Alias','text','amm');slotNumber=field(inspect,'slot','Storage slot','text','0');
   button(p,'Inspect storage & balances',()=>lab('inspect'));
+  note(p,'Optional Anvil fork · in a local checkout run npm run test:studio:fork from tests/. It uses Elysium Testnet state on an isolated chain.');
   labLog=output(p);
 }
 
@@ -413,9 +484,16 @@ function registryPage(p){
   note(p,'Records and transaction history are local to this browser. Compile the exact project before importing a manifest. Public exports include only verified creations from the selected network and build.');
   const controls=row(p);
   button(controls,'Refresh records',renderRegistry);
+  const market=field(p,'marketFilter','Market address · optional, export one AMM and its mandate');
   button(controls,'Export manifest',async()=>{
     const p=ready(),net=active();
-    const list=records().filter(r=>r.projectId===p.meta.projectId && r.transactionHash && r.verificationStatus==='receipt-and-runtime');
+    let list=records().filter(r=>r.projectId===p.meta.projectId && r.transactionHash && r.verificationStatus==='receipt-and-runtime');
+    if(market.value.trim()){
+      const selected=address(market.value.trim());
+      list=list.filter(r=>r.contractName==='BalancaAMM'&&r.address===selected ||
+        r.contractName==='HedgeMandate'&&address(r.constructorArguments[0])===selected);
+      check(list.some(r=>r.contractName==='BalancaAMM'),'Unknown AMM for this build');
+    }
     check(list.length,'No verified deployments for this build');
     const data=manifest(list);await importManifest(data,net,p.all,p.meta,rpc(net));
     check(active()===net && compiled===p,'Context changed');download('deployment-manifest.json',data);
@@ -443,7 +521,7 @@ function registryPage(p){
   button(manual,'Verify creation with constructor form',async()=>{
     const p=ready(),net=active(),call=rpc(net),a=p.all[contracts.value],h=tx.value.trim();
     const transaction=await call('eth_getTransactionByHash',[h]);check(transaction,'Unknown transaction');
-    const values=[...args.querySelectorAll('input')].map(el=>el.value.trim());
+    const values=formValues(a);
     const id=await identity(p.meta,a,values,net.chainIdDec,transaction.from);
     const r=await inspectReceipt(call,net,a,id,h);
     check(r && net===active() && compiled===p,'Receipt unavailable or context changed');record(r);
@@ -460,7 +538,8 @@ function registryPage(p){
       'function settlements(uint256) view returns (uint256,uint256,uint256,uint256)','function BOOK_VERSION() view returns(uint256)']);
     const read=async (name,a)=>i.decodeFunctionResult(name,await call('eth_call',[{to,data:i.encodeFunctionData(name,a)},tag]));
     if(v==='mixed-v2')check((await read('BOOK_VERSION',[]))[0].eq(2),'Not v2');
-    const r=orderAdapter(v,await read('orders',[id]),v==='mixed-v2'?await read('settlements',[id]):null);
+    const timestamp=v==='mixed-v2'?(await call('eth_getBlockByNumber',[tag,false])).timestamp:null;
+    const r=orderAdapter(v,await read('orders',[id]),v==='mixed-v2'?await read('settlements',[id]):null,timestamp);
     check(net===active(),'Network changed');preview.textContent=json(r);
   });
   registry=output(p);

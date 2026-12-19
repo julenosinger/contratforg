@@ -159,7 +159,7 @@ export function standard(files,settings,oz){
   const maps=settings.remappings||[];
   check(maps.length<=32 && Array.isArray(maps),'Invalid remappings');
   for(const rule of maps)check(/^[\w./@-]+=[\w./@-]+$/.test(rule) && !rule.includes('..') &&
-    !rule.startsWith('@openzeppelin/') && !rule.startsWith('@=') && !rule.startsWith('@openzeppelin='),'Unsafe remapping: '+rule);
+    !rule.startsWith('@openzeppelin/') && !'@openzeppelin/'.startsWith(rule.split('=')[0]),'Unsafe remapping: '+rule);
   check(Number.isInteger(settings.optimizer?.runs) && settings.optimizer.runs>=0 && settings.optimizer.runs<=10000000,'Invalid optimizer runs');
   for(const [path,content] of Object.entries(input))if(path.endsWith('.sol'))sources[path]={content};
   check(Object.keys(sources).length,'Add a Solidity file first');

@@ -81,6 +81,7 @@ export async function inspectReceipt(call,net,artifact,intent,txHash,simHash){
 export async function importManifest(data,net,artifacts,build,call){
   check(data.schema==='contractforge.deployment/v1' && Array.isArray(data.contracts) &&
     data.contracts.length>0 && data.contracts.length<=32,'Invalid manifest');
+  check(Object.keys(data).sort().join(',')==='contracts,schema','Unexpected manifest fields');
   const list=[];
   for(const r of data.contracts){
     check(r.chainId===net.chainIdDec && r.environment===(net.isMainnet?'mainnet':'testnet'),'Manifest network mismatch');
@@ -162,14 +163,16 @@ export async function deployPlan({steps,artifacts,build,net,call,wallet,store,co
   return refs;
 }
 // Read-only adapters. Existing escrows keep their address, balances and original ABI.
-export function orderAdapter(version,tuple,settlement){
+export function orderAdapter(version,tuple,settlement,timestamp){
   check(['stable-v1','mixed-v1','mixed-v2'].includes(version),'Unknown order book');
   const [maker,remaining,price,enabled]=tuple;
   const row={version,maker,remainingA:String(remaining),priceB1e6:String(price),
     active:version==='stable-v1'?Boolean(enabled):BigInt(remaining)>0n};
   if(version==='mixed-v2'){
     const [total,paid,fees,expiry]=settlement;
-    Object.assign(row,{totalA:String(total),paidB:String(paid),feesB:String(fees),expiry:String(expiry)});
+    const expired=timestamp==null?null:BigInt(expiry)<=BigInt(timestamp);
+    Object.assign(row,{totalA:String(total),paidB:String(paid),feesB:String(fees),expiry:String(expiry),expired});
+    if(row.active)row.active=expired===null?null:!expired;
   }
   return row;
 }

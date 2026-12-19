@@ -39,7 +39,17 @@ try{
  await click('Run Balança cycle');
  assert.match(await state.textContent(),/snapshot passed/);
  await click('Run sequence');await click('Inspect storage & balances');
+ await page.getByText('Build a local call from the ABI',{exact:true}).click();
+ await page.locator('#cf-method').selectOption({label:'observe((uint128,uint128,uint128,uint64,uint16,uint16,uint16,int16))'});
+ assert.equal(await page.locator('[id^="cf-param"]').count(),8);
+ await page.locator('#cf-localAlias').selectOption('hedge');
+ await page.locator('#cf-method').selectOption('configure(address,uint64,uint128)');
+ assert.equal(await page.locator('[id^="cf-param"]').count(),3);
+ await page.locator('#cf-method').selectOption('position()');
+ await click('Clear sequence');await click('Append local call');await click('Run sequence');
+ assert.match(await page.locator('#studio pre:visible').textContent(),/1000000000000000000/);
  await click('Security Center');
+ assert.match(await page.locator('#studio pre:visible').textContent(),/snapshot passed/);
  assert.match(await page.locator('#studio pre:visible').textContent(),/storage/);
  for(const width of [1280,390]){
   await page.setViewportSize({width,height:900});await click('Project');

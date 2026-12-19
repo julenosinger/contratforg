@@ -4,28 +4,51 @@ import {createRequire} from 'node:module';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {ethers} from 'ethers';
+import {tokens} from '../contractforge-deploy/studio/networks.js';
+import {createServer} from 'node:net';
 import {build} from './studio-build.mjs';
 import {creation,deployPlan,manifest,importManifest,publicStore,verifyRuntime} from '../contractforge-deploy/studio/deployment.js';
 const {all,trusted}=await build();
 const net={label:'Local Testnet',chainIdDec:31337,isMainnet:false,explorer:'http://localhost'};
-const port=18973;
-const node=spawn('anvil',['--host','127.0.0.1','--port',String(port),'--silent','--chain-id','31337'],{stdio:'ignore'});
+const fork=process.argv.includes('--fork-elysium-testnet');
+const sourceBlock=37081156;
+const probe=createServer();
+await new Promise(ok=>probe.listen(0,'127.0.0.1',ok));
+const {port}=probe.address();
+await new Promise(ok=>probe.close(ok));
+const flags=fork?['--fork-url','https://testnet-rpc.elysium.kinetiq.xyz','--fork-block-number',String(sourceBlock),'--no-storage-caching']:[];
+const node=spawn('anvil',['--host','127.0.0.1','--port',String(port),'--silent','--chain-id','31337',...flags],{stdio:['ignore','ignore','inherit']});
 let id=0;
 async function call(method,params=[]){
- const response=await fetch('http://127.0.0.1:'+port,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({method,id:++id,jsonrpc:'2.0',params})});
+ for(let i=0;i<120;i++){
+  const result=await localRequest(method,params);
+  if(method!=='eth_getTransactionReceipt'||result)return result;
+  await new Promise(ok=>setTimeout(ok,100));
+ }
+ throw Error('Timed out waiting for local receipt');
+}
+async function localRequest(method,params){
+ const response=await fetch('http://127.0.0.1:'+port,{redirect:'error',signal:AbortSignal.timeout(60000),method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({method,id:++id,jsonrpc:'2.0',params})});
  const result=await response.json();
  if(result.error)throw Error(result.error.message);
  return result.result;
 }
 try{
- for(let i=0;i<50;i++){try{await call('eth_chainId');break;}catch{await new Promise(resolve=>setTimeout(resolve,100));}}
+ for(let i=0;i<450;i++){assert.equal(node.exitCode,null);try{await call('eth_chainId');break;}catch{await new Promise(resolve=>setTimeout(resolve,100));}}
+ assert.equal(node.exitCode,null);
  assert.match(await call('web3_clientVersion'),/anvil/i);
+ assert.equal(BigInt(await call('eth_chainId')),31337n);
+ if(fork)assert.equal(Number(BigInt(await call('eth_blockNumber'))),sourceBlock);
  const [wallet,guardian,reporter,verifier,dedicated,observer]=await call('eth_accounts');
  async function mock(decimals){
   const hash=await call('eth_sendTransaction',[{from:wallet,data:creation(all['Mock.sol:Mock'],[decimals])}]);
   return (await call('eth_getTransactionReceipt',[hash])).contractAddress;
  }
- const base=await mock(18),usd=await mock(6);
+ const base=fork?tokens[99801].wrapped:await mock(18),usd=fork?tokens[99801].usdc:await mock(6);
+ if(fork){
+  for(const [to,d] of [[base,18n],[usd,6n]])assert.equal(BigInt(await call('eth_call',[{to,data:'0x313ce567'},'latest'])),d);
+  console.log('PASS isolated Elysium Testnet fork, block',sourceBlock,'WHYPE 18, USDC 6, local chain 31337');
+ }
  const steps=[{alias:'amm',contract:'BalancaAMM.sol:BalancaAMM',args:[base,usd,wallet,guardian,reporter,verifier,'50000000000000000000','5000000000000000000']},
    {alias:'hedge',contract:'HedgeMandate.sol:HedgeMandate',args:['$amm',dedicated,observer]}];
  const memory={getItem(k){return this[k]??null;},setItem(k,v){this[k]=v;}};
@@ -63,13 +86,40 @@ try{
   const block={tag:b.number,height:Number(BigInt(b.number)),hash:b.hash,time:Number(BigInt(b.timestamp))*1000,chain:31337};
   const verified=await reader.verify(data,c,call,pin,block);
   const state=await reader.inspect(verified,block,call);
-  assert.equal(state.paused,true);assert.equal(state.base.actual,0n);
+  assert.equal(state.paused,true);assert.equal(state.base.tracked,0n);
   await assert.rejects(()=>reader.prepare(verified,block,true,'100',wallet),/Paused/);
   for(const [k,v] of [['compilerHash','fake'],['abi',[]],['address',wallet],['chainId',999],['runtimeBytecodeHash','0x00'],['network','other'],['transactionHash','0x00']]){
     const bad=structuredClone(data);bad.contracts[0][k]=v;
     await assert.rejects(()=>reader.verify(bad,c,call,pin,block));
   }
   await assert.rejects(()=>reader.verify(data,c,divergent,pin,block));
+  if(!fork){
+   // Local tokens only. Exercise the same payload that the read-only panel offers to copy.
+   const unit='1000000000000000000',amount='50000000000000000000';
+   const token=new ethers.utils.Interface(all['Mock.sol:Mock'].abi);
+   const market=verified.BalancaAMM.iface;
+   async function send(to,abi,method,args=[],from=wallet){
+    const tx=await call('eth_sendTransaction',[{to,from,data:abi.encodeFunctionData(method,args)}]);
+    assert.equal(BigInt((await call('eth_getTransactionReceipt',[tx])).status),1n);
+   }
+   await send(refs.amm,market,'resume');
+   await send(base,token,'approve',[refs.amm,amount]);
+   await send(refs.amm,market,'deposit',[base,amount]);
+   await send(usd,token,'approve',[refs.amm,'1000000000']);
+   const time=Number(BigInt((await call('eth_getBlockByNumber',['latest',false])).timestamp));
+   await send(refs.amm,market,'attest',[100000000,time],verifier);
+   await send(refs.amm,market,'observe',[[100000000,100000000,amount,time,10,4,2,-1]],reporter);
+   const head=await call('eth_getBlockByNumber',['latest',false]);
+   const at={...block,tag:head.number,height:Number(BigInt(head.number)),hash:head.hash,time:Number(BigInt(head.timestamp))*1000};
+   const fresh=await reader.verify(data,c,call,pin,at);
+   const next=await reader.inspect(fresh,at,call);
+   assert.equal(next.base.actual,BigInt(amount));assert.ok(next.recentEvents.some(e=>e.name==='Capital'));
+   const quote=await reader.prepare(fresh,at,true,unit,wallet);
+   assert.equal(quote.minOutput,BigInt(unit));assert.equal(quote.to,refs.amm);
+   const result=await call('eth_call',[{from:wallet,to:quote.to,data:quote.data,value:quote.value},at.tag]);
+   assert.ok(result.startsWith('0x'));
+   console.log('PASS Balança unsigned swap calldata simulated on Anvil, reserves and Capital event');
+  }
   console.log('PASS independent Balança manifest reader and live local reserve inspection');
  }
  console.log('PASS local Anvil · interrupted receipt, resumed, repeated plan without sending twice',JSON.stringify({sends,refs,transactions:data.contracts.map(x=>x.transactionHash)}));

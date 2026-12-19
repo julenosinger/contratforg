@@ -28,6 +28,9 @@ const out=JSON.parse(solc.compile(JSON.stringify(input)));
 assert.ok(out.contracts['src/Main.sol'].Main.evm.bytecode.object);
 assert.equal(input.settings.evmVersion,'paris');assert.equal(input.settings.viaIR,true);
 assert.match(solc.version(),/^0\.8\.24/);
+assert.throws(()=>standard(files,{...defaults(),remappings:['@open=src/']},oz));
+assert.equal(orderAdapter('mixed-v2',['maker',1,2],[3,5,1,100],100).active,false);
+assert.equal(orderAdapter('mixed-v2',['maker',1,2],[3,5,1,100],99).active,true);
 assert.equal((await unzip(zip('src/Main.sol',main)))['src/Main.sol'],main);
 for(const path of ['../a.sol','/a.sol','a/../../a.sol','C:\\a.sol','a%2fb.sol','@foo/a.sol','a/./b.sol','__proto__/a.sol','x//a.sol']){
  assert.throws(()=>validate([[path,main]]));
