@@ -28,7 +28,7 @@ const help={
  ceiling:'Maximum base reserves, including deposits.',gross:'Absolute base exposure before any hedge credit.',
  skew:'Maximum distance from target after a swap.',daily:'Total swap size allowed per UTC day.',
  position:'Maximum absolute reported hedge position in base tokens.',
- residual:'Gross reserves plus the fresh signed position. Outside this limit each swap must reduce the absolute residual.',
+ residual:'Gross reserves plus the signed reported position while both observations remain current. Outside this limit each swap must reduce the absolute residual.',
  margin:'Minimum free margin in USDC. Deficits restrict new risk.',
  hedges:'Sum of proposed hedge sizes per UTC day, in base tokens.',cap:'Largest single hedge request, in base tokens.',
  expiry:'Last authorization boundary in UTC, e.g. 2027-04-01T00:00:00Z.',
