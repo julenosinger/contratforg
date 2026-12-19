@@ -31,7 +31,8 @@ export async function onRequest({request}){
   const url=new URL(request.url),q=url.searchParams;
   if(request.headers.get('Origin') && request.headers.get('Origin')!==url.origin)return fail(403,'Cross-origin request');
   if(request.headers.get('Sec-Fetch-Site')==='cross-site')return fail(403,'Cross-site request');
-  const opts={redirect:'error',credentials:'omit',signal:AbortSignal.timeout(15000),
+  // Workers support manual redirects. No headers or credentials are copied from the client.
+  const opts={redirect:'manual',signal:AbortSignal.timeout(15000),
     headers:{Accept:'application/json','User-Agent':'ContractForge-ReadOnly'}};
   let target;
   if(request.method==='GET'){
@@ -52,11 +53,15 @@ export async function onRequest({request}){
       }catch{return fail(400,'Malformed RPC request');}
     }
   }else return fail(405,'Unsupported method');
+  let stage='fetch';
   try{
     const upstream=await fetch(target,opts);
+    if(upstream.status>=300 && upstream.status<400)return fail(502,'Upstream redirect refused');
     if(!upstream.ok)return fail(upstream.status,'Public provider unavailable');
+    stage='size';
     const body=await read(upstream.body,4194304);
+    stage='json';
     JSON.parse(body);
     return new Response(body,{headers});
-  }catch{return fail(502,'Public provider error or size limit');}
+  }catch{return fail(502,'Public provider error · '+stage);}
 }

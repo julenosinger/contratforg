@@ -67,7 +67,7 @@ function invalidate(clearPlan=true){
 }
 function network(){
   if(!initialized)return;
-  const n=active();netLabel.textContent=n.label+' · '+n.chainIdDec+' · '+n.gasSymbol+(n.isMainnet?' · REAL FUNDS':' · TEST');
+  const n=active();netLabel.textContent='Experimental workspace · unaudited · '+n.label+' · '+n.chainIdDec+' · '+n.gasSymbol+(n.isMainnet?' · REAL FUNDS':' · TEST');
   serial++;steps=[];queue.value='[]';formArgs();renderRegistry();
   status.textContent='Network selected · Review token addresses and constructor arguments.';
 }
