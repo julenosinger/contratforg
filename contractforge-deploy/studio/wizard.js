@@ -111,8 +111,10 @@ export function mountWizard(p,ui){
    cancelRecovery();reviewed=null;const id=epoch,original=snapshot();
    const same=()=>epoch===id&&n===selected()&&n===active();
    if(manual)localStorage.setItem(resumeKey(),JSON.stringify(ids));
+   for(const row of rows)row.textContent='';
    result.textContent='Checking pinned V4 build, receipts and canonical blocks…';
    const project=await ui.pinnedBuild(),list=[];
+   if(!same())return;
    for(const [i,hash] of ids.entries()){
     if(!hash)break;
     if(!same())return;
@@ -131,7 +133,7 @@ export function mountWizard(p,ui){
        check(BigInt(existing.nonce)===BigInt(item.nonce)&&(!existing.hash||equal(existing.hash,hash))&&
          (!existing.simulated||existing.simulated===r.runtimeBytecodeHash),'Local attempt differs. Resolve the replacement in Registry.');
      }
-     record(r);list.push(r);
+     record(r);list.push(r);refreshBalance();
     }catch(e){
      if(!same())return;
      display(i,{hash,status:'Recovery Required',reason:e.message});

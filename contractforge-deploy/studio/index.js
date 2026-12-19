@@ -289,6 +289,25 @@ async function pinnedBuild(){
  if(!publicBuild)publicBuild=recoveryBuild().catch(e=>{publicBuild=null;throw e;});
  return publicBuild;
 }
+// Balance refresh is independent from permission to repeat an operation.
+const refreshed=new Set();
+async function refreshIncluded(net,current){
+ if(!account||!current())return;
+ const owner=account.toLowerCase(),call=rpc(net);
+ const rows=journal(localStorage,net.chainIdDec).filter(s=>!s.final&&s.hash&&
+    s.tx.from.toLowerCase()===owner&&!refreshed.has(net.chainIdDec+':'+s.hash));
+ if(!rows.length)return;
+ await checkChain(call,net);
+ for(const s of rows.slice(0,4)){
+   if(!current()||account?.toLowerCase()!==owner)return;
+   const r=await call('eth_getTransactionReceipt',[s.hash]);
+   if(!r||r.transactionHash!==s.hash||r.from?.toLowerCase()!==owner||!['0x0','0x1'].includes(r.status))continue;
+   const b=await call('eth_getBlockByNumber',[r.blockNumber,false]);
+   if(current()&&account?.toLowerCase()===owner&&b?.hash&&b.hash===r.blockHash){
+     await refreshBalance();refreshed.add(net.chainIdDec+':'+s.hash);
+   }
+ }
+}
 async function watch(){
  if(watching||busy||document.hidden||!initialized||!navigator.locks)return;
  const net=active(),epoch=watchEpoch;
@@ -312,6 +331,7 @@ async function watch(){
    }
   }
   if(pending.length&&current())renderRegistry();
+  await refreshIncluded(net,current);
  }finally{watching=false;}
 }
 window.addEventListener('cf-network',()=>{watchEpoch++;});
@@ -635,7 +655,7 @@ function registryPage(p){
     check(s,'Select a saved operation on this network');
     const result=await operation({storage:localStorage,mode:'recover',net,op:s.op,tx:s.tx,hint:replacement.value,
       call:checkWallet(),context:()=>check(active()===net,'Network changed'),lock:(k,f)=>navigator.locks.request(k,f)});
-    renderRegistry();list();return result;
+    renderRegistry();list();refreshBalance();return result;
   });
   registry=output(p);
 }
