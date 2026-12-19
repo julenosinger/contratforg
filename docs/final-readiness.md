@@ -4,8 +4,8 @@
 
 ## Origem e acesso
 
-- A base é `565dc8f71ce92face5eddb7ba6c0307cdc3ca15d`. O [commit funcional](https://github.com/julenosinger/contratforg/commit/807073a6a1d41822f59ef69ffb07850fdc4d9278) pertence à branch isolada `feature/final-deployment-readiness`. As referências `main` e `feature/live-propamm-integration` permaneceram iguais.
-- [Workspace](https://99649154.contractv4.pages.dev/solidity-workspace), [PropAMM Builder](https://99649154.contractv4.pages.dev/propamm-builder), [Deployment Wizard](https://99649154.contractv4.pages.dev/deployment-wizard) e [Contract Registry](https://99649154.contractv4.pages.dev/contract-registry) compartilham a mesma sessão do editor. Os atalhos de Swap, o assistente de modelos e as 23 redes continuam disponíveis.
+- A base é `565dc8f71ce92face5eddb7ba6c0307cdc3ca15d`. O [commit funcional inicial](https://github.com/julenosinger/contratforg/commit/807073a6a1d41822f59ef69ffb07850fdc4d9278) pertence à branch isolada `feature/final-deployment-readiness`. As referências `main` e `feature/live-propamm-integration` permaneceram iguais.
+- [Workspace](https://1e6b13da.contractv4.pages.dev/solidity-workspace), [PropAMM Builder](https://1e6b13da.contractv4.pages.dev/propamm-builder), [Deployment Wizard](https://1e6b13da.contractv4.pages.dev/deployment-wizard) e [Contract Registry](https://1e6b13da.contractv4.pages.dev/contract-registry) compartilham a mesma sessão do editor. O [diagnóstico de preços](https://github.com/julenosinger/contratforg/commit/81524b877c717a69530c4992b3221aa89b9b448b) usa somente leituras. Os atalhos de Swap, o assistente de modelos e as 23 redes continuam disponíveis.
 - O [Balança](https://balanca-propamm-integration-preview.julenosinger.workers.dev/) valida a identidade da compilação e o vínculo AMM–mandato. Consulte o [procedimento operacional do Balança](https://github.com/julenosinger/BalancaProtocol/blob/feature/final-deployment-readiness/READINESS.md).
 
 ## Caminho de validação
