@@ -80,6 +80,15 @@ contract Erc20Test is Base {
         require(t.pendingOwner() == address(0), "cleared");
         vm.prank(b); vm.expectRevert(bytes("not pending owner")); t.acceptOwnership();
     }
+    function testRenounceCancelsAnOutstandingOffer() public {
+        IERC20 t = _new();
+        t.transferOwnership(b);
+        require(t.pendingOwner() == b, "offer recorded");
+        t.renounceOwnership();
+        require(t.pendingOwner() == address(0), "renounce must clear pending owner");
+        vm.prank(b); vm.expectRevert(bytes("not pending owner")); t.acceptOwnership();
+        require(t.owner() == address(0), "renounce must be irreversible");
+    }
     function testRenounceOwnershipFixesTheSupply() public {
         IERC20 t = _new();
         t.mint(a, 100);
