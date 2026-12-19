@@ -1,0 +1,719 @@
+{
+  "date": "2026-12-19",
+  "description": "Development evidence only. All creation transactions and addresses below are local to ephemeral chains. Public token observations were read-only. This file is not a deployment manifest.",
+  "base": "9dc80ad55ae63f88f5ebb93fc4956a76f5526960",
+  "contractForge": "71cfd70b4c0dd4fad136ecd67afc111753791ad0",
+  "upstream": "b51fb87113ed13d7b7dcb60736928090258f3d67",
+  "balancaReader": "2b6f53719d6533bd2c023fb80f26ef45874732df",
+  "creationBytecode": [
+    {
+      "contract": "BalancaAMM",
+      "size": 12703,
+      "keccak256": "0x90c0b584ed1197fbbda8b74014a32a212e89fe1dd3e3dcd5689036b9045d4f37"
+    },
+    {
+      "contract": "ReserveVault",
+      "size": 0,
+      "keccak256": "0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470"
+    },
+    {
+      "contract": "HedgeMandate",
+      "size": 3300,
+      "keccak256": "0xc6fd002eb3f37e5d48f2cc471d2a7d1010583f4c87a0242bba0041ac7b4962c7"
+    },
+    {
+      "contract": "Mock",
+      "size": 3775,
+      "keccak256": "0x1602520c74689bda0020b1157a6ede6a1ad585c41e4248c65b1eed8a21e4e91b"
+    }
+  ],
+  "localBrowserEVM": {
+    "info": {
+      "sourceHash": "ae2cc474c6c6d7df5fb533278eda2c7e5729417aa0b1da8ac67ac92d1435c7f9",
+      "settingsHash": "4f9f3b02af79a44ecf1d8c2e5b20bed2e666709dcc2972d3663f9072916e4581",
+      "compilerVersion": "0.8.30+commit.73712a01",
+      "compilerHash": "81475c98b6d2094a821fd9d7b6278556d8095ccc23e0b8a1029b1c08a89cd4b2",
+      "projectId": "9d0ff05705bb20fae812eed3e1e6051e03f501ce4d5b5ef7a45afd676c278691"
+    },
+    "result": {
+      "result": "Local swap, custody, reentrancy rejection, replay rejection, hedge report and snapshot passed",
+      "slot": {
+        "slot": 0,
+        "value": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "nativeBalance": "0"
+      }
+    },
+    "records": [
+      {
+        "environment": "local",
+        "chainId": 31337,
+        "alias": "base",
+        "address": "0x3817e247023b4f489352758397040b1fd33b300a",
+        "contract": "Mock.sol:Mock",
+        "constructorArguments": [
+          18
+        ],
+        "runtimeBytecodeHash": "0x91cf4bd0ea36aaaeee6cbc685fe1807b3cd2148a7023f99ccc28ae3db797d7ec",
+        "block": "2",
+        "gas": "578592"
+      },
+      {
+        "environment": "local",
+        "chainId": 31337,
+        "alias": "usd",
+        "address": "0x7c661d3291474375653344732fc67ea90908a9c0",
+        "contract": "Mock.sol:Mock",
+        "constructorArguments": [
+          6
+        ],
+        "runtimeBytecodeHash": "0xa4d3bc4822b584b9acfd9129ad018b33767de141c11582b240e6d78298e22ccb",
+        "block": "3",
+        "gas": "578592"
+      },
+      {
+        "environment": "local",
+        "chainId": 31337,
+        "alias": "amm",
+        "address": "0x320bbedf9c19c83ea38f86dc510f5c00414b3ff2",
+        "contract": "BalancaAMM.sol:BalancaAMM",
+        "constructorArguments": [
+          "0x3817e247023b4f489352758397040b1fd33b300a",
+          "0x7c661d3291474375653344732fc67ea90908a9c0",
+          "0x0000000000000000000000000000000000001001",
+          "0x0000000000000000000000000000000000001002",
+          "0x0000000000000000000000000000000000001003",
+          "0x0000000000000000000000000000000000001004",
+          "50000000000000000000",
+          "5000000000000000000"
+        ],
+        "runtimeBytecodeHash": "0x5f83d9b1084582410399955ba51b96d5fa2593199bce5ad99a289d99e87bf7e9",
+        "block": "4",
+        "gas": "2306255"
+      },
+      {
+        "environment": "local",
+        "chainId": 31337,
+        "alias": "hedge",
+        "address": "0x5691db26156a62f30a98ce05b4b3d46fb016e0ed",
+        "contract": "HedgeMandate.sol:HedgeMandate",
+        "constructorArguments": [
+          "0x320bbedf9c19c83ea38f86dc510f5c00414b3ff2",
+          "0x0000000000000000000000000000000000001006",
+          "0x0000000000000000000000000000000000001007"
+        ],
+        "runtimeBytecodeHash": "0xd2bd5dc29bb7825243698aed4b9d4b46cfeaf25bd07238d6dac29583792af9e8",
+        "block": "5",
+        "gas": "566659"
+      }
+    ],
+    "trace": [
+      {
+        "alias": "amm",
+        "method": "resume",
+        "actor": 4,
+        "gas": "304",
+        "result": [],
+        "events": [],
+        "reverted": true
+      },
+      {
+        "alias": "amm",
+        "method": "resume",
+        "actor": 0,
+        "gas": "28455",
+        "result": [],
+        "events": [
+          {
+            "emitter": "amm",
+            "name": "Unpaused",
+            "args": [
+              "0x0000000000000000000000000000000000001001"
+            ]
+          }
+        ],
+        "reverted": false
+      },
+      {
+        "alias": "base",
+        "method": "approve",
+        "actor": 0,
+        "gas": "24330",
+        "result": [],
+        "events": [
+          {
+            "emitter": "base",
+            "name": "Approval",
+            "args": [
+              "0x0000000000000000000000000000000000001001",
+              "0x320BBEDF9C19c83eA38F86DC510f5c00414B3ff2",
+              "50000000000000000000"
+            ]
+          }
+        ],
+        "reverted": false
+      },
+      {
+        "alias": "amm",
+        "method": "deposit",
+        "actor": 0,
+        "gas": "86393",
+        "result": [],
+        "events": [
+          {
+            "emitter": "base",
+            "name": "Transfer",
+            "args": [
+              "0x0000000000000000000000000000000000001001",
+              "0x320BBEDF9C19c83eA38F86DC510f5c00414B3ff2",
+              "50000000000000000000"
+            ]
+          },
+          {
+            "emitter": "amm",
+            "name": "Capital",
+            "args": [
+              "0x3817e247023B4f489352758397040b1fd33b300a",
+              "2",
+              [
+                "50000000000000000000",
+                "0",
+                "0",
+                "0"
+              ]
+            ]
+          }
+        ],
+        "reverted": false
+      },
+      {
+        "alias": "usd",
+        "method": "approve",
+        "actor": 0,
+        "gas": "24330",
+        "result": [],
+        "events": [
+          {
+            "emitter": "usd",
+            "name": "Approval",
+            "args": [
+              "0x0000000000000000000000000000000000001001",
+              "0x320BBEDF9C19c83eA38F86DC510f5c00414B3ff2",
+              "20000000000"
+            ]
+          }
+        ],
+        "reverted": false
+      },
+      {
+        "alias": "amm",
+        "method": "deposit",
+        "actor": 0,
+        "gas": "86475",
+        "result": [],
+        "events": [
+          {
+            "emitter": "usd",
+            "name": "Transfer",
+            "args": [
+              "0x0000000000000000000000000000000000001001",
+              "0x320BBEDF9C19c83eA38F86DC510f5c00414B3ff2",
+              "20000000000"
+            ]
+          },
+          {
+            "emitter": "amm",
+            "name": "Capital",
+            "args": [
+              "0x7c661d3291474375653344732FC67eA90908A9C0",
+              "3",
+              [
+                "20000000000",
+                "0",
+                "0",
+                "0"
+              ]
+            ]
+          }
+        ],
+        "reverted": false
+      },
+      {
+        "alias": "usd",
+        "method": "transfer",
+        "actor": 0,
+        "gas": "31802",
+        "result": [],
+        "events": [
+          {
+            "emitter": "usd",
+            "name": "Transfer",
+            "args": [
+              "0x0000000000000000000000000000000000001001",
+              "0x0000000000000000000000000000000000001005",
+              "1000000000"
+            ]
+          }
+        ],
+        "reverted": false
+      },
+      {
+        "alias": "usd",
+        "method": "approve",
+        "actor": 4,
+        "gas": "24330",
+        "result": [],
+        "events": [
+          {
+            "emitter": "usd",
+            "name": "Approval",
+            "args": [
+              "0x0000000000000000000000000000000000001005",
+              "0x320BBEDF9C19c83eA38F86DC510f5c00414B3ff2",
+              "1000000000"
+            ]
+          }
+        ],
+        "reverted": false
+      },
+      {
+        "alias": "amm",
+        "method": "attest",
+        "actor": 3,
+        "gas": "55103",
+        "result": [],
+        "events": [],
+        "reverted": false
+      },
+      {
+        "alias": "amm",
+        "method": "observe",
+        "actor": 2,
+        "gas": "63038",
+        "result": [],
+        "events": [
+          {
+            "emitter": "amm",
+            "name": "Observation",
+            "args": [
+              "5",
+              [
+                "100000000",
+                "100000000",
+                "100000000000000000000",
+                "1797686232",
+                10,
+                4,
+                2,
+                -1
+              ]
+            ]
+          }
+        ],
+        "reverted": false
+      },
+      {
+        "alias": "amm",
+        "method": "quote",
+        "actor": 0,
+        "gas": "21264",
+        "result": [
+          [
+            "100370270",
+            "1000000000000000000",
+            "100270",
+            "100270000",
+            "-1000000000000000000",
+            "5"
+          ]
+        ],
+        "events": [],
+        "reverted": false
+      },
+      {
+        "alias": "usd",
+        "method": "setHook",
+        "actor": 0,
+        "gas": "202588",
+        "result": [],
+        "events": [],
+        "reverted": false
+      },
+      {
+        "alias": "amm",
+        "method": "swap",
+        "actor": 4,
+        "gas": "101277",
+        "result": [],
+        "events": [],
+        "reverted": true
+      },
+      {
+        "alias": "usd",
+        "method": "setHook",
+        "actor": 0,
+        "gas": "48517",
+        "result": [],
+        "events": [],
+        "reverted": false
+      },
+      {
+        "alias": "amm",
+        "method": "swap",
+        "actor": 4,
+        "gas": "170228",
+        "result": [],
+        "events": [
+          {
+            "emitter": "usd",
+            "name": "Transfer",
+            "args": [
+              "0x0000000000000000000000000000000000001005",
+              "0x320BBEDF9C19c83eA38F86DC510f5c00414B3ff2",
+              "100370270"
+            ]
+          },
+          {
+            "emitter": "base",
+            "name": "Transfer",
+            "args": [
+              "0x320BBEDF9C19c83eA38F86DC510f5c00414B3ff2",
+              "0x0000000000000000000000000000000000001005",
+              "1000000000000000000"
+            ]
+          },
+          {
+            "emitter": "amm",
+            "name": "Capital",
+            "args": [
+              "0x3817e247023B4f489352758397040b1fd33b300a",
+              "6",
+              [
+                "49000000000000000000",
+                "0",
+                "0",
+                "0"
+              ]
+            ]
+          },
+          {
+            "emitter": "amm",
+            "name": "Capital",
+            "args": [
+              "0x7c661d3291474375653344732FC67eA90908A9C0",
+              "7",
+              [
+                "20100270000",
+                "0",
+                "0",
+                "100270"
+              ]
+            ]
+          },
+          {
+            "emitter": "amm",
+            "name": "Swap",
+            "args": [
+              "0xb4e2b0ae1de2095844861b986c7045884e563e29ce41a993598bfebee1b68f36",
+              "0x0000000000000000000000000000000000001005",
+              true,
+              "1000000000000000000",
+              [
+                "100370270",
+                "1000000000000000000",
+                "100270",
+                "100270000",
+                "-1000000000000000000",
+                "5"
+              ]
+            ]
+          },
+          {
+            "emitter": "amm",
+            "name": "HedgeRequested",
+            "args": [
+              "0xb4e2b0ae1de2095844861b986c7045884e563e29ce41a993598bfebee1b68f36",
+              "-1000000000000000000",
+              "7"
+            ]
+          }
+        ],
+        "reverted": false
+      },
+      {
+        "alias": "amm",
+        "method": "swap",
+        "actor": 4,
+        "gas": "10607",
+        "result": [],
+        "events": [],
+        "reverted": true
+      },
+      {
+        "alias": "base",
+        "method": "balanceOf",
+        "actor": 0,
+        "gas": "2541",
+        "result": [
+          "1000000000000000000"
+        ],
+        "events": [],
+        "reverted": false
+      },
+      {
+        "alias": "amm",
+        "method": "reconcile",
+        "actor": 0,
+        "gas": "10236",
+        "result": [
+          "49000000000000000000",
+          "49000000000000000000"
+        ],
+        "events": [],
+        "reverted": false
+      },
+      {
+        "alias": "amm",
+        "method": "reconcile",
+        "actor": 0,
+        "gas": "10277",
+        "result": [
+          "20100370270",
+          "20100370270"
+        ],
+        "events": [],
+        "reverted": false
+      },
+      {
+        "alias": "hedge",
+        "method": "configure",
+        "actor": 0,
+        "gas": "49969",
+        "result": [],
+        "events": [
+          {
+            "emitter": "hedge",
+            "name": "Mandate",
+            "args": [
+              "0x0000000000000000000000000000000000001008",
+              "1797686359",
+              "1000000000000000000"
+            ]
+          }
+        ],
+        "reverted": false
+      },
+      {
+        "alias": "amm",
+        "method": "revision",
+        "actor": 0,
+        "gas": "2588",
+        "result": [
+          "7"
+        ],
+        "events": [],
+        "reverted": false
+      },
+      {
+        "alias": "hedge",
+        "method": "propose",
+        "actor": 7,
+        "gas": "87624",
+        "result": [],
+        "events": [
+          {
+            "emitter": "hedge",
+            "name": "Proposed",
+            "args": [
+              "0xb4e2b0ae1de2095844861b986c7045884e563e29ce41a993598bfebee1b68f36",
+              "7",
+              "1000000000000000000"
+            ]
+          }
+        ],
+        "reverted": false
+      },
+      {
+        "alias": "hedge",
+        "method": "report",
+        "actor": 6,
+        "gas": "84786",
+        "result": [],
+        "events": [
+          {
+            "emitter": "hedge",
+            "name": "Report",
+            "args": [
+              "0xb4e2b0ae1de2095844861b986c7045884e563e29ce41a993598bfebee1b68f36",
+              "0x85109c46d4db3ec9b97533e3e3499584982be9eb9d1be9e63a710160d9e89944",
+              "1000000000000000000",
+              "0",
+              true
+            ]
+          }
+        ],
+        "reverted": false
+      },
+      {
+        "alias": "hedge",
+        "method": "position",
+        "actor": 0,
+        "gas": "2302",
+        "result": [
+          "1000000000000000000"
+        ],
+        "events": [],
+        "reverted": false
+      },
+      {
+        "alias": "amm",
+        "method": "paused",
+        "actor": 0,
+        "gas": "2490",
+        "result": [
+          false
+        ],
+        "events": [],
+        "reverted": false
+      }
+    ]
+  },
+  "anvil": {
+    "chainId": 31337,
+    "origin": "isolated local",
+    "sends": 2,
+    "refs": {
+      "amm": "0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0",
+      "hedge": "0xCf7Ed3AccA5a467e9e704C703E8D87F634fB0Fc9"
+    },
+    "transactions": [
+      "0x02ae85fbb1a16930675a78d8071064c894d3f075b9eee1237fd3710c9c407e34",
+      "0xf3866f0db04f922c2bb341c568ad7c424f075529d1fe7f134763722fbc8c7ba5"
+    ],
+    "checks": [
+      "project inputs, archives, dependency resolution, Solidity 0.8.24, adapters and six-network parity",
+      "public read allowlist, credential stripping, trusted destinations and chain isolation",
+      "reproducible build and local integration",
+      "Balança unsigned swap calldata simulated on Anvil, reserves and Capital event",
+      "independent Balança manifest reader and live local reserve inspection",
+      "local Anvil · interrupted receipt, resumed, repeated plan without sending twice",
+      "workspace Chromium"
+    ]
+  },
+  "anvilFork": {
+    "chainId": 31337,
+    "origin": "local fork, Elysium Testnet 99801",
+    "forkBlock": 37081156,
+    "sends": 2,
+    "refs": {
+      "amm": "0xE7FF84Df24A9a252B6E8A5BB093aC52B1d8bEEdf",
+      "hedge": "0x6D712CB50297b97b79dE784d10F487C00d7f8c2C"
+    },
+    "transactions": [
+      "0xe24fadb94959328b55d558f4675d4fa384ad8956cf03e0d2340ed8c155d86a34",
+      "0xd29797fac1c520765e0eed2338842a934430073d1116d87961afcc07c2a3e64f"
+    ],
+    "checks": [
+      "isolated Elysium Testnet fork, block 37081156 WHYPE 18, USDC 6, local chain 31337",
+      "independent Balança manifest reader and live local reserve inspection",
+      "local Anvil · interrupted receipt, resumed, repeated plan without sending twice"
+    ]
+  },
+  "publicReadOnly": [
+    {
+      "network": "Arc Mainnet",
+      "chainId": 5042,
+      "block": 37182860,
+      "url": "https://rpc.mainnet.arc.io",
+      "erc20": [
+        {
+          "address": "0x3600000000000000000000000000000000000000",
+          "codePresent": true,
+          "decimals": 6,
+          "registeredAs": "USDC"
+        }
+      ]
+    },
+    {
+      "network": "Arc Testnet",
+      "chainId": 5042002,
+      "block": 78153319,
+      "url": "https://rpc.testnet.arc.io",
+      "erc20": [
+        {
+          "address": "0x3600000000000000000000000000000000000000",
+          "codePresent": true,
+          "decimals": 6,
+          "registeredAs": "USDC"
+        }
+      ]
+    },
+    {
+      "network": "HyperEVM Mainnet",
+      "chainId": 999,
+      "block": 54317810,
+      "url": "https://rpc.hyperliquid.xyz/evm",
+      "erc20": [
+        {
+          "address": "0xb88339CB7199b77E23DB6E890353E22632Ba630f",
+          "codePresent": true,
+          "decimals": 6,
+          "registeredAs": "USDC"
+        }
+      ]
+    },
+    {
+      "network": "HyperEVM Testnet",
+      "chainId": 998,
+      "block": 72670332,
+      "url": "https://rpc.hyperliquid-testnet.xyz/evm",
+      "erc20": [
+        {
+          "address": "0x2B3370eE501B4a559b57D449569354196457D8Ab",
+          "codePresent": true,
+          "decimals": 6,
+          "registeredAs": "USDC"
+        }
+      ]
+    },
+    {
+      "network": "Elysium Mainnet",
+      "chainId": 99901,
+      "block": 27777078,
+      "url": "https://rpc.elysium.kinetiq.xyz",
+      "erc20": [
+        {
+          "address": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+          "codePresent": true,
+          "decimals": 6,
+          "registeredAs": "USDC"
+        },
+        {
+          "address": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+          "codePresent": true,
+          "decimals": 18,
+          "registeredAs": "WHYPE"
+        }
+      ]
+    },
+    {
+      "network": "Elysium Testnet",
+      "chainId": 99801,
+      "block": 37081156,
+      "url": "https://testnet-rpc.elysium.kinetiq.xyz",
+      "erc20": [
+        {
+          "address": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+          "codePresent": true,
+          "decimals": 6,
+          "registeredAs": "USDC"
+        },
+        {
+          "address": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+          "codePresent": true,
+          "decimals": 18,
+          "registeredAs": "WHYPE"
+        }
+      ]
+    }
+  ]
+}
