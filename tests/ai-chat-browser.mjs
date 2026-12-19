@@ -81,6 +81,7 @@ for (const [name, vp] of [['desktop', { width: 1366, height: 800 }], ['tablet', 
     ok(m.actions.every((a) => a.h >= 40), name + ': the actions are touch-sized', JSON.stringify(m.actions.map((a) => a.h)));
     ok(m.send.w >= 36 && m.send.h >= 36, name + ': Send is touch-sized');
     await page.click('.ai-open-list');
+    await page.waitForFunction(()=>getComputedStyle(document.getElementById('aiSidebar')).visibility==='visible',null,{timeout:1500});
     ok(await page.evaluate(() => getComputedStyle(document.getElementById('aiSidebar')).visibility) === 'visible', name + ': the drawer opens');
     ok(await page.evaluate(() => { const b = document.querySelector('.ai-backdrop'); return getComputedStyle(b).display === 'block'; }), name + ': a backdrop covers the chat');
     if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'phone-drawer.png') });
@@ -88,6 +89,7 @@ for (const [name, vp] of [['desktop', { width: 1366, height: 800 }], ['tablet', 
     await page.waitForTimeout(300);
     ok(await page.evaluate(() => getComputedStyle(document.getElementById('aiSidebar')).visibility) === 'hidden', name + ': Escape closes the drawer');
     await page.click('.ai-open-list');
+    await page.waitForFunction(()=>getComputedStyle(document.getElementById('aiSidebar')).visibility==='visible',null,{timeout:1500});
     await page.click('#aiConvs .ai-conv-title >> nth=1');
     await page.waitForTimeout(300);
     ok(await page.evaluate(() => document.getElementById('aiMainTitle').textContent.includes('number 1')), name + ': choosing a chat opens it');
@@ -103,6 +105,7 @@ for (const [name, vp] of [['desktop', { width: 1366, height: 800 }], ['tablet', 
     ok(await page.evaluate(() => getComputedStyle(document.getElementById('aiSidebar')).visibility) === 'hidden', name + ': the history collapses');
     ok(await page.evaluate(() => document.activeElement && document.activeElement.classList.contains('ai-open-list')), name + ': focus moves to the reopen button');
     await page.click('.ai-open-list');
+    await page.waitForFunction(()=>getComputedStyle(document.getElementById('aiSidebar')).visibility==='visible',null,{timeout:1500});
     await page.waitForTimeout(350);
     ok(await page.evaluate(() => getComputedStyle(document.getElementById('aiSidebar')).visibility) === 'visible', name + ': and reopens');
   }

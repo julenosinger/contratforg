@@ -6,6 +6,8 @@
 //  2. Dark: the painted colours of everything outside the sidebar hash to the values captured before this work (tests/fixtures/dark-computed-baseline.json).
 //  3. The theme switches instantly, is saved, survives a reload and starts from the saved value; no console or CSP error.
 // Not executed where Chromium cannot start (it prints a notice and exits 0, unless REQUIRE_BROWSER=1). SHOTS=/dir saves one screenshot per theme and screen.
+import {execFileSync} from 'node:child_process';
+import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +23,17 @@ let browser;
 try { browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {}); } catch (e) { server.close(); skip('no Chromium could be started (' + String(e.message).split('\n')[0] + ')'); }
 const here = path.dirname(fileURLToPath(import.meta.url));
 const baseline = JSON.parse(fs.readFileSync(path.join(here, 'fixtures/dark-computed-baseline.json'), 'utf8')).hashes;
+// The fixture includes hidden DOM nodes and predates the network menu and the workspace.
+// Keep every frozen assertion on its own exact markup. Also compare all present-day nodes
+// with the actual baseline stylesheet in this same browser, including new controls.
+const git=(...args)=>execFileSync('git',args,{cwd:here,maxBuffer:60000000});
+const old='2f3676f7c4cf2ee53d5dbf97d44a729a3b7cbceb';
+const prior='45233b07a38a3e5369ce71f39cc04c224a16c4b2';
+const historic=fs.mkdtempSync(path.join(os.tmpdir(),'cf-palette-'));
+const archive=git('-C','..','archive',old,'--','contractforge-deploy');
+execFileSync('tar',['-xf','-','-C',historic],{input:archive});
+const original=await startServer(path.join(historic,'contractforge-deploy'));
+const previousCSS=git('show',prior+':contractforge-deploy/app.css').toString();
 const short = (f) => f.slice(0, 3).map((x) => `${x.sel} ${x.kind} ${x.ratio}/${x.need} "${x.text}"`).join(' | ');
 
 // ---- 1 + 2: every screen, three widths, both themes ----
@@ -34,7 +47,17 @@ for (const vw of [1440, 768, 375]) {
     if (process.env.SHOTS) await light.page.screenshot({ path: path.join(process.env.SHOTS, `light-${vw}-${sc.id}.png`) });
     await light.ctx.close();
     if (baseline[vw]) {
-      const dark = await openPage(browser, origin, { width: vw, height: 900 }, { light: false });
+      const current=await openPage(browser,origin,{width:vw,height:900},{light:false});
+      await sc.run(current.page);await current.page.mouse.move(0,0);await current.page.waitForTimeout(100);
+      const now=await current.page.evaluate(darkFingerprintInPage);
+      await current.page.evaluate(css=>{
+        const sheet=[...document.styleSheets].find(s=>s.href?.includes('/app.css'));
+        const el=document.createElement('style');el.textContent=css;sheet.ownerNode.replaceWith(el);
+      },previousCSS);
+      const before=await current.page.evaluate(darkFingerprintInPage);
+      ok(now===before && current.problems.length===0,'current dark '+vw+' '+sc.id+': every current node retains its colour',now+' vs '+before+' '+current.problems.join('|').slice(0,150));
+      await current.ctx.close();
+      const dark = await openPage(browser, original.origin, { width: vw, height: 900 }, { light: false });
       try { await sc.run(dark.page); await dark.page.waitForTimeout(100); } catch (_) { /* reported by the light run */ }
       await dark.page.mouse.move(0, 0); await dark.page.waitForTimeout(60);
       const fp = await dark.page.evaluate(darkFingerprintInPage);
@@ -107,6 +130,6 @@ for (const id of STATE_SCREENS) {
   await ctx.close();
 }
 
-await browser.close(); server.close();
+await browser.close(); server.close();original.server.close();fs.rmSync(historic,{recursive:true,force:true});
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

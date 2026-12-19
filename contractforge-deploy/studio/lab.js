@@ -72,6 +72,8 @@ export class Scenario {
     ]);
     const run=this.call.bind(this);
     await run('amm','resume',[],4,true);
+    await run('amm','setLimits',['0',String(100n*unit),String(100n*unit),String(50n*unit),String(200n*unit)]);
+    await run('hedge','setRisk',[String(50n*unit),String(50n*unit),'1',String(50n*unit)]);
     await run('amm','resume');
     for(const [token,n] of [['base',50n*unit],['usd',20000000000n]]){
       await run(token,'approve',['$amm',String(n)]);
@@ -99,9 +101,13 @@ export class Scenario {
     }
     await run('hedge','configure',[operator,String(this.lab.timestamp+120n),String(unit)]);
     const [rev]=await run('amm','revision');
-    await run('hedge','propose',[swap.args[0],rev,String(unit)],7);
-    await run('hedge','report',[swap.args[0],u().id('local fixture'),String(unit),0,0,1000,true],6);
-    check((await run('hedge','position'))[0]===String(unit),'Hedge report mismatch');
+    await run('hedge','propose',[swap.args[0],rev,String(-unit)],7);
+    const fill=[swap.args[0],u().id('local fixture'),String(-unit),0,0,1000,true];
+    await run('hedge','report',fill,6,true);
+    await run('hedge','attestReport',fill,1);
+    await run('hedge','report',fill,6);
+    check((await run('hedge','position'))[0]===String(-unit),'Hedge report mismatch');
+    check((await run('amm','economicExposure'))[0]===String(49n*unit),'Gross inventory mismatch');
     await this.snapshot();
     await run('amm','pause',[],1);
     await this.revert();

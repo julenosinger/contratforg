@@ -19,18 +19,18 @@ const soljson = fs.readFileSync(path.join(repo, 'contractforge-deploy/vendor', m
 
 const toArrayBuffer = (buf) => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
 
-function makeWorker(fetchImpl) {
+function makeWorker(fetchImpl, source=workerSrc) {
   const out = [], fetched = [];
   const ctx = vm.createContext({
     self: null, postMessage: (m) => out.push(m), location: { href: 'http://x/solc-worker.js' },
-    importScripts: (u) => { fetched.push(u); vm.runInContext(soljson.toString('utf8'), ctx); },
+    importScripts: (u) => { fetched.push(u); throw Error('Second request to execute compiler'); },
     fetch: async (u) => { fetched.push(u); return fetchImpl(u); },
     crypto: { subtle: { digest: async (_alg, buf) => toArrayBuffer(crypto.createHash('sha256').update(new Uint8Array(buf)).digest()) } },
     WebAssembly, TextDecoder, TextEncoder, atob, btoa, setTimeout, clearTimeout, console, URL,
     URLSearchParams, Uint8Array, ArrayBuffer, Math, Date, Promise, Error, process: undefined,
   });
   ctx.self = ctx; ctx.global = ctx;
-  vm.runInContext(workerSrc, ctx);
+  vm.runInContext(source, ctx);
   const send = async (m) => { await ctx.onmessage({ data: m }); };
   const waitFor = async (id) => { for (let i = 0; i < 4000 && !out.find((o) => o.id === id); i++) await new Promise((r) => setTimeout(r, 5)); return out.find((o) => o.id === id); };
   return { send, waitFor, fetched };
@@ -48,6 +48,7 @@ const fetchVendor = (manifestOverride) => async (u) => {
   await w.send({ id: 1, type: 'load' });
   const r = await w.waitFor(1);
   ok(r && r.ok, 'worker loads the self-hosted compiler: ' + JSON.stringify(r && r.error));
+  ok(w.fetched.length===2,'one manifest, one compiler fetch, no second resource load');
   ok(w.fetched.every((u) => !/^https?:/.test(u)), 'the worker only fetched same-origin paths: ' + w.fetched.join(', '));
   await w.send({ id: 2, type: 'compile', input: JSON.stringify({ language: 'Solidity', sources: { 'A.sol': { content: 'pragma solidity ^0.8.24; contract A { function f() external pure returns (uint) { return 7; } }' } }, settings: { outputSelection: { '*': { '*': ['abi'] } } } }) });
   const c = await w.waitFor(2);
@@ -67,6 +68,21 @@ const fetchVendor = (manifestOverride) => async (u) => {
   await w.send({ id: 1, type: 'compile', input: '{}' });
   const r = await w.waitFor(1);
   ok(r && !r.ok && /not loaded/.test(r.error), 'compiling before load is refused: ' + (r && r.error));
+}
+
+for(const mode of ['byte','swap','path','size','glue','hash-and-byte']){
+  const bad=structuredClone(manifest), changed=Buffer.from(soljson);
+  if(mode==='path')bad.solc.file='solc/other.js';
+  if(mode==='size')bad.solc.size--;
+  if(mode==='byte'||mode==='hash-and-byte')changed[4096]^=1;
+  if(mode==='hash-and-byte')bad.solc.sha256=crypto.createHash('sha256').update(changed).digest('hex');
+  const w=makeWorker(async u=>String(u).endsWith('.json')?{json:async()=>bad}:
+    {ok:true,arrayBuffer:async()=>toArrayBuffer(changed)},mode==='glue'?workerSrc.replace('function(verifiedPayload){var Module','function(verifiedPayload){ var Module'):workerSrc);
+  await w.send({id:1,type:'load',version:mode==='swap'?'0.8.30':'0.8.24'});
+  const r=await w.waitFor(1);
+  ok(!r.ok&&/integrity check failed/i.test(r.error),'fail closed on '+mode);
+  await w.send({id:2,type:'compile',input:'{}'});
+  ok(!(await w.waitFor(2)).ok,'no execution after '+mode);
 }
 
 /* vendor integrity is checked in tests/vendor.mjs */

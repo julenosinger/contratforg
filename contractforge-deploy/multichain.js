@@ -345,6 +345,13 @@ function dmPlace(trigger, pop){
   const left = Math.max(8, Math.min(r.left, vw - w - 8));
   const below = vh - r.bottom - 8 >= h || r.top < h + 8;
   pop.style.left = left + 'px';
+  pop.style.removeProperty('max-height');
+  if(trigger.closest('#sec-nlai') && vw <= 640 && r.top>110){
+    pop.style.setProperty('bottom', (vh-r.top+6)+'px','important');
+    pop.style.setProperty('max-height',(r.top-16)+'px','important');
+    pop.style.top='auto';
+    return;
+  }
   if(below){ pop.style.top = Math.max(8, r.bottom + 6) + 'px'; pop.style.bottom = 'auto'; }
   else { pop.style.bottom = Math.max(8, vh - r.top + 6) + 'px'; pop.style.top = 'auto'; }
 }

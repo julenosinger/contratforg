@@ -32,7 +32,9 @@ async function open(vp, { light = false, reduced = false, storage = {} } = {}) {
   return { ctx, page, problems };
 }
 const noOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth <= 0);
-const headerOk = (page) => page.evaluate(() => ['#netBanner', '#balanceBadge', '#walletStatus', '#themeBtn', '#connectBtn'].every((s) => { const e = document.querySelector(s); if (!e || !e.offsetParent) return false; const b = e.getBoundingClientRect(); return b.left >= -0.5 && b.right <= window.innerWidth + 0.5; }));
+const headerOk = (page) => page.evaluate(() => ['#netBanner', '#balanceBadge', '#walletStatus', '#themeBtn', '#connectBtn'].every((s) => { const e = document.querySelector(s);
+  if(s==='#netBanner' && document.body.classList.contains('ai-workspace'))return e && getComputedStyle(e).display==='none';
+  if (!e || !e.offsetParent) return false; const b = e.getBoundingClientRect(); return b.left >= -0.5 && b.right <= window.innerWidth + 0.5; }));
 const noOverlap = (page) => page.evaluate(() => { const r = ['#netBanner', '#gbarMode .dm-trigger', '#balanceBadge', '#walletStatus', '#themeBtn', '#connectBtn'].map((s) => { const e = document.querySelector(s); return e && e.offsetParent ? e.getBoundingClientRect() : null; }).filter(Boolean); for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) if (r[i].left < r[j].right - 0.5 && r[j].left < r[i].right - 0.5 && r[i].top < r[j].bottom - 0.5 && r[j].top < r[i].bottom - 0.5) return false; return true; });
 
 /* ================= desktop and tablet widths (above 980px: the rail) ================= */
@@ -91,6 +93,9 @@ for (const [name, vp] of [['desktop-1920', { width: 1920, height: 900 }], ['desk
     const g = await page.evaluate(() => ({ cols: getComputedStyle(document.querySelector('.app')).gridTemplateColumns.split(' ')[0], ws: document.body.classList.contains('ai-workspace'), mainLeft: document.querySelector('main').getBoundingClientRect().left }));
     ok(g.ws && Math.abs(parseFloat(g.cols) - want) <= 1 && Math.abs(g.mainLeft - want) <= 1 && (await noOverflow(page)) && (await headerOk(page)), name + ': AI workspace with the sidebar ' + mode + ': the grid follows the width, no overflow', JSON.stringify(g));
   }
+  // The geometry loop finishes expanded. Exercise the keyboard from a proven collapsed state.
+  await page.click('#sbCollapse'); await page.waitForTimeout(320);
+  ok(Math.abs((await W())-68)<=1,name+': keyboard test starts on the rail');
   // keyboard: the collapse button
   await page.focus('#sbCollapse'); await page.keyboard.press('Enter'); await page.waitForTimeout(320);
   ok(Math.abs((await W()) - 248) <= 1 && (await page.getAttribute('#sbCollapse', 'aria-expanded')) === 'true', name + ': Enter on the collapse button expands it');

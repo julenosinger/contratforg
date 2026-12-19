@@ -54,7 +54,9 @@ for (const [name, vp] of [['desktop', { width: 1366, height: 800 }], ['tablet', 
   ok(await page.evaluate(() => { const l = document.getElementById('pg_log'); return l.getBoundingClientRect().right <= window.innerWidth + 0.5 && getComputedStyle(l).overflow !== 'visible'; }), name + ': the log stays inside the screen and scrolls inside itself');
   ok(await page.evaluate(() => [...document.querySelectorAll('#pgSummary dd, #pgProgress li, #pgNotes li')].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5)), name + ': the overview text wraps inside the screen');
   ok(await page.evaluate(() => [...document.querySelectorAll('#sec-playground button, #sec-playground select, #sec-playground input')].filter((e) => e.offsetParent).every((e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5)), name + ': every control is inside the screen');
-  ok((await page.evaluate(() => document.querySelector('#pgProgress li:last-child').dataset.state)) !== 'done', name + ': the review step is never shown as done');
+  const stages=await page.evaluate(()=>Object.fromEntries([...document.querySelectorAll('#pgProgress li')].map(li=>[li.querySelector('b').textContent,li.dataset.state])));
+  ok(stages.Calls==='done' && stages['Contract loaded']==='done',name+': one read recorded and ABI loaded');
+  ok(stages['Ready to send']==='todo' && (await page.evaluate(() => [...document.querySelectorAll('#pgProgress li')].filter(li=>/review|ready to send/i.test(li.querySelector('b').textContent)).every(li=>li.dataset.state!=='done'))), name + ': the review step is never shown as done');
   ok(problems.length === 0, name + ': no console errors', problems.join(' | '));
   if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'playground-' + name + '.png') });
   await ctx.close();

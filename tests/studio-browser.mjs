@@ -35,6 +35,13 @@ try{
  await click('Load Balança · PropAMM');
  assert.match(await state.textContent(),/matched/);
  assert.equal(await page.locator('#cf-arg7').count(),1);
+ await click('Deployment Wizard');
+ assert.equal(await page.locator('#cf-wiz-chain option').count(),6);
+ await page.locator('#cf-wiz-goal').fill('50.0001');
+ await click('Save public draft');
+ await page.locator('#cf-wiz-goal').fill('7');
+ await click('Restore draft');
+ assert.equal(await page.locator('#cf-wiz-goal').inputValue(),'50.0001');
  await click('Test Lab');
  await click('Run Balança cycle');
  assert.match(await state.textContent(),/snapshot passed/);

@@ -55,6 +55,9 @@ for (const [name, vp] of [['desktop', { width: 1366, height: 800 }], ['tablet', 
   // a mainnet is flagged in the overview, a testnet is not
   const netText = async (key) => { await page.evaluate((k) => { activeNetwork = k; updateSideNet(); }, key); await page.waitForTimeout(80); return page.evaluate(() => [...document.querySelectorAll('#smpSummary .bld-row')].find((r) => r.querySelector('dt').textContent === 'Network').textContent); };
   ok(/Mainnet: real funds/.test(await netText('ethereum')) && !/Mainnet/.test(await netText('sepolia')), name + ': the Network row warns on a mainnet only');
+  ok(await page.evaluate(()=>document.querySelector('#smpProgress li:nth-child(2)').dataset.state==='stale'),name+': switching networks invalidates the old generation');
+  await page.click('#simpleForm .btnrow .btn-primary');
+  await page.waitForSelector('#smpProgress li:nth-child(2)[data-state="done"]',{timeout:4000});
   const code = await page.evaluate(() => { const p = document.querySelector('#simpleCode pre'); const b = p.getBoundingClientRect(); return { scrolls: p.scrollHeight > p.clientHeight, h: b.height, right: b.right, vw: window.innerWidth, bodyW: document.documentElement.scrollWidth, head: document.querySelector('#simpleCode .codehead').textContent }; });
   ok(code.scrolls && code.h <= 530 && code.right <= code.vw + 0.5 && code.bodyW <= code.vw, name + ': the code scrolls inside its panel and does not widen the page', JSON.stringify(code));
   ok(/ArcDollar\.sol/.test(code.head) && /Solidity/.test(code.head), name + ': the code head shows file and language');

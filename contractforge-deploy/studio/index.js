@@ -1,5 +1,6 @@
-import {limits,check,canonical,validate,unzip,github,balanca,openzeppelin,defaults,foundry,pragmas,standard,fromStandard,compile,diagnostics,artifacts} from './project.js';
-import {buildInfo,publicStore,deployPlan,manifest,importManifest,hashCode,address,checkChain,json,resolveArgs,inspectReceipt,identity,planCheck,orderAdapter} from './deployment.js';
+import {mountWizard} from "./wizard.js";
+import {verified,limits,check,canonical,validate,unzip,github,balanca,openzeppelin,defaults,foundry,pragmas,standard,fromStandard,compile,diagnostics,artifacts} from './project.js';
+import {recoverAttempt,buildInfo,publicStore,deployPlan,manifest,importManifest,hashCode,address,checkChain,json,resolveArgs,inspectReceipt,identity,planCheck,orderAdapter} from './deployment.js';
 import {pins} from './pins.js';
 
 const host=document.querySelector('#workspace'), root=document.querySelector('#studio');
@@ -136,7 +137,7 @@ async function compileProject(){
   check(!out.errors?.some(e=>e.severity==='error'),'Compilation failed. See file diagnostics.');
   const all=artifacts(out),meta=await buildInfo(input,compiler);
   check(serial===before,'Project changed');
-  const pinned=meta.projectId==='9d0ff05705bb20fae812eed3e1e6051e03f501ce4d5b5ef7a45afd676c278691';
+  const pinned=meta.projectId==='1dbcddc045890c5ee5688a5332b3d1ba229f1db17df72bbfa031d0293671f5e2';
   compiled={all,meta,input,compiler,pinned,lines};
   const names=Object.values(all).filter(a=>!a.file.startsWith('@openzeppelin/'));
   options(contracts,names.map(a=>[a.id,a.id+(a.deployable?'':' · abstract / interface')]));
@@ -251,9 +252,9 @@ function record(r){
   renderRegistry();
 }
 function renderRegistry(){
-  const pending=store.list().filter(s=>s && s.intent.chainId===active().chainIdDec && s.status!=='confirmed');
+  const pending=store.list().filter(s=>s && s.intent.chainId===active().chainIdDec && !['Finalized','confirmed','Rejected'].includes(s.status));
   const publicRows=records().map(({abi,...r})=>({...r,abiItems:abi.length}));
-  registry.textContent=json({network:active().label,transactionsToResume:pending,contracts:publicRows,local:lastLab?.records||[]});
+  registry.textContent=json({network:active().label,transactionsToResume:pending,attempts:store.list().filter(s=>s?.chainId===active().chainIdDec).map(({record,intent,...proof})=>proof),contracts:publicRows,local:lastLab?.records||[]});
 }
 async function deploy(){
   const call=checkWallet(),current=scope(),net=active(),p=ready(),plan=parsePlan(),draft=queue.value;
@@ -264,8 +265,8 @@ async function deploy(){
   const result=await deployPlan({
     steps:plan,artifacts:p.all,build:p.meta,net,wallet,call,store,onRecord:record,
     active:()=>scope()===current && compiled===p && queue.value===draft,
-    lock:(key,fn)=>navigator.locks.request('cf:'+key,fn),
-    confirm:async({step,args,gas,intent})=>{
+    lock:(key,fn)=>navigator.locks.request(key,fn),
+    confirm:async({step,args,gas,intent,nonce})=>{
       const a=p.all[step.contract];
       if(p.pinned && a.name==='BalancaAMM'){
         check(new Set(args.slice(0,6).map(address)).size===6,'Use six distinct, verified addresses');
@@ -274,41 +275,26 @@ async function deploy(){
       check(await matGate([current],{template:'imported',name:a.name,code:canonical(p.input)}),'Review cancelled');
       const review=(a.abi.find(x=>x.type==='constructor')?.inputs||[]).map((x,i)=>(x.name||x.type)+' = '+JSON.stringify(args[i])).join('\n');
       return window.confirm('Deploy '+step.alias+' on '+net.label+' ('+net.chainIdDec+')?\nFrom '+wallet+
-        '\nEstimated gas '+gas+' · zero native value\n'+review+'\nInit hash '+intent.initCodeHash+
+        '\nEstimated gas '+gas+' · nonce '+BigInt(nonce)+' · zero native value\n'+review+'\nInit hash '+intent.initCodeHash+
         '\nExperimental. Review roles. Each deployment is independent and spends gas.');
     }
   });
   renderRegistry();return 'Confirmed · '+Object.keys(result).join(', ');
 }
-async function recover(txHash){
+async function recover(hash){
   const call=checkWallet(),net=active(),p=ready(),wallet=(await call('eth_accounts'))[0];
-  const all=store.list().filter(x=>x && x.status!=='confirmed' && x.intent.chainId===net.chainIdDec &&
-    x.intent.wallet===address(wallet) && x.intent.projectId===p.meta.projectId);
-  const tx=await call('eth_getTransactionByHash',[txHash]);
-  check(tx && tx.to===null && address(tx.from)===address(wallet),'Not a creation by this wallet');
-  const state=all.find(s=>s.intent.initCodeHash===hashCode(tx.input));
-  check(state && (!state.hash || state.hash===txHash),'Transaction does not match an unresolved deployment');
-  const key=[net.chainIdDec,address(wallet),state.intent.initCodeHash].join(':');
-  await navigator.locks.request('cf:'+key,async()=>{
-    await checkChain(call,net);
-    const receipt=await call('eth_getTransactionReceipt',[txHash]);
-    if(receipt && BigInt(receipt.status)===0n){
-      check(receipt.transactionHash===txHash && receipt.blockHash===tx.blockHash && tx.hash===txHash,'Receipt mismatch');
-      const block=await call('eth_getBlockByNumber',[receipt.blockNumber,false]);
-      check(block.hash===tx.blockHash,'Orphaned transaction');
-      check(confirm('This creation reverted. Allow a manual retry?'),'No change');
-      save('reverted',[{hash:txHash,chainId:net.chainIdDec},...saved('reverted')]);store.put(key,null);
-      return;
-    }
-    const r=await inspectReceipt(call,net,p.all[state.intent.contract],state.intent,txHash,state.simulated);
-    store.put(key,{...state,hash:txHash,status:r?'confirmed':'pending',record:r});
-    if(r)record(r);
-  });
-  renderRegistry();return 'Transaction reconciled. Resume the plan to continue.';
+  return recoverAttempt({call,net,wallet,store,artifacts:p.all,build:p.meta,hash,
+    lock:(key,fn)=>navigator.locks.request(key,fn),active:()=>active()===net && p===compiled,
+    onRecord:record,approve:s=>confirm(s.status+' on chain · nonce '+BigInt(s.nonce)+' · '+s.hash+' · allow a new attempt?')});
 }
 function projectPage(p){
   const top=row(p);
   button(top,'Load Balança · PropAMM',preset,true);
+  button(top,'Open deployment wizard',()=>show('wizard'));
+  button(top,'Load original Balança v1',async()=>{
+    load({files:await verified('balanca-v1.json','6bc49ed9ba4fa261bd0452a0cf08d72943b5103b92be6d17f141cd865a193093'),settings:defaults(),version:'0.8.30',revision:'Legacy Balança b51fb871'});
+    return compileProject();
+  });
   button(top,'Import current builder',()=>{
     check(pendingSource?.code,'Generate a template first');
     load({files:{'Builder.sol':pendingSource.code},version:'0.8.24',settings:{...defaults(),viaIR:false},revision:'Template copy'});
@@ -371,7 +357,7 @@ function projectPage(p){
 }
 function deployPage(p){
   title(p,'PropAMM & contract plan');
-  note(p,'Choose the deployment contract. Use $alias for earlier deployments. The Balança vault is inherited. Its risk checks are in the AMM. No standalone governance, recovery admin or oracle contract exists in this revision.');
+  note(p,'Choose the deployment contract. Use $alias for earlier deployments. The Balança vault is inherited. Its risk checks are in the AMM. The wizard configures recovery, inventory and mandate limits after creation.');
   const controls=row(p);
   button(controls,'Load Balança · PropAMM',preset);
   button(controls,'Use registered tokens',async()=>{
@@ -549,11 +535,13 @@ function init(){
   root.replaceChildren();netLabel=note(root,'');
   const nav=row(root);tabs={};sections={};
   status=note(root,'');status.setAttribute('role','status');status.id='cf-status';
-  for(const [key,label] of Object.entries({project:'Project',deploy:'PropAMM & Deploy',lab:'Test Lab',security:'Security Center',registry:'Registry'})){
+  for(const [key,label] of Object.entries({project:'Project',wizard:'Deployment Wizard',deploy:'PropAMM & Deploy',lab:'Test Lab',security:'Security Center',registry:'Registry'})){
     const b=add(nav,node('button','btn btn-ghost',label));b.type='button';b.id='cf-tab-'+key;b.onclick=()=>show(key);
     tabs[key]=b;sections[key]=row(root,'studio-page');sections[key].hidden=true;
   }
   projectPage(sections.project);deployPage(sections.deploy);labPage(sections.lab);registryPage(sections.registry);
+  mountWizard(sections.wizard,{row,field,note,button,output,active,rpc,ready,preset,lab,show,deploy,records,download,checkWallet,record,
+    tested:()=>!!cycleEvidence,pinned:()=>compiled?.pinned,plan:items=>{queue.value=json(items);}});
   title(sections.security,'Security Center');
   note(sections.security,'Executed outputs only. Review storage, estimated gas and privileged methods. AI feedback is separate in Auditor. A successful compile or simulation is not an audit.');
   security=output(sections.security);

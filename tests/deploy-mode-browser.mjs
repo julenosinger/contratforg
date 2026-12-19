@@ -18,7 +18,7 @@ const headers = {};
 { let cur = false; for (const l of fs.readFileSync(path.join(dir, '_headers'), 'utf8').split('\n')) { if (l.startsWith('/')) { cur = l.trim() === '/*'; continue; } const m = l.match(/^\s+([A-Za-z-]+):\s*(.*)$/); if (cur && m) headers[m[1]] = m[2]; } }
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' };
 const server = http.createServer((req, res) => {
-  const u = req.url.split('?')[0]; const f = path.join(dir, u === '/' ? 'index.html' : u);
+  const u = req.url.split('?')[0]; const f = path.join(dir, !path.extname(u) ? 'index.html' : u);
   if (!f.startsWith(dir) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
   res.writeHead(200, { ...headers, 'Content-Type': types[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-store' }); res.end(fs.readFileSync(f));
 });
@@ -58,7 +58,7 @@ for (const [name, vp] of [['desktop', { width: 1366, height: 800 }], ['tablet', 
   // choose a mode with the real pointer: every control follows, the page does not navigate or compile
   await page.click('#sec-wizard .dm-trigger'); await page.click('#dmPopover .dm-opt[data-dm-mode="multi"]');
   ok(await page.evaluate(() => [...document.querySelectorAll('.dm-trigger .dm-v')].every((v) => v.textContent === 'Multi-deploy') && localStorage.getItem('cf_mc_mode') === 'multi' && document.getElementById('sec-wizard').style.display === 'block'), name + ': every control shows Multi-deploy, it is stored, and we stayed on the page');
-  await page.reload(); await nav('swap');
+  await page.reload(); ok(await page.isVisible('#sec-wizard'), name+': wizard deep link is restored'); await nav('swap');
   ok(await page.evaluate(() => [...document.querySelectorAll('.dm-trigger .dm-v')].every((v) => v.textContent === 'Multi-deploy')), name + ': the mode survives a reload');
   // scrolling the page closes it instead of leaving it floating
   await page.click('#sec-swap .dm-trigger'); await page.evaluate(() => window.scrollBy(0, 40)); await page.waitForTimeout(80);
