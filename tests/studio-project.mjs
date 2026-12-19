@@ -3,7 +3,7 @@ import {crc32,deflateRawSync} from 'node:zlib';
 import solc from 'solc';
 import {validate,unzip,github,standard,defaults,foundry,fromStandard,pragmas,diagnostics} from '../contractforge-deploy/studio/project.js';
 import {orderAdapter,resolveArgs} from '../contractforge-deploy/studio/deployment.js';
-import {probe,tokens} from '../contractforge-deploy/studio/networks.js';
+import {probe,tokens,blockPolicy} from '../contractforge-deploy/studio/networks.js';
 import {oz} from './studio-build.mjs';
 
 function zip(path,content,override={}){
@@ -64,9 +64,25 @@ assert.throws(()=>resolveArgs(['$future'],{}));
 assert.equal(orderAdapter('stable-v1',['maker',1,2,false]).active,false);
 assert.equal(orderAdapter('mixed-v2',['maker',1,2],[3,5,1,100]).feesB,'1');
 for(const [chain,t] of Object.entries(tokens)){
- const base=t.wrapped||'0x0000000000000000000000000000000000000042';
+ const base=t.wrapped||t.whype||'0x0000000000000000000000000000000000000042';
  const call=async(m,p)=>m==='eth_chainId'?chain:m==='eth_blockNumber'?'0x123':m==='eth_getCode'?'0x1234':'0x'+(p[0].to===base?'12':'06').padStart(64,'0');
  assert.equal((await probe(call,{chainIdDec:Number(chain)},base,t.usdc)).decimals,18);
  await assert.rejects(()=>probe(call,{chainIdDec:chain==='999'?998:999},base,t.usdc));
 }
 console.log('PASS project inputs, archives, dependency resolution, Solidity 0.8.24, adapters and six-network parity');
+
+const {units}=await import('../contractforge-deploy/studio/wizard.js');
+assert.equal(units('0.5',18),'500000000000000000');
+assert.equal(units('0.000001',6),'1');
+assert.equal(units('9007199254740993.000000000000000001',18),'9007199254740993000000000000000001');
+for(const raw of ['-1','1e9','0.0000001','1.2.3'])assert.throws(()=>units(raw,6));
+for(const chainIdDec of [998,999]){
+ const owner=tokens[chainIdDec].whype;
+ for(const mode of [true,false]){
+  const calls=[];
+  const value=await blockPolicy(async(m)=>{calls.push(m);return m==='eth_usingBigBlocks'?mode:'0x5f5e100';},{chainIdDec},owner);
+  assert.equal(value.enabled,mode);
+  assert.deepEqual(calls,['eth_usingBigBlocks',mode?'eth_bigBlockGasPrice':'eth_gasPrice']);
+ }
+}
+console.log('PASS decimal conversions and HyperEVM gas class selection');

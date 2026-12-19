@@ -10,13 +10,20 @@ import {build} from './studio-build.mjs';
 import {creation,deployPlan,manifest,importManifest,publicStore,verifyRuntime} from '../contractforge-deploy/studio/deployment.js';
 const {all,trusted}=await build();
 const net={label:'Local Testnet',chainIdDec:31337,isMainnet:false,explorer:'http://localhost'};
-const fork=process.argv.includes('--fork-elysium-testnet');
-const sourceBlock=37081156;
+const chain=process.argv.includes('--fork-elysium-testnet')?99801:Number(process.argv.find(x=>x.startsWith('--fork-chain='))?.split('=')[1]||0);
+const endpoints={
+ 99801:['https://testnet-rpc.elysium.kinetiq.xyz',37081156],99901:['https://rpc.elysium.kinetiq.xyz',27797114],
+ 998:['https://rpc.hyperliquid-testnet.xyz/evm',72673130],999:['https://rpc.hyperliquid.xyz/evm',54320613],
+ 5042:['https://rpc.mainnet.arc.io',37188375],5042002:['https://rpc.testnet.arc.io',78158823]
+};
+const fork=chain!==0;
+assert(!fork||Object.hasOwn(endpoints,chain));
+const [rpcURL,sourceBlock]=endpoints[chain]||[];
 const probe=createServer();
 await new Promise(ok=>probe.listen(0,'127.0.0.1',ok));
 const {port}=probe.address();
 await new Promise(ok=>probe.close(ok));
-const flags=fork?['--fork-url','https://testnet-rpc.elysium.kinetiq.xyz','--fork-block-number',String(sourceBlock),'--no-storage-caching']:[];
+const flags=fork?['--fork-url',rpcURL,'--fork-block-number',String(sourceBlock),'--no-storage-caching']:[];
 const node=spawn('anvil',['--host','127.0.0.1','--port',String(port),'--silent','--chain-id','31337',...flags],{stdio:['ignore','ignore','inherit']});
 let id=0;
 async function call(method,params=[]){
@@ -44,10 +51,19 @@ try{
   const hash=await call('eth_sendTransaction',[{from:wallet,data:creation(all['Mock.sol:Mock'],[decimals])}]);
   return (await call('eth_getTransactionReceipt',[hash])).contractAddress;
  }
- const base=fork?tokens[99801].wrapped:await mock(18),usd=fork?tokens[99801].usdc:await mock(6);
+ const base=tokens[chain]?.wrapped||tokens[chain]?.whype||await mock(18),usd=fork?tokens[chain].usdc:await mock(6);
  if(fork){
   for(const [to,d] of [[base,18n],[usd,6n]])assert.equal(BigInt(await call('eth_call',[{to,data:'0x313ce567'},'latest'])),d);
-  console.log('PASS isolated Elysium Testnet fork, block',sourceBlock,'WHYPE 18, USDC 6, local chain 31337');
+  console.log('PASS isolated fork',chain,'block',sourceBlock,(tokens[chain].wrapped||tokens[chain].whype)?'WHYPE 18':'local mock 18','USDC 6, local chain 31337');
+ }
+ if([998,999].includes(chain)){
+  // Anvil inherits the fast block's gas cap. Model the documented slow block locally.
+  const fast=BigInt((await call('eth_getBlockByNumber',['latest',false])).gasLimit);
+  await call('evm_setBlockGasLimit',['0x1c9c380']);
+  await call('evm_mine');
+  const slow=BigInt((await call('eth_getBlockByNumber',['latest',false])).gasLimit);
+  assert.equal(slow,30000000n);
+  console.log('HyperEVM origin gas limit',fast,'local big-block model',slow);
  }
  const steps=[{alias:'amm',contract:'BalancaAMM.sol:BalancaAMM',args:[base,usd,wallet,guardian,reporter,verifier,'50000000000000000000','5000000000000000000']},
    {alias:'hedge',contract:'HedgeMandate.sol:HedgeMandate',args:['$amm',dedicated,observer]}];
@@ -55,7 +71,7 @@ try{
  const store=publicStore(memory);
  const rows=new Map();let sends=0,interrupted=true;
  const opts={net,artifacts:all,build:trusted.info,steps,wallet,store,lock:async(k,fn)=>fn(),active:()=>true,
-   onRecord:r=>rows.set(r.contractName,r),confirm:async()=>true,
+   onRecord:r=>rows.set(r.contractName,r),confirm:async({step,gas})=>{console.log('Estimate',step.alias,gas);return true;},
    call:async(m,p)=>{
     if(m==='eth_sendTransaction')sends++;
     if(m==='eth_getTransactionReceipt'&&interrupted){interrupted=false;throw Error('simulated interruption');}
@@ -118,6 +134,13 @@ try{
    assert.equal(quote.minOutput,BigInt(unit));assert.equal(quote.to,refs.amm);
    const result=await call('eth_call',[{from:wallet,to:quote.to,data:quote.data,value:quote.value},at.tag]);
    assert.ok(result.startsWith('0x'));
+   const worker=process.env.BALANCA_ROOT+'/worker/local-check.cjs';
+   if(fs.existsSync(worker)){
+    const hash=await call('eth_sendTransaction',[{from:wallet,to:quote.to,data:quote.data,value:quote.value}]);
+    assert.equal(BigInt((await call('eth_getTransactionReceipt',[hash])).status),1n);
+    await call('anvil_mine',['0x46']);
+    await require(worker).indexCycle(data,{...c,key:'isolated-anvil'},call);
+   }
    console.log('PASS Balança unsigned swap calldata simulated on Anvil, reserves and Capital event');
   }
   console.log('PASS independent Balança manifest reader and live local reserve inspection');

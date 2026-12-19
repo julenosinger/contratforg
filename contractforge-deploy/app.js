@@ -2099,7 +2099,7 @@ contract ${name} {
 const SWB_PROTOCOLS = {
   mixed: { title: 'Order book (mixed decimals)', text: 'The contract reads decimals() from both ERC-20 tokens at deployment (0–36). Use raw token quantities and a price in millionths of Token B per whole Token A. Call quoteFill before filling with a payment cap and deadline.' },
   amm:       { title: 'Constant-product AMM (x*y=k)', text: 'Liquidity pools. Providers add and remove liquidity and traders swap both ways. The swap fee stays in the pool for the liquidity providers.' },
-  orderbook: { title: 'Order-book / limit swap (StableFX-style)', text: 'Peer-to-peer orders, no pools and no AMM. A maker posts Token A at a price in Token B and takers fill it, fully or in part. The fee is paid in Token B to the fee collector, which is the deployer.' }
+  orderbook: { title: 'Order-book / limit swap (StableFX-style)', text: 'Peer-to-peer orders, no pools and no AMM. A maker posts Token A at a price in Token B and takers fill it, fully or in part. The fee is paid in Token B to the fee collector, which is the deployer. Legacy v1 rounds each fill separately. Small fills can leave the maker with zero proceeds. For new orders, select the mixed-decimals book with cumulative settlement.' }
 };
 
 function swbEl(tag, cls, text){

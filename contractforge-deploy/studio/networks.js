@@ -1,13 +1,16 @@
+// Canonical HyperEVM WHYPE per hyperliquid.gitbook.io/hyperliquid-docs/for-developers/hyperevm/wrapped-hype
 // From BalancaProtocol b51fb87, multi/registry.js and balances/common.js
 export const tokens={
   "998": {
     "usdc": "0x2B3370eE501B4a559b57D449569354196457D8Ab",
     "wrapped": null,
+    "whype": "0x5555555555555555555555555555555555555555",
     "infoURL": "https://api.hyperliquid-testnet.xyz/info"
   },
   "999": {
     "usdc": "0xb88339CB7199b77E23DB6E890353E22632Ba630f",
     "wrapped": null,
+    "whype": "0x5555555555555555555555555555555555555555",
     "infoURL": "https://api.hyperliquid.xyz/info"
   },
   "5042": {
@@ -42,7 +45,7 @@ export async function probe(call,net,base,quote){
     return Number(BigInt(raw));
   }
   const [a,b]=await Promise.all([digits(base),digits(quote)]);
-  check(b===6 && a<=18 && (!t.wrapped || a===18),'Invalid token precision');
+  check(b===6 && a<=18 && (!(t.wrapped||t.whype===base) || a===18),'Invalid token precision');
   await checkChain(call,net);
   return {block:Number(BigInt(block)),decimals:a};
 }
@@ -73,4 +76,13 @@ export async function writer(net,call){
   const to='0x3333333333333333333333333333333333333333';
   const code=await call('eth_getCode',[to,'latest']);
   return {address:to,codePresent:code!=='0x',action:'No action sent'};
+}
+
+// The HyperCore user flag lives outside the EVM. Never change the owner's setting.
+export async function blockPolicy(call,net,wallet){
+ if(!tokens[net.chainIdDec]?.infoURL)return null;
+ const enabled=await call('eth_usingBigBlocks',[address(wallet)]);
+ check(typeof enabled==='boolean','Cannot verify HyperEVM block preference');
+ const fee=await call(enabled?'eth_bigBlockGasPrice':'eth_gasPrice',[]);
+ return {enabled,feeWei:BigInt(fee).toString(),advice:enabled?'Large blocks enabled. Review gas and restore fast blocks after deployment.':'The AMM exceeds a 3M gas block. Select big blocks in Hyperliquid (evmUserModify) before deploying. Only the owner can change this preference.'};
 }

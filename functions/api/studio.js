@@ -5,7 +5,7 @@ const networks={
 };
 const methods=new Set(['eth_chainId','eth_blockNumber','eth_getCode','eth_getTransactionReceipt',
   'eth_getTransactionByHash','eth_getBlockByNumber','eth_getBalance','eth_getLogs','eth_call',
-  'eth_getStorageAt','eth_getTransactionCount','eth_estimateGas','eth_gasPrice','net_version']);
+  'eth_getStorageAt','eth_getTransactionCount','eth_estimateGas','eth_usingBigBlocks','eth_bigBlockGasPrice','eth_gasPrice','net_version']);
 const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',
   'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'"};
 const fail=(status,error)=>new Response(JSON.stringify({error}),{status,headers});

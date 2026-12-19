@@ -228,7 +228,7 @@ async function lab(op){
   return result.output?.result||'Local EVM · '+op+' completed';
 }
 
-import {tokens,probe,hyperRead,writer} from './networks.js';
+import {tokens,probe,hyperRead,writer,blockPolicy} from './networks.js';
 const checkWallet=()=>{
   check(window.ethereum?.request,'Connect an EVM wallet first');
   check(netSolidityDeployOk(scope()) && !active().chainIdAmbiguous,'Use a unique EVM chain ID for this manager');
@@ -271,6 +271,10 @@ async function deploy(){
       if(p.pinned && a.name==='BalancaAMM'){
         check(new Set(args.slice(0,6).map(address)).size===6,'Use six distinct, verified addresses');
         await probe(call,net,args[0],args[1]);
+        if(tokens[net.chainIdDec]?.infoURL&&BigInt(gas)>3000000n){
+          const policy=await blockPolicy(rpc(net),net,wallet);
+          check(policy.enabled,policy.advice);
+        }
       }
       check(await matGate([current],{template:'imported',name:a.name,code:canonical(p.input)}),'Review cancelled');
       const review=(a.abi.find(x=>x.type==='constructor')?.inputs||[]).map((x,i)=>(x.name||x.type)+' = '+JSON.stringify(args[i])).join('\n');

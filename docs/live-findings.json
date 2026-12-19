@@ -1,0 +1,622 @@
+[
+  {
+    "source": "golden-arcMain__genMultisend-both",
+    "contract": "ArcMultiSend",
+    "function": "multiSendNative",
+    "detector": "arbitrary-send-eth",
+    "impact": "High",
+    "confidence": "Medium",
+    "classification": "Risco aceito",
+    "location": "ArcMultiSend.multiSendNative(address[],uint256[]) (slither-out/src/golden-arcMain__genMultisend-both.sol#51-78) sends eth to arbitrary user"
+  },
+  {
+    "source": "golden-arcMain__genMultisend-native",
+    "contract": "ArcMultiSend",
+    "function": "multiSendNative",
+    "detector": "arbitrary-send-eth",
+    "impact": "High",
+    "confidence": "Medium",
+    "classification": "Risco aceito",
+    "location": "ArcMultiSend.multiSendNative(address[],uint256[]) (slither-out/src/golden-arcMain__genMultisend-native.sol#24-51) sends eth to arbitrary user"
+  },
+  {
+    "source": "golden-arcMain__genTreasury",
+    "contract": "ArcTreasury",
+    "function": "_callToken",
+    "detector": "incorrect-equality",
+    "impact": "Medium",
+    "confidence": "High",
+    "classification": "Falso positivo",
+    "location": "ArcTreasury._callToken(address,bytes) (slither-out/src/golden-arcMain__genTreasury.sol#135-138) uses a dangerous strict equality:"
+  },
+  {
+    "source": "golden-arcMain__genVault",
+    "contract": "ArcYieldVault",
+    "function": "_deposit",
+    "detector": "reentrancy-balance",
+    "impact": "High",
+    "confidence": "Medium",
+    "classification": "Falso positivo",
+    "location": "Reentrancy in ArcYieldVault._deposit(uint256,address,uint256) (slither-out/src/golden-arcMain__genVault.sol#91-108):"
+  },
+  {
+    "source": "golden-arcMain__genVault",
+    "contract": "ArcYieldVault",
+    "function": "_call",
+    "detector": "incorrect-equality",
+    "impact": "Medium",
+    "confidence": "High",
+    "classification": "Falso positivo",
+    "location": "ArcYieldVault._call(bytes) (slither-out/src/golden-arcMain__genVault.sol#174-177) uses a dangerous strict equality:"
+  },
+  {
+    "source": "golden-arcMain__simple-escrow",
+    "contract": "ArcEscrow",
+    "function": "fund",
+    "detector": "arbitrary-send-erc20",
+    "impact": "High",
+    "confidence": "High",
+    "classification": "Falso positivo",
+    "location": "ArcEscrow.fund() (slither-out/src/golden-arcMain__simple-escrow.sol#32-39) uses arbitrary from in transferFrom: require(bool,string)(token.transferFrom(buyer,address(this),amount),transferFrom failed) (slither-out/src/golden-arcMain__simple-escrow.sol#38)"
+  },
+  {
+    "source": "golden-arcMain__simple-smartwallet",
+    "contract": "ArcSmartWallet",
+    "function": "_call",
+    "detector": "arbitrary-send-eth",
+    "impact": "High",
+    "confidence": "Medium",
+    "classification": "Risco aceito",
+    "location": "ArcSmartWallet._call(address,uint256,bytes) (slither-out/src/golden-arcMain__simple-smartwallet.sol#286-296) sends eth to arbitrary user"
+  },
+  {
+    "source": "golden-arcMain__simple-smartwallet",
+    "contract": "ArcSmartWallet",
+    "function": "_checkSession",
+    "detector": "uninitialized-local",
+    "impact": "Medium",
+    "confidence": "Medium",
+    "classification": "Falso positivo",
+    "location": "ArcSmartWallet._checkSession(address,address,bytes).selector (slither-out/src/golden-arcMain__simple-smartwallet.sol#240) is a local variable never initialized"
+  },
+  {
+    "source": "golden-arcMain__simple-staking",
+    "contract": "ArcStaking",
+    "function": "stake",
+    "detector": "reentrancy-no-eth",
+    "impact": "Medium",
+    "confidence": "Medium",
+    "classification": "Falso positivo",
+    "location": "Reentrancy in ArcStaking.stake(uint256) (slither-out/src/golden-arcMain__simple-staking.sol#85-94):"
+  },
+  {
+    "source": "golden-arcMain__swap-amm-factory",
+    "contract": "ArcSwapAMMPair",
+    "function": "_push",
+    "detector": "reentrancy-balance",
+    "impact": "High",
+    "confidence": "Medium",
+    "classification": "Falso positivo",
+    "location": "Reentrancy in ArcSwapAMMPair._push(IERC20,address,uint256) (slither-out/src/golden-arcMain__swap-amm-factory.sol#227-237):"
+  },
+  {
+    "source": "golden-arcMain__swap-amm-factory",
+    "contract": "ArcSwapAMMPair",
+    "function": "_push",
+    "detector": "reentrancy-balance",
+    "impact": "High",
+    "confidence": "Medium",
+    "classification": "Falso positivo",
+    "location": "Reentrancy in ArcSwapAMMPair._push(IERC20,address,uint256) (slither-out/src/golden-arcMain__swap-amm-factory.sol#227-237):"
+  },
+  {
+    "source": "golden-arcMain__swap-amm-factory",
+    "contract": "ArcSwapAMMPair",
+    "function": "_pull",
+    "detector": "reentrancy-balance",
+    "impact": "High",
+    "confidence": "Medium",
+    "classification": "Falso positivo",
+    "location": "Reentrancy in ArcSwapAMMPair._pull(IERC20,uint256) (slither-out/src/golden-arcMain__swap-amm-factory.sol#219-223):"
+  },
+  {
+    "source": "golden-arcMain__swap-amm-factory",
+    "contract": "ArcSwapAMMPair",
+    "function": "addLiquidity",
+    "detector": "divide-before-multiply",
+    "impact": "Medium",
+    "confidence": "Medium",
+    "classification": "Risco aceito",
+    "location": "ArcSwapAMMPair.addLiquidity(uint256,uint256,uint256,uint256,uint256) (slither-out/src/golden-arcMain__swap-amm-factory.sol#67-112) performs a multiplication on the result of a division:"
+  },
+  {
+    "source": "golden-arcMain__swap-amm-factory",
+    "contract": "ArcSwapAMMPair",
+    "function": "addLiquidity",
+    "detector": "divide-before-multiply",
+    "impact": "Medium",
+    "confidence": "Medium",
+    "classification": "Risco aceito",
+    "location": "ArcSwapAMMPair.addLiquidity(uint256,uint256,uint256,uint256,uint256) (slither-out/src/golden-arcMain__swap-amm-factory.sol#67-112) performs a multiplication on the result of a division:"
+  },
+  {
+    "source": "golden-arcMain__swap-amm-factory",
+    "contract": "ArcSwapAMMPair",
+    "function": "_pull",
+    "detector": "incorrect-equality",
+    "impact": "Medium",
+    "confidence": "High",
+    "classification": "Falso positivo",
+    "location": "ArcSwapAMMPair._pull(IERC20,uint256) (slither-out/src/golden-arcMain__swap-amm-factory.sol#219-223) uses a dangerous strict equality:"
+  },
+  {
+    "source": "golden-arcMain__swap-amm-factory",
+    "contract": "ArcSwapAMMPair",
+    "function": "_push",
+    "detector": "incorrect-equality",
+    "impact": "Medium",
+    "confidence": "High",
+    "classification": "Falso positivo",
+    "location": "ArcSwapAMMPair._push(IERC20,address,uint256) (slither-out/src/golden-arcMain__swap-amm-factory.sol#227-237) uses a dangerous strict equality:"
+  },
+  {
+    "source": "golden-arcMain__swap-amm-single",
+    "contract": "ArcSwapAMM",
+    "function": "_push",
+    "detector": "reentrancy-balance",
+    "impact": "High",
+    "confidence": "Medium",
+    "classification": "Falso positivo",
+    "location": "Reentrancy in ArcSwapAMM._push(IERC20,address,uint256) (slither-out/src/golden-arcMain__swap-amm-single.sol#228-238):"
+  },
+  {
+    "source": "golden-arcMain__swap-amm-single",
+    "contract": "ArcSwapAMM",
+    "function": "_push",
+    "detector": "reentrancy-balance",
+    "impact": "High",
+    "confidence": "Medium",
+    "classification": "Falso positivo",
+    "location": "Reentrancy in ArcSwapAMM._push(IERC20,address,uint256) (slither-out/src/golden-arcMain__swap-amm-single.sol#228-238):"
+  },
+  {
+    "source": "golden-arcMain__swap-amm-single",
+    "contract": "ArcSwapAMM",
+    "function": "_pull",
+    "detector": "reentrancy-balance",
+    "impact": "High",
+    "confidence": "Medium",
+    "classification": "Falso positivo",
+    "location": "Reentrancy in ArcSwapAMM._pull(IERC20,uint256) (slither-out/src/golden-arcMain__swap-amm-single.sol#220-224):"
+  },
+  {
+    "source": "golden-arcMain__swap-amm-single",
+    "contract": "ArcSwapAMM",
+    "function": "addLiquidity",
+    "detector": "divide-before-multiply",
+    "impact": "Medium",
+    "confidence": "Medium",
+    "classification": "Risco aceito",
+    "location": "ArcSwapAMM.addLiquidity(uint256,uint256,uint256,uint256,uint256) (slither-out/src/golden-arcMain__swap-amm-single.sol#68-113) performs a multiplication on the result of a division:"
+  },
+  {
+    "source": "golden-arcMain__swap-amm-single",
+    "contract": "ArcSwapAMM",
+    "function": "addLiquidity",
+    "detector": "divide-before-multiply",
+    "impact": "Medium",
+    "confidence": "Medium",
+    "classification": "Risco aceito",
+    "location": "ArcSwapAMM.addLiquidity(uint256,uint256,uint256,uint256,uint256) (slither-out/src/golden-arcMain__swap-amm-single.sol#68-113) performs a multiplication on the result of a division:"
+  },
+  {
+    "source": "golden-arcMain__swap-amm-single",
+    "contract": "ArcSwapAMM",
+    "function": "_push",
+    "detector": "incorrect-equality",
+    "impact": "Medium",
+    "confidence": "High",
+    "classification": "Falso positivo",
+    "location": "ArcSwapAMM._push(IERC20,address,uint256) (slither-out/src/golden-arcMain__swap-amm-single.sol#228-238) uses a dangerous strict equality:"
+  },
+  {
+    "source": "golden-arcMain__swap-amm-single",
+    "contract": "ArcSwapAMM",
+    "function": "_pull",
+    "detector": "incorrect-equality",
+    "impact": "Medium",
+    "confidence": "High",
+    "classification": "Falso positivo",
+    "location": "ArcSwapAMM._pull(IERC20,uint256) (slither-out/src/golden-arcMain__swap-amm-single.sol#220-224) uses a dangerous strict equality:"
+  },
+  {
+    "source": "golden-arcMain__swap-orderbook-factory",
+    "contract": "ArcSwapAMM",
+    "function": "createOrder",
+    "detector": "reentrancy-balance",
+    "impact": "High",
+    "confidence": "Medium",
+    "classification": "Falso positivo",
+    "location": "Reentrancy in ArcSwapAMM.createOrder(uint256,uint256) (slither-out/src/golden-arcMain__swap-orderbook-factory.sol#52-61):"
+  },
+  {
+    "source": "golden-arcMain__swap-orderbook-factory",
+    "contract": "ArcSwapAMM",
+    "function": "fillOrder",
+    "detector": "divide-before-multiply",
+    "impact": "Medium",
+    "confidence": "Medium",
+    "classification": "Risco efetivo",
+    "location": "ArcSwapAMM.fillOrder(uint256,uint256) (slither-out/src/golden-arcMain__swap-orderbook-factory.sol#63-82) performs a multiplication on the result of a division:"
+  },
+  {
+    "source": "golden-arcMain__swap-orderbook-factory",
+    "contract": "ArcSwapAMM",
+    "function": "createOrder",
+    "detector": "incorrect-equality",
+    "impact": "Medium",
+    "confidence": "High",
+    "classification": "Falso positivo",
+    "location": "ArcSwapAMM.createOrder(uint256,uint256) (slither-out/src/golden-arcMain__swap-orderbook-factory.sol#52-61) uses a dangerous strict equality:"
+  },
+  {
+    "source": "golden-basesep__genTreasury",
+    "contract": "ArcTreasury",
+    "function": "_callToken",
+    "detector": "incorrect-equality",
+    "impact": "Medium",
+    "confidence": "High",
+    "classification": "Falso positivo",
+    "location": "ArcTreasury._callToken(address,bytes) (slither-out/src/golden-basesep__genTreasury.sol#135-138) uses a dangerous strict equality:"
+  },
+  {
+    "source": "golden-basesep__simple-smartwallet",
+    "contract": "ArcSmartWallet",
+    "function": "_call",
+    "detector": "arbitrary-send-eth",
+    "impact": "High",
+    "confidence": "Medium",
+    "classification": "Risco aceito",
+    "location": "ArcSmartWallet._call(address,uint256,bytes) (slither-out/src/golden-basesep__simple-smartwallet.sol#286-296) sends eth to arbitrary user"
+  },
+  {
+    "source": "golden-basesep__simple-smartwallet",
+    "contract": "ArcSmartWallet",
+    "function": "_checkSession",
+    "detector": "uninitialized-local",
+    "impact": "Medium",
+    "confidence": "Medium",
+    "classification": "Falso positivo",
+    "location": "ArcSmartWallet._checkSession(address,address,bytes).selector (slither-out/src/golden-basesep__simple-smartwallet.sol#240) is a local variable never initialized"
+  },
+  {
+    "source": "portable__Amm",
+    "contract": "ArcSwapAMM",
+    "function": "_pull",
+    "detector": "reentrancy-balance",
+    "impact": "High",
+    "confidence": "Medium",
+    "classification": "Falso positivo",
+    "location": "Reentrancy in ArcSwapAMM._pull(IERC20,uint256) (slither-out/src/portable__Amm.sol#220-224):"
+  },
+  {
+    "source": "portable__Amm",
+    "contract": "ArcSwapAMM",
+    "function": "_push",
+    "detector": "reentrancy-balance",
+    "impact": "High",
+    "confidence": "Medium",
+    "classification": "Falso positivo",
+    "location": "Reentrancy in ArcSwapAMM._push(IERC20,address,uint256) (slither-out/src/portable__Amm.sol#228-238):"
+  },
+  {
+    "source": "portable__Amm",
+    "contract": "ArcSwapAMM",
+    "function": "_push",
+    "detector": "reentrancy-balance",
+    "impact": "High",
+    "confidence": "Medium",
+    "classification": "Falso positivo",
+    "location": "Reentrancy in ArcSwapAMM._push(IERC20,address,uint256) (slither-out/src/portable__Amm.sol#228-238):"
+  },
+  {
+    "source": "portable__Amm",
+    "contract": "ArcSwapAMM",
+    "function": "addLiquidity",
+    "detector": "divide-before-multiply",
+    "impact": "Medium",
+    "confidence": "Medium",
+    "classification": "Risco aceito",
+    "location": "ArcSwapAMM.addLiquidity(uint256,uint256,uint256,uint256,uint256) (slither-out/src/portable__Amm.sol#68-113) performs a multiplication on the result of a division:"
+  },
+  {
+    "source": "portable__Amm",
+    "contract": "ArcSwapAMM",
+    "function": "addLiquidity",
+    "detector": "divide-before-multiply",
+    "impact": "Medium",
+    "confidence": "Medium",
+    "classification": "Risco aceito",
+    "location": "ArcSwapAMM.addLiquidity(uint256,uint256,uint256,uint256,uint256) (slither-out/src/portable__Amm.sol#68-113) performs a multiplication on the result of a division:"
+  },
+  {
+    "source": "portable__Amm",
+    "contract": "ArcSwapAMM",
+    "function": "_push",
+    "detector": "incorrect-equality",
+    "impact": "Medium",
+    "confidence": "High",
+    "classification": "Falso positivo",
+    "location": "ArcSwapAMM._push(IERC20,address,uint256) (slither-out/src/portable__Amm.sol#228-238) uses a dangerous strict equality:"
+  },
+  {
+    "source": "portable__Amm",
+    "contract": "ArcSwapAMM",
+    "function": "_pull",
+    "detector": "incorrect-equality",
+    "impact": "Medium",
+    "confidence": "High",
+    "classification": "Falso positivo",
+    "location": "ArcSwapAMM._pull(IERC20,uint256) (slither-out/src/portable__Amm.sol#220-224) uses a dangerous strict equality:"
+  },
+  {
+    "source": "portable__Book",
+    "contract": "Orderbook",
+    "function": "createOrder",
+    "detector": "reentrancy-balance",
+    "impact": "High",
+    "confidence": "Medium",
+    "classification": "Falso positivo",
+    "location": "Reentrancy in Orderbook.createOrder(uint256,uint256) (slither-out/src/portable__Book.sol#52-61):"
+  },
+  {
+    "source": "portable__Book",
+    "contract": "Orderbook",
+    "function": "fillOrder",
+    "detector": "divide-before-multiply",
+    "impact": "Medium",
+    "confidence": "Medium",
+    "classification": "Risco efetivo",
+    "location": "Orderbook.fillOrder(uint256,uint256) (slither-out/src/portable__Book.sol#63-82) performs a multiplication on the result of a division:"
+  },
+  {
+    "source": "portable__Book",
+    "contract": "Orderbook",
+    "function": "createOrder",
+    "detector": "incorrect-equality",
+    "impact": "Medium",
+    "confidence": "High",
+    "classification": "Falso positivo",
+    "location": "Orderbook.createOrder(uint256,uint256) (slither-out/src/portable__Book.sol#52-61) uses a dangerous strict equality:"
+  },
+  {
+    "source": "portable__Escrow",
+    "contract": "ArcEscrow",
+    "function": "fund",
+    "detector": "arbitrary-send-erc20",
+    "impact": "High",
+    "confidence": "High",
+    "classification": "Falso positivo",
+    "location": "ArcEscrow.fund() (slither-out/src/portable__Escrow.sol#36-43) uses arbitrary from in transferFrom: require(bool,string)(token.transferFrom(buyer,address(this),amount),transferFrom failed) (slither-out/src/portable__Escrow.sol#42)"
+  },
+  {
+    "source": "portable__MixedBook",
+    "contract": "ArcSwapAMM",
+    "function": "_move",
+    "detector": "reentrancy-balance",
+    "impact": "High",
+    "confidence": "Medium",
+    "classification": "Falso positivo",
+    "location": "Reentrancy in ArcSwapAMM._move(IERC20,address,address,uint256) (slither-out/src/portable__MixedBook.sol#178-188):"
+  },
+  {
+    "source": "portable__MixedBook",
+    "contract": "ArcSwapAMM",
+    "function": "_move",
+    "detector": "reentrancy-balance",
+    "impact": "High",
+    "confidence": "Medium",
+    "classification": "Falso positivo",
+    "location": "Reentrancy in ArcSwapAMM._move(IERC20,address,address,uint256) (slither-out/src/portable__MixedBook.sol#178-188):"
+  },
+  {
+    "source": "portable__MixedBook",
+    "contract": "ArcSwapAMM",
+    "function": "_prefix",
+    "detector": "divide-before-multiply",
+    "impact": "Medium",
+    "confidence": "Medium",
+    "classification": "Falso positivo",
+    "location": "ArcSwapAMM._prefix(uint256,uint256) (slither-out/src/portable__MixedBook.sol#76-80) performs a multiplication on the result of a division:"
+  },
+  {
+    "source": "portable__MixedBook",
+    "contract": "ArcSwapAMM",
+    "function": "_move",
+    "detector": "incorrect-equality",
+    "impact": "Medium",
+    "confidence": "High",
+    "classification": "Falso positivo",
+    "location": "ArcSwapAMM._move(IERC20,address,address,uint256) (slither-out/src/portable__MixedBook.sol#178-188) uses a dangerous strict equality:"
+  },
+  {
+    "source": "portable__Staking",
+    "contract": "ArcStaking",
+    "function": "stake",
+    "detector": "reentrancy-no-eth",
+    "impact": "Medium",
+    "confidence": "Medium",
+    "classification": "Falso positivo",
+    "location": "Reentrancy in ArcStaking.stake(uint256) (slither-out/src/portable__Staking.sol#89-98):"
+  },
+  {
+    "source": "portable__Treasury",
+    "contract": "ArcTreasury",
+    "function": "_callToken",
+    "detector": "incorrect-equality",
+    "impact": "Medium",
+    "confidence": "High",
+    "classification": "Falso positivo",
+    "location": "ArcTreasury._callToken(address,bytes) (slither-out/src/portable__Treasury.sol#137-140) uses a dangerous strict equality:"
+  },
+  {
+    "source": "portable__Vault",
+    "contract": "ArcYieldVault",
+    "function": "_deposit",
+    "detector": "reentrancy-balance",
+    "impact": "High",
+    "confidence": "Medium",
+    "classification": "Falso positivo",
+    "location": "Reentrancy in ArcYieldVault._deposit(uint256,address,uint256) (slither-out/src/portable__Vault.sol#94-111):"
+  },
+  {
+    "source": "portable__Vault",
+    "contract": "ArcYieldVault",
+    "function": "_call",
+    "detector": "incorrect-equality",
+    "impact": "Medium",
+    "confidence": "High",
+    "classification": "Falso positivo",
+    "location": "ArcYieldVault._call(bytes) (slither-out/src/portable__Vault.sol#177-180) uses a dangerous strict equality:"
+  },
+  {
+    "source": "portable__VaultCap15",
+    "contract": "ArcYieldVault",
+    "function": "_deposit",
+    "detector": "reentrancy-balance",
+    "impact": "High",
+    "confidence": "Medium",
+    "classification": "Falso positivo",
+    "location": "Reentrancy in ArcYieldVault._deposit(uint256,address,uint256) (slither-out/src/portable__VaultCap15.sol#98-115):"
+  },
+  {
+    "source": "portable__VaultCap15",
+    "contract": "ArcYieldVault",
+    "function": "_call",
+    "detector": "incorrect-equality",
+    "impact": "Medium",
+    "confidence": "High",
+    "classification": "Falso positivo",
+    "location": "ArcYieldVault._call(bytes) (slither-out/src/portable__VaultCap15.sol#181-184) uses a dangerous strict equality:"
+  },
+  {
+    "source": "portable__VaultCap1p0000001",
+    "contract": "ArcYieldVault",
+    "function": "_deposit",
+    "detector": "reentrancy-balance",
+    "impact": "High",
+    "confidence": "Medium",
+    "classification": "Falso positivo",
+    "location": "Reentrancy in ArcYieldVault._deposit(uint256,address,uint256) (slither-out/src/portable__VaultCap1p0000001.sol#98-115):"
+  },
+  {
+    "source": "portable__VaultCap1p0000001",
+    "contract": "ArcYieldVault",
+    "function": "_call",
+    "detector": "incorrect-equality",
+    "impact": "Medium",
+    "confidence": "High",
+    "classification": "Falso positivo",
+    "location": "ArcYieldVault._call(bytes) (slither-out/src/portable__VaultCap1p0000001.sol#181-184) uses a dangerous strict equality:"
+  },
+  {
+    "source": "portable__VaultCap500",
+    "contract": "ArcYieldVault",
+    "function": "_deposit",
+    "detector": "reentrancy-balance",
+    "impact": "High",
+    "confidence": "Medium",
+    "classification": "Falso positivo",
+    "location": "Reentrancy in ArcYieldVault._deposit(uint256,address,uint256) (slither-out/src/portable__VaultCap500.sol#98-115):"
+  },
+  {
+    "source": "portable__VaultCap500",
+    "contract": "ArcYieldVault",
+    "function": "_call",
+    "detector": "incorrect-equality",
+    "impact": "Medium",
+    "confidence": "High",
+    "classification": "Falso positivo",
+    "location": "ArcYieldVault._call(bytes) (slither-out/src/portable__VaultCap500.sol#181-184) uses a dangerous strict equality:"
+  },
+  {
+    "source": "portable__VaultCapSubSubUnit",
+    "contract": "ArcYieldVault",
+    "function": "_deposit",
+    "detector": "reentrancy-balance",
+    "impact": "High",
+    "confidence": "Medium",
+    "classification": "Falso positivo",
+    "location": "Reentrancy in ArcYieldVault._deposit(uint256,address,uint256) (slither-out/src/portable__VaultCapSubSubUnit.sol#98-115):"
+  },
+  {
+    "source": "portable__VaultCapSubSubUnit",
+    "contract": "ArcYieldVault",
+    "function": "_call",
+    "detector": "incorrect-equality",
+    "impact": "Medium",
+    "confidence": "High",
+    "classification": "Falso positivo",
+    "location": "ArcYieldVault._call(bytes) (slither-out/src/portable__VaultCapSubSubUnit.sol#181-184) uses a dangerous strict equality:"
+  },
+  {
+    "source": "portable__VaultCapSubUnit",
+    "contract": "ArcYieldVault",
+    "function": "_deposit",
+    "detector": "reentrancy-balance",
+    "impact": "High",
+    "confidence": "Medium",
+    "classification": "Falso positivo",
+    "location": "Reentrancy in ArcYieldVault._deposit(uint256,address,uint256) (slither-out/src/portable__VaultCapSubUnit.sol#98-115):"
+  },
+  {
+    "source": "portable__VaultCapSubUnit",
+    "contract": "ArcYieldVault",
+    "function": "_call",
+    "detector": "incorrect-equality",
+    "impact": "Medium",
+    "confidence": "High",
+    "classification": "Falso positivo",
+    "location": "ArcYieldVault._call(bytes) (slither-out/src/portable__VaultCapSubUnit.sol#181-184) uses a dangerous strict equality:"
+  },
+  {
+    "source": "portable__VaultCapTrailingZeros",
+    "contract": "ArcYieldVault",
+    "function": "_deposit",
+    "detector": "reentrancy-balance",
+    "impact": "High",
+    "confidence": "Medium",
+    "classification": "Falso positivo",
+    "location": "Reentrancy in ArcYieldVault._deposit(uint256,address,uint256) (slither-out/src/portable__VaultCapTrailingZeros.sol#98-115):"
+  },
+  {
+    "source": "portable__VaultCapTrailingZeros",
+    "contract": "ArcYieldVault",
+    "function": "_call",
+    "detector": "incorrect-equality",
+    "impact": "Medium",
+    "confidence": "High",
+    "classification": "Falso positivo",
+    "location": "ArcYieldVault._call(bytes) (slither-out/src/portable__VaultCapTrailingZeros.sol#181-184) uses a dangerous strict equality:"
+  },
+  {
+    "source": "portable__Wallet",
+    "contract": "ArcSmartWallet",
+    "function": "_call",
+    "detector": "arbitrary-send-eth",
+    "impact": "High",
+    "confidence": "Medium",
+    "classification": "Risco aceito",
+    "location": "ArcSmartWallet._call(address,uint256,bytes) (slither-out/src/portable__Wallet.sol#288-298) sends eth to arbitrary user"
+  },
+  {
+    "source": "portable__Wallet",
+    "contract": "ArcSmartWallet",
+    "function": "_checkSession",
+    "detector": "uninitialized-local",
+    "impact": "Medium",
+    "confidence": "Medium",
+    "classification": "Falso positivo",
+    "location": "ArcSmartWallet._checkSession(address,address,bytes).selector (slither-out/src/portable__Wallet.sol#242) is a local variable never initialized"
+  }
+]

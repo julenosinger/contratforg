@@ -1,6 +1,6 @@
 import {check,canonical,sha} from './project.js';
 import {address,creation,identity,inspectReceipt,verifyRuntime,checkChain,json,manifest,finality} from './deployment.js';
-import {probe,tokens} from './networks.js';
+import {probe,tokens,blockPolicy} from './networks.js';
 
 export function units(text,decimals){
  check(Number.isInteger(decimals)&&decimals>=0&&decimals<=18,'Validate token precision first');
@@ -32,9 +32,15 @@ export function mountWizard(p,ui){
   const n=selected(),t=tokens[n.chainIdDec],saved=JSON.parse(localStorage.getItem(key())||'{}');
   verification=null;invalidate();summary.textContent='';
   for(const [k,f] of Object.entries(inputs))f.value=saved[k]||'';
-  inputs.base.value=inputs.base.value||t.wrapped||'';inputs.quote.value=t.usdc;
+  inputs.base.value=inputs.base.value||t.wrapped||t.whype||'';inputs.quote.value=t.usdc;
   heading.textContent=n.label+' · chain '+n.chainIdDec+' · '+n.gasSymbol+(n.isMainnet?' · real funds':' · test assets')+' · Enter human amounts. Local tests never use these addresses.';
  }
+ button(p,'Check HyperEVM block mode',async()=>{
+  const n=requireNet(),owner=inputs.owner.value.trim(),policy=await blockPolicy(rpc(n),n,owner);
+  if(!policy)return 'Selected network has no HyperEVM block preference';
+  summary.textContent=json({owner,...policy,documentation:'https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/hyperevm/dual-block-architecture'});
+  return policy.advice;
+ });
  const requireNet=()=>{check(selected()===active(),'Apply the selected network first');return active();};
  button(p,'Apply network',async()=>{
   const n=selected();
@@ -91,11 +97,14 @@ export function mountWizard(p,ui){
  button(actions,'8–9 · Simulate and estimate',async()=>{
    const s=snapshot();await validate();
    const {p,n,v,plan,limits,caps}=build(),call=rpc(n);
+   const policy=await blockPolicy(call,n,v.owner);
+   if(policy)summary.textContent=json(policy);
    const tx={from:v.owner,data:creation(p.all[code],plan[0].args),value:'0x0'};
-   const gas=await call('eth_estimateGas',[tx]);
+   const gas=await call('eth_estimateGas',[tx]).catch(e=>{throw Error(e.message+(policy?' · '+policy.advice:''))});
+   if(policy&&!policy.enabled&&BigInt(gas)>3000000n)throw Error(policy.advice);
    const runtime=verifyRuntime(p.all[code],await call('eth_call',[tx,'latest']));
    check(s===snapshot()&&n===active()&&ready()===p,'Draft changed');
-   summary.textContent=json({network:n.label,publicDraft:v,init:plan,limits,caps,ammGas:String(BigInt(gas)),runtime,
+   summary.textContent=json({network:n.label,policy,publicDraft:v,init:plan,limits,caps,ammGas:String(BigInt(gas)),runtime,
     mandate:'Depends on the confirmed AMM. Gas and simulation run before its separate signature.'});
    reviewed=s;return 'Simulated · review public addresses and atomic values';
  });
@@ -112,7 +121,7 @@ export function mountWizard(p,ui){
     const a=p.all[step.contract],args=[...step.args];
     if(step.alias==='hedge')args[0]=verified[0].address;
     const intent=await identity(p.meta,a,args,n.chainIdDec,v.owner);
-    const match=records().find(x=>x.initCodeHash===intent.initCodeHash&&x.wallet===intent.wallet&&x.projectId===intent.projectId);
+    const match=records().find(x=>x.deploymentId===intent.deploymentId&&x.chainId===n.chainIdDec);
     check(match,'Verify or resume '+step.alias+' in the deployment plan');
     const r=await inspectReceipt(call,n,a,intent,match.transactionHash);
     check(r&&await finality(call,n,r.deploymentBlock)==='Finalized','Waiting for finality');
