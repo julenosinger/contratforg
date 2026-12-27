@@ -15,7 +15,7 @@
     "test:studio": "node live-recovery.mjs && node operation-recovery.mjs && node studio-project.mjs && node studio-rpc.mjs && node studio-build.mjs && node studio-integration.mjs && node studio-browser.mjs"
   },
   "devDependencies": {
-    "ethers": "5.7.2",
+    "ethers": "6.17.0",
     "jsdom": "^30.1.3",
     "playwright": "^1.65.0",
     "solc": "0.8.24"
