@@ -344,9 +344,9 @@ async function labLoadContract(){
     await labResetState();
     labStatus('Compiling…', 'busy');
     await labSetupTokens(pendingSource.code);
-    if(pendingSource.template==='treasury-vault'){
+    if(pendingSource.labTokens){
       // Local interfaces only. Never simulate CCTP attestation success.
-      for(const [addr,decimals] of pendingSource.labTokens||[]){
+      for(const [addr,decimals] of [...(pendingSource.labGovernance?.labTokens||[]),...pendingSource.labTokens]){
         if(decimals===6) await LAB.lab.setCode(addr,LAB.mocks.usdc);
         else if(Number.isInteger(decimals) && decimals>=0 && decimals<=36){
           const mock=await labCompile('LabAsset',LAB_MOCKS_SRC.replace('decimals = 6;', 'decimals = '+decimals+';'));
@@ -359,7 +359,7 @@ async function labLoadContract(){
     const { contracts } = await labCompile(pendingSource.name, pendingSource.code);
     const names = Object.keys(contracts);
     const target = contracts[pendingSource.name] ? pendingSource.name : names[names.length - 1];
-    LAB.compiled = { name: target, abi: contracts[target].abi, bytecode: '0x' + contracts[target].evm.bytecode.object };
+    LAB.compiled = { evidenceAbi:pendingSource.template==='treasury-vault'?contracts.TreasuryEvidence?.abi:undefined, name: target, abi: contracts[target].abi, bytecode: '0x' + contracts[target].evm.bytecode.object };
     LAB.loadedHash = labHash(pendingSource.code);
     LAB.ctorInputs = (LAB.compiled.abi.find(x => x.type === 'constructor') || { inputs: [] }).inputs;
     labRenderCtorForm();
@@ -421,6 +421,24 @@ async function labDeploy(values){
   labRecord({ fn: 'deploy ' + c.name, kind: 'deploy', by: from.name, ok: true, result: 'deployed at ' + LAB.contract.address, gas: String(res.gasUsed), when });
   labStatus('Ready: ' + c.name + ' at ' + pgShort(LAB.contract.address), 'ok');
   labLog('ok', c.name + ' is deployed in the lab at ' + LAB.contract.address + ' (gas ' + res.gasUsed + ').');
+  if(c.evidenceAbi){
+    // Inspect the locally created pair only. No external RPC and no signatures.
+    const read=async(address,iface,method)=>{
+      const call=await LAB.lab.staticCall({from:from.addr,to:address,data:iface.encodeFunctionData(method,[]),value:0n});
+      if(!call.ok)throw Error('Local Treasury check failed · '+method);
+      return iface.decodeFunctionResult(method,call.returnData)[0];
+    };
+    const {address,iface}=LAB.contract;
+    const helper=await read(address,iface,'evidence');
+    const module=new ethers.utils.Interface(c.evidenceAbi);
+    const bound=await read(helper,module,'vault');
+    const threshold=await read(helper,module,'threshold');
+    const mask=await read(address,iface,'stops');
+    const owner=await read(address,iface,'owner');
+    if(bound.toLowerCase()!==address.toLowerCase()||threshold.lt(2)||!mask.eq(63)||
+      (values.length&&owner.toLowerCase()!==values[0].toLowerCase()))throw Error('Local Treasury binding mismatch');
+    labLog('ok','TreasuryEvidence linked · '+helper+' · verifier quorum '+threshold+' · initial stop mask '+mask);
+  }
   labRenderCtorForm();
   labRenderFunctions();
   labRenderHeader();

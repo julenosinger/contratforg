@@ -1,4 +1,5 @@
-import {gov,config,addr,source} from './treasury-config.mjs';
+import {execFileSync} from 'node:child_process';
+import {real,gov,config,addr,source} from './treasury-config.mjs';
 import {units,arcUnits} from '../contractforge-deploy/treasury-t1/generator.js';
 import {ethers} from 'ethers';
 import fs from 'node:fs';
@@ -9,7 +10,10 @@ export function compile(c){
   const src=source(c);
   assert.equal(src,source(c));
   const input={language:'Solidity',sources:{'T.sol':{content:src}},settings:{optimizer:{enabled:true,runs:200},outputSelection:{'*':{'*':['abi','evm.bytecode.object','evm.deployedBytecode.object']}}}};
-  const out=JSON.parse(solc.compile(JSON.stringify(input)));
+  const payload=JSON.stringify(input);
+  const out=JSON.parse(process.env.TREASURY_SOLC ?
+    execFileSync(process.env.TREASURY_SOLC,['--standard-json'],{input:payload,encoding:'utf8',maxBuffer:10_000_000}) :
+    solc.compile(payload));
   for(const e of out.errors||[])if(e.severity==='error')throw Error(e.formattedMessage);
   const a=out.contracts['T.sol'][c.name];
   const runtime=a.evm.deployedBytecode.object.length/2,init=a.evm.bytecode.object.length/2;
@@ -30,7 +34,7 @@ export function compile(c){
   return a;
 }
 const v=config();
-for(const c of [{...v,domains:[]},{...v,domains:[0,0]},{...v,domains:[4]},{...v,policyDelay:3599},
+for(const c of [{...v,quorum:1},{...v,verifiers:v.Operator+'\n'+v.Guardian},{...real,hardDaily:'1'},{...real,max:'0.0000000000000000001'},{...real,tokens:v.assets[0].token+' 6 20 30'},{...v,domains:[]},{...v,domains:[0,0]},{...v,domains:[4]},{...v,policyDelay:3599},
   {...gov,routes:addr(18)+' 0x095ea7b3'},{...gov,routes:addr(18)+' 0x12345678'},{...gov,guardian:addr(1)},
   {...gov,threshold:4},{...gov,signers:gov.signers+'\n'+addr(1)},{...gov,delay:3600},{...gov,confirmed:false},
   {...v,cap:100},{...v,name:'Foo {}'},{...v,Admin:v.Operator},{...v,assets:v.assets.concat(v.assets[0])},
@@ -44,7 +48,7 @@ assert.deepEqual(arcUnits('1234567890123456789'),{units:1234567n,dust:8901234567
 assert.equal(units('99000000000.000001',6),99000000000000001n);
 assert.throws(()=>units('0.0000001',6));
 const custom={...v.assets[0],token:addr(12),symbol:'USDx'};
-for(const c of [gov,v,config(5042002),{...gov,chain:1,tokens:addr(12)+' 100 1000',routes:addr(15)+' 0x8456cb59'},
+for(const c of [gov,real,{...gov,rolling:true,name:"Rolling"},v,config(5042002),{...gov,chain:1,tokens:addr(12)+' 100 1000',routes:addr(15)+' 0x8456cb59'},
  {...v,linked:false,owner:addr(14),cctp:false},{...v,chain:1,assets:[custom,{...custom,native:true,decimals:18,symbol:'ETH'}],cctp:false}]){
   if(process.env.OUT)fs.writeFileSync(process.env.OUT+'/'+c.name+c.chain+(c.cctp?'C':'')+'.sol',source(c));
   compile(c);

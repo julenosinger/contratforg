@@ -2,7 +2,7 @@
 const get=id=>document.getElementById(id);
 const historyKey='cf:treasury:history:2';
 const hash=x=>ethers.utils.id(typeof x==='string'?x:JSON.stringify(x));
-const isTreasury=s=>s?.template==='treasury'||s?.template?.startsWith('treasury-')||/ContractForge T[12] \| maturity: experimental/.test(s?.code||'');
+const isTreasury=s=>s?.template==='treasury'||s?.template?.startsWith('treasury-')||/ContractForge T[123] \| maturity: experimental/.test(s?.code||'');
 const advanced=s=>isTreasury(s)&&s.template!=='treasury';
 let selected, last, archive=[];
 try{const rows=JSON.parse(localStorage.getItem(historyKey)||'[]');if(Array.isArray(rows))archive=rows;}catch{}
@@ -66,9 +66,10 @@ export function archivePanel(p){
 }
 export function recordBuild(s,result,display){
   if(pendingSource!==s||s.chain!==NETWORKS[activeNetwork].chainIdDec||result.target!==s.name)throw Error('Treasury selection changed');
-  const b={chain:s.chain,template:s.template,target:s.name,source:hash(s.code),abi:hash(result.abi),bytecode:ethers.utils.keccak256(result.bytecode),
+  const b={chain:s.chain,template:s.template,target:s.name,source:hash(s.code),abi:hash(result.abi),evidenceAbi:result.evidenceAbi?hash(result.evidenceAbi):undefined,bytecode:ethers.utils.keccak256(result.bytecode),
     compiler:result.compilerVersion,compilerSHA256:result.compilerSha256,optimizerRuns:200,initBytes:(result.bytecode.length-2)/2,runtimeBytes:result.runtimeBytes};
-  if(b.initBytes+32>49152||b.runtimeBytes>24576)throw Error('Contract exceeds EVM size limits.');
+  const initSize=b.initBytes+new ethers.utils.Interface(result.abi).deploy.inputs.length*32;
+  if(initSize>49152||b.runtimeBytes>24576)throw Error('EVM size limit exceeded · '+initSize+'/49152 creation bytes with arguments · '+b.runtimeBytes+'/24576 runtime bytes. Review the number of assets, unique fee tables and initial roles.');
   if(!b.runtimeBytes||!b.initBytes||!b.compilerSHA256)throw Error('Incomplete compiler result.');
   const artifact=hash(b);
   selected={s,b,artifact,display,version:get('solcVersion').value,code:result.bytecode,abi:result.abi};

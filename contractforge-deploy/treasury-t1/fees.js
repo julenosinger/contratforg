@@ -1,5 +1,7 @@
-export function fees(native){
+export function ledger(){
  return `
+    bytes32 private constant TURBO=keccak256("Turbo Bridge");
+    mapping(address=>mapping(bytes32=>uint256)) public earnedByModule;
     struct Receipt {
         address asset;
         bytes32 module;
@@ -17,44 +19,61 @@ export function fees(native){
     mapping(address=>uint256) public refundedRevenue;
     event Billed(bytes32 indexed key,bytes32 indexed app,bytes32 indexed operation,address asset,bytes32 module,address payer,uint256 due,uint256 version);
     event Disbursed(bytes32 indexed key,uint256 amount,bool refund);
-    function receipt(bytes32 key) external view stable returns(Receipt memory){return receipts[key];}
+    function receipt(bytes32 key) external view returns(Receipt memory){IReview(vault).accounted(address(0));return receipts[key];}
     function _bill(bytes32 key,Receipt memory r) private {
         require(r.payer!=address(0) && r.operation!=0 && receipts[key].payer==address(0));
         receipts[key]=r;
         emit Billed(key,r.application,r.operation,r.asset,r.module,r.payer,r.due,r.version);
     }
     function bill(address a,bytes32 module,bytes32 application,bytes32 operation,address payer,uint256 gross)
-      external only(Role.Admin) stable open(Domain.Deposits) returns(bytes32 key) {
-        require(module!=TURBO && application!=0 && policies[a].deposit && gross<=type(uint128).max);
+      external returns(bytes32 key) {
+        IReview v=IReview(vault);
+        v.accounted(a);
+        require(v.roles(0,msg.sender) && v.stops()&8==0);
+        require(module!=TURBO && application!=0 && gross<=type(uint128).max);
         key=keccak256(abi.encode(application,operation));
-        uint256 rate=feeBps[a][module];
+        uint256 rate=v.feeBps(a,module);
         uint256 due=gross*rate/10000;
-        require(rate<=feeLimit && due>0 && due<=depositLimit[a]);
-        _bill(key,Receipt(a,module,application,operation,payer,feeVersion,due,0,0,0));
+        require(rate<=v.feeLimit() && due>0 && due<=v.depositLimit(a));
+        _bill(key,Receipt(a,module,application,operation,payer,v.feeVersion(),due,0,0,0));
     }
-    function collectFee(address a,bytes32 module,bytes32 key,uint256 amount) external ${native?'payable ':''}open(Domain.Deposits) nonReentrant {
-        Receipt storage r=receipts[key];
-        require(module!=TURBO && r.module==module && r.asset==a && r.payer==msg.sender);
-        require(policies[a].deposit && amount<=depositLimit[a] && r.received+amount<=r.due);
-        _pull(a,amount);
-        r.received+=amount;
-        _earn(a,module,key,amount);
+    function charge(bytes32 id) external onlyVault {
+        Order storage o=orders[id];
+        _bill(keccak256(abi.encode(TURBO,id,vault)),Receipt(o.asset,TURBO,o.application,id,o.sourceSender,orderFeeVersion[id],o.fee,0,0,0));
     }
-    function disburse(bytes32 key,uint256 n,bool refund) external governance open(Domain.Withdrawals) nonReentrant {
+    function collect(address a,bytes32 m,bytes32 key,uint256 n,address payer) external onlyVault {
         Receipt storage r=receipts[key];
-        address a=r.asset;
-        require(policies[a].withdraw && n<=withdrawalLimit[a] && r.refunded+r.withdrawn+n<=r.received);
+        require(m!=TURBO && r.module==m && r.asset==a && r.payer==payer);
+        require((r.received+=n)<=r.due);
+        earnedByModule[a][m]+=n;
+    }
+    function debit(bytes32 key,uint256 n,bool refund) external onlyVault returns(address a,address payer){
+        Receipt storage r=receipts[key];
+        a=r.asset;
+        require(r.refunded+r.withdrawn+n<=r.received);
         if(refund){
             require(r.module!=TURBO);
-            r.refunded+=n;
-            refundedRevenue[a]+=n;
+            r.refunded+=n;refundedRevenue[a]+=n;
+            payer=r.payer;
         }else{
-            r.withdrawn+=n;
-            withdrawnRevenue[a]+=n;
-            emit RevenuePaid(a,n);
+            r.withdrawn+=n;withdrawnRevenue[a]+=n;
         }
-        _books[a].revenue-=n;
-        _push(a,refund?r.payer:owner,n);
         emit Disbursed(key,n,refund);
+    }`;
+}
+export function fees(native){
+ return `
+    function collectFee(address a,bytes32 module,bytes32 key,uint256 amount) external ${native?'payable ':''}open(8) nonReentrant {
+        require(policies[a].deposit && amount<=policies[a].limits[7]);
+        evidence.collect(a,module,key,amount,msg.sender);
+        _pull(a,amount);
+        _earn(a,module,key,amount);
+    }
+    function disburse(bytes32 key,uint256 n,bool refund) external governance open(16) nonReentrant {
+        (address a,address payer)=evidence.debit(key,n,refund);
+        require(policies[a].withdraw && n<=policies[a].limits[8]);
+        if(!refund)emit RevenuePaid(a,n);
+        _books[a].revenue-=n;
+        _push(a,refund?payer:owner,n);
     }`;
 }

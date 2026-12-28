@@ -51,7 +51,8 @@ def check(folder):
                 artifact, = [v for key, v in contracts.items() if key.endswith(':' + name)]
                 runtime = rpc('eth_call', [{'data': '0x' + artifact['bin'] + arg, 'gas': hex(30000000)}, 'latest'])
                 assert runtime == '0x' + artifact['bin-runtime']
-                print(name, len(runtime) // 2 - 1, 'runtime bytes')
+                estimate = rpc('eth_estimateGas', [{'data': '0x' + artifact['bin'] + arg, 'gas': hex(30000000)}])
+                print(name, len(runtime) // 2 - 1, 'runtime bytes', int(estimate, 16), 'estimated creation gas on local Anvil')
                 return runtime
 
             governance = create_call('ElligenttTreasury')

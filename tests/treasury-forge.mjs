@@ -1,10 +1,12 @@
-import {gov,config,source} from './treasury-config.mjs';
+import {gov,real,config,source} from './treasury-config.mjs';
 import {mkdtempSync,writeFileSync,copyFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {spawnSync} from 'node:child_process';
 const root=mkdtempSync(tmpdir()+'/forge-t1-');
 try{
   const c=config();
+  writeFileSync(root+'/Real.sol',source(real));
+  writeFileSync(root+'/Rolling.sol',source({...gov,rolling:true,name:'Rolling'}));
   writeFileSync(root+'/Governance.sol',source(gov));
   writeFileSync(root+'/Vault.sol',source(c));
   writeFileSync(root+'/Funded.sol',source({...c,name:'FundedVault',cctp:false}));

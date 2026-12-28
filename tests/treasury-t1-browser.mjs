@@ -1,4 +1,4 @@
-import {gov,config} from './treasury-config.mjs';
+import {real as gov,config} from './treasury-config.mjs';
 import {risk,permissions} from '../contractforge-deploy/treasury-t1/generator.js';
 import {chromium} from 'playwright';
 import http from 'node:http';
@@ -20,7 +20,7 @@ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const browser=await chromium.launch({executablePath:process.env.CHROME||undefined});
 const url=process.env.PREVIEW||'http://127.0.0.1:'+server.address().port;
 try{
- const page=await browser.newPage({viewport:{width:1280,height:800}});
+ const page=await browser.newPage({permissions:['clipboard-read','clipboard-write'],viewport:{width:1280,height:800}});
  const errors=[];
  page.on('pageerror',e=>{console.log(e.message);errors.push(e.message);});
  page.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,200));});
@@ -46,11 +46,17 @@ try{
    assert.match(await status.textContent(),/Compiled/);
    assert(await page.evaluate(()=>!reqBlockReason() && window.cfTreasury.bind()?.b.runtimeBytes>0));
    assert.match(await page.locator('#treAdvanced aside').innerText(),/Artifact 0x[0-9a-f]{64}/);
-   for(const type of ['source','ABI','bytecode','review']){
+   await click('Copy complete source');
+   const copied=await page.evaluate(()=>navigator.clipboard.readText());
+   assert.match(copied,/^\/\/ SPDX-License-Identifier: MIT\n\/\/ ContractForge T3 .*\npragma solidity/);
+   assert.equal(copied,await page.evaluate(()=>pendingSource.code));
+   for(const type of ['source','ABI','bytecode','review',...(name.includes('Vault')?['Evidence ABI']:[])]){
+
      const wait=page.waitForEvent('download');
      await click('Export '+type);
      const file=await wait;
      assert(file.suggestedFilename().startsWith(name));
+     if(type==='source')assert.equal(fs.readFileSync(await file.path(),'utf8'),copied);
      if(type==='review'){
        const review=JSON.parse(fs.readFileSync(await file.path()));
        assert.equal(review.status.deploymentReady,false);
@@ -61,7 +67,15 @@ try{
      assert(fs.statSync(await file.path()).size>200);
    }
  };
- for(const k of ['signers','max','daily','guardian'])await fill(k,gov[k]);
+ for(const k of ['signers','max','daily','guardian','tokens'])await fill(k,gov[k]);
+ await fill('max','1000000000000000000000');
+ assert.match(await page.locator('#treAdvanced aside').innerText(),/Native Transaction: enter/);
+ await fill('max',gov.max);
+ assert.match(await page.locator('#treAdvanced aside').innerText(),/1000 USDC → 1000000000000000000000/);
+ await page.reload();
+ await page.waitForSelector('#t1-max',{state:'attached'});
+ assert.equal(await page.inputValue('#t1-max'),'1000');
+ assert(!await page.isChecked('#t1-confirmed'));
  await build(gov.name);
  await page.evaluate(()=>{window.oldBuild=window.cfTreasury.bind();window.oldOp=deployOpSnapshot();toggleTheme();});
  await fill('threshold','3');
@@ -73,7 +87,7 @@ try{
  await build(gov.name);
  await click('B · Configure Vault');
  const vault=config();
- for(const k of [...permissions,'destinations'])await fill(k,vault[k]);
+ for(const k of [...permissions,'destinations','quorum','verifiers','emitters'])await fill(k,vault[k]);
  for(const [i,a] of vault.assets.entries())for(const k of risk)await fill(i+'-'+k,a[k]);
  await build(vault.name);
  assert.equal(await page.locator('#ctor_arg_0').count(),1);
@@ -113,6 +127,7 @@ try{
    return result;
  });
  assert.equal(simulated[0],vault.name,simulated[1]);
+ assert.match(simulated[1],/TreasuryEvidence linked .*verifier quorum 2 .*initial stop mask 63/);
  console.log('PASS local governance and linked vault in Test Lab');
  await click('Solidity Workspace');
  for(const action of ['Import current builder','Compile project']){

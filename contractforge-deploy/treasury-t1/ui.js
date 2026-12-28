@@ -2,7 +2,7 @@ import {invalidate,recordBuild,archivePanel} from './artifacts.js';
 import {routes} from './routes.js';
 import {schema} from './evidence.js';
 import {methods} from './methods.js';
-import {generate,arc,profile,permissions,risk,modules} from './generator.js';
+import {tokenRows,limitAmount,generate,arc,profile,permissions,risk,modules} from './generator.js';
 import {openzeppelin} from '../studio/project.js';
 
 const byId=id=>document.getElementById(id);
@@ -30,9 +30,9 @@ function custom(){
 function model(kind,chain,ell){
   const name=ell?'Elligentt':'';
   const base={chain,kind,confirmed:false};
-  if(kind==='governance')return {...base,name:name+'Treasury',signers:'',threshold:2,guardian:'',delay:86400,ttl:604800,tokens:'',routes:'',max:'',daily:''};
+  if(kind==='governance')return {...base,name:name+'Treasury',signers:'',threshold:2,guardian:'',delay:86400,ttl:604800,hardMax:'',hardDaily:'',rolling:false,newCap:'1000000',tokens:'',routes:'',max:'',daily:''};
   return {...base,name:name+'TreasuryVaultV2',owner:'',linked:ell,contractOwner:false,life:86400,cap:500,
-    policyDelay:86400,domains:routes(chain).map(r=>r.domain),cctp:ell,destinations:'',...Object.fromEntries(permissions.map(k=>[k,''])),
+    verifiers:'',quorum:2,emitters:'',policyDelay:86400,domains:routes(chain).map(r=>r.domain),cctp:ell,destinations:'',...Object.fromEntries(permissions.map(k=>[k,''])),
     assets:ell?profile(chain).map(a=>({...custom(),...a})):[custom()]};
 }
 function save(name,data){
@@ -52,7 +52,19 @@ function render(){
   if(root.hidden)return;
   if(!arc[chain])preset=false;
   const key=[kind,chain,preset].join('-');
-  if(!drafts.has(key))drafts.set(key,model(kind,chain,preset));
+  const storage='cf.treasury.t3.'+key;
+  if(!drafts.has(key)){
+    const form=model(kind,chain,preset);
+    try{
+      const saved=JSON.parse(localStorage.getItem(storage));
+      if(saved?.chain===chain && saved.kind===kind && (kind==='governance' ||
+        (Array.isArray(saved.assets)&&saved.assets.length<=8&&Array.isArray(saved.domains)&&saved.assets.every(a=>a?.fees)))){
+        for(const k of Object.keys(form))if(Object.hasOwn(saved,k)&&
+          (typeof form[k]===typeof saved[k]||typeof saved[k]==='string'&&typeof form[k]==='number'))form[k]=saved[k];
+      }
+    }catch{}
+    drafts.set(key,form);
+  }
   const c=current=drafts.get(key);
   c.confirmed=false;
   const gov=kind==='governance';
@@ -75,7 +87,7 @@ function render(){
   add(aside,'h3','','Configuration Summary');
   const summary=add(aside,'pre','t1-review');
   let configuration;
-  const message=note(aside,'');
+  const message=add(aside,'pre','t1-review');
   const output=add(root,'div','codepanel');output.id='t1-output';output.hidden=true;
   let confirmBox,exportRow,status;
   function update(edit=true){
@@ -85,11 +97,26 @@ function render(){
     revision++;
     c.confirmed=false;
     if(confirmBox)confirmBox.checked=false;
+    try{localStorage.setItem(storage,JSON.stringify(c));}catch{}
     configuration={...c,constructorArgs:c.linked?['address initialGovernance · pending verification']:[],
       routesV2:c.cctp?routes(chain).filter(r=>c.domains.includes(r.domain)):undefined,
       domains:c.cctp?c.domains:undefined,confirmed:undefined};
     summary.textContent=net.label+' · '+chain+'\n'+JSON.stringify(configuration,null,2);
     message.textContent='Draft · Review before generating';
+    if(gov){
+      try{
+        const native=arc[chain]?'USDC':net.gasSymbol;
+        const details=['Native '+native+' · 18 decimals'];
+        for(const [v,label] of [[c.max,'Transaction'],[c.daily,'Daily'],[c.hardMax||c.max,'Transaction ceiling'],[c.hardDaily||c.daily,'Daily ceiling']])
+          details.push(label+' · '+v+' '+native+' → '+limitAmount(v,18,'Native '+label));
+        for(const [a,n,d,p,m,h] of tokenRows(c)){
+          const symbol=profile(chain).find(t=>t.token===a)?.symbol||a;
+          const human=x=>p===255?'Legacy base units':ethers.utils.formatUnits(x.toString(),p)+' '+symbol;
+          details.push(symbol+' · '+(p===255?'check decimals on-chain':p+' decimals'),'Transaction · '+human(n)+' → '+n,'Daily · '+human(d)+' → '+d,'Ceilings · '+m+' / '+h+' base units');
+        }
+        message.textContent=details.join(' · ');
+      }catch(e){message.textContent=e.message;}
+    }
     if(status)status.textContent='';
     if(exportRow)exportRow.replaceChildren();
     output.hidden=true;
@@ -115,7 +142,7 @@ function render(){
   }
   const identity=group(1,'Treasury Identity',true);
   field(identity,c,'name','Contract name');
-  note(identity,'Deployment mode · '+(gov?'Fixed signers and chain':c.linked?'Governance address at construction':'Fixed owner and chain'));
+  note(identity,'Deployment mode · '+(gov?'Governed signer changes · fixed chain':c.linked?'Governance address at construction':'Fixed owner and chain'));
   if(arc[chain]&&!gov)note(identity,'Use the verified asset buttons below. Limits are entered in whole tokens or fractions. The Vault never adds native USDC to the ERC-20 balance.');
   const roles=group(2,'Governance & Signers',true);
   if(gov){
@@ -126,10 +153,16 @@ function render(){
     note(assets,'Native payments use '+net.gasSymbol+' (18 decimals). ERC-20 payments require a listed token.');
     const limits=grid(assets);
     field(limits,c,'max','Native transaction cap');field(limits,c,'daily','Native daily cap');
-    field(assets,c,'tokens','Accepted tokens · address, single cap and daily cap in base units, space separated, one row per token','area');
+    note(assets,'Enter human amounts with a decimal point. Example on Arc · 1000 USDC → 1000000000000000000000 native units. Blank ceilings freeze the upper bound at the initial cap.');
+    field(limits,c,'hardMax','Native transaction ceiling');
+    field(limits,c,'hardDaily','Native daily ceiling');
+    field(assets,c,'newCap','Future assets · absolute daily ceiling in whole tokens');
+    field(assets,c,'rolling','Rolling 24 hours (includes the full oldest overlapping hour). Otherwise resets at UTC midnight.','checkbox');
+    field(assets,c,'tokens','Accepted tokens · address decimals transaction daily [transactionCeiling dailyCeiling] · one row per token','area');
+    note(assets,'Use human token amounts. Legacy three-column rows (address transaction daily) remain in base units. Check the converted values before generating.');
     const calls=group(4,'Operator Permissions & Ownership');
     field(calls,c,'routes','Approved calls · target and 0x selector, space separated, one pair per line','area');
-    note(calls,'Only approved direct T2 control targets and listed Vault selectors can execute. Leave blank to approve each route by proposal after deployment.');
+    note(calls,'Only approved direct T3 control targets and listed Vault selectors can execute. Leave blank to approve each route by proposal after deployment.');
     const control=group(9,'Risk & Emergency Controls');
     field(control,c,'guardian','Emergency guardian');
     field(control,c,'delay','Timelock after quorum · seconds');
@@ -150,7 +183,10 @@ function render(){
     note(liquidity,'Use token amounts, not base units. Emergency ≤ minimum ≤ target. Set all fulfillment limits to 0 for custody-only assets.');
     const intents=group(6,'Intent & Fulfillment');
     field(intents,c,'life','Maximum authorization lifetime · seconds');
-    note(intents,'Admin signs the EIP-712 Order with the current permission epoch. Verify source funds independently. An operator locks gross liquidity before sending the exact net payment.');
+    field(intents,c,'verifiers','Independent financial verifiers · 2 to 8 public addresses, one per line','area');
+    field(intents,c,'quorum','Required verifier signatures · minimum 2');
+    field(intents,c,'emitters','Non-CCTP source events · chain ID and emitter address per line','area');
+    note(intents,'Verifiers must independently check the finalized receipt, event and Circle nonce. Admin signs the EIP-712 Order with the current permission epoch. Verify source funds independently. An operator locks gross liquidity before sending the exact net payment.');
     const settle=group(7,'Settlement & CCTP');
     if(arc[chain]&&c.assets.some(a=>a.symbol==='USDC'&&a.fulfill)){
       field(settle,c,'cctp','Require CCTP V2 for USDC → Arc','checkbox','cctp',true);
@@ -225,6 +261,16 @@ function render(){
       exportRow.replaceChildren();
       note(exportRow,'Workspace: choose Import current builder. Save any existing edits first.');
       const valid=()=>serial===revision && pendingSource===src;
+      if(!src.code.startsWith('// SPDX-License-Identifier: MIT\n// ContractForge T3') ||
+        !src.code.includes('pragma solidity ^0.8.24;') || !src.code.includes('contract '+src.name+' is ReentrancyGuard') ||
+        !src.code.trimEnd().endsWith('}'))throw Error('Incomplete Treasury source. Regenerate before export.');
+      const digest=ethers.utils.id(src.code);
+      note(exportRow,'Complete .sol · Keccak-256 '+digest);
+      button(exportRow,'Copy complete source',async()=>{
+        if(!valid()||ethers.utils.id(src.code)!==digest)return;
+        try{await navigator.clipboard.writeText(src.code);if(valid())status.textContent='Copied complete '+src.name+'.sol';}
+        catch{if(valid())status.textContent='Clipboard unavailable. Use Export source.';}
+      });
       button(exportRow,'Export source',()=>valid()&&save(src.name+'.sol',src.code));
       button(exportRow,'Compile locally',async e=>{
         if(!valid())return;
@@ -240,11 +286,12 @@ function render(){
             const args=ctorSummary();
             const report={...manifest,configuration,
               constructorFields:args,constructorStatus:args.length?'Pending on-chain governance verification':'No parameters'};
-            if(!gov)report.authorization={schema,domain:{name:'ContractForge Treasury',version:'2',chainId:chain,verifyingContract:'Requires deployed Vault address'}};
+            if(!gov)report.authorization={schema,domain:{name:'ContractForge Treasury',version:'3',chainId:chain,verifyingContract:'Requires deployed Vault address'}};
             if(c.cctp)report.destination={domain:26,transmitter:arc[chain][2],messenger:arc[chain][3],standardFinality:2000};
             save(src.name+'.review.json',JSON.stringify(report,null,2));
           });
           status.textContent='Compiled · '+result.compilerVersion+' · '+result.abi.length+' ABI entries';
+          if(!gov&&result.evidenceAbi)button(exportRow,'Export Evidence ABI',()=>valid()&&save(src.name+'.evidence.abi.json',JSON.stringify(result.evidenceAbi,null,2)));
           button(exportRow,'Export ABI',()=>valid()&&save(src.name+'.abi.json',JSON.stringify(result.abi,null,2)));
           button(exportRow,'Export bytecode',()=>valid()&&save(src.name+'.bin',result.bytecode));
         }catch(err){if(serial===revision){status.textContent=err.diagnostics?.[0]?.formattedMessage||err.message;b.disabled=false;}}
@@ -266,10 +313,17 @@ function showGuide(){
   const card=document.createElement('section');card.className='form-panel';card.id='t1-guide';host.prepend(card);
   add(card,'h3','','Treasury deployment sequence · Read only');
   for(const s of [
-    '1. Review signers, threshold, emergency guardian, call routes and chain. Compile and audit Governance A.',
-    '2. Verify A’s runtime, membership and quorum on the selected chain. Confirm its address as initialGovernance for Vault B.',
-    '3. Verify B starts paused and owner() is A. Authorize each target and selector by a separate Route proposal. Check roles, caps and token units.',
-    '4. Rehearse pause, recovery and reimbursement. Reconcile legacy obligations before a governance vote to unpause. The Balança controls below are unrelated.'
+    '1. Verify chain, signer quorum, guardian, units, ceilings and period.',
+    '2. Generate A and B separately. B deploys its own TreasuryEvidence.',
+    '3. Compile both locally with the same pinned Solidity version.',
+    '4. Export complete sources, both Vault ABIs, bytecode and review manifests.',
+    '5. Compare hashes, constructor arguments, routes, source verifiers and limits.',
+    '6. Rehearse both constructors in Test Lab and on an isolated fork.',
+    '7. After separate approval, deploy A once. Recover any pending creation by hash first.',
+    '8. Verify finality, A runtime and roles before binding initialGovernance in B.',
+    '9. Verify B owner, evidence() and paused domains. Approve exact selectors on each target and a separate funding route.',
+    '10. Test quorum, recognized capital, payment, reimbursement, late recovery and withdrawal.',
+    '11. Reconcile legacy obligations. Vote on each domain before lifting the broad pause. The Balança controls below are unrelated.'
   ])note(card,s);
   const selectors=add(card,'details');add(selectors,'summary','','Vault selector reference');
   for(const fn of Object.keys(methods))

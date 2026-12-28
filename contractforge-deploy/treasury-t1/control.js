@@ -3,6 +3,10 @@ export function controls(c){
  return `
     enum Domain { Intents, Reservations, Fulfillments, Deposits, Withdrawals, Rebalancing, Settlement, Reimbursement, Recovery }
     uint256 public stops=63;
+    uint256 private incident;
+    bool public broadPause=true;
+    uint256 private generation;
+    event Incident(uint8 indexed domain,bool blocked,bytes32 reason,address indexed actor);
     uint256 public policyVersion=1;
     uint256 public permissionEpoch=1;
     uint256 public feeVersion=1;
@@ -11,17 +15,16 @@ export function controls(c){
     uint256 public constant POLICY_DELAY=${c.policyDelay};
     mapping(bytes32=>uint256) public eta;
     mapping(address=>uint256) public outstanding;
-    mapping(address=>uint256) public depositLimit;
-    mapping(address=>uint256) public withdrawalLimit;
+    function depositLimit(address a) external view returns(uint256){return policies[a].deposit?policies[a].limits[7]:0;}
     mapping(address=>bool) public closed;
     bytes32 public controlReceipt;
     event Breaker(uint256 previous,uint256 current,address indexed caller);
     event Scheduled(bytes32 indexed key,uint256 ready);
-    event Risk(address indexed asset,uint256 indexed version,bytes beforePolicy,bytes afterPolicy);
+    event Risk(address indexed asset,uint256 indexed version,uint256[10] beforePolicy,uint256[10] afterPolicy);
     event Closed(address indexed asset);
     event GlobalPolicy(uint256 version,uint256 oldFee,uint256 newFee,uint256 oldLife,uint256 newLife);
-    function _active(Domain d) private view {require((stops & (1<<uint256(d)))==0);}
-    modifier open(Domain d){_active(d);_;}
+    function _active(uint256 mask) private view {require(stops & mask==0);}
+    modifier open(uint256 mask){_active(mask);_;}
     function _stable() private view {require(!_reentrancyGuardEntered());}
     modifier stable(){_stable();_;}
     function _receipt() private {controlReceipt=keccak256(abi.encode(controlReceipt,msg.sender,keccak256(msg.data)));}
@@ -35,21 +38,42 @@ export function controls(c){
     }
     function pause() external stable {
         require(roles[Role.Guardian][msg.sender]||msg.sender==owner);
+        broadPause=true;
+        emit Incident(9,true,keccak256("exposure freeze"),msg.sender);
         _stop(stops|63);
     }
-    function unpause() external {_checkOwner();_stop(0);}
-    function setStop(uint8 domain,bool stop) external stable {
-        require(domain<9 && (msg.sender==owner || (stop && roles[Role.Guardian][msg.sender])));
+    function unpause() external {
+        _checkOwner();
+        broadPause=false;
+        emit Incident(9,false,keccak256("resume exposure"),msg.sender);
+        _stop(incident);
+    }
+    function setStop(uint8 domain,bool stop) external {respond(domain,stop,keccak256("manual control"));}
+    function respond(uint8 domain,bool stop,bytes32 reason) public stable {
+        require(reason!=0 && domain<9 && (msg.sender==owner || (stop && roles[Role.Guardian][msg.sender])));
         uint256 bit=1<<domain;
+        incident=stop?incident|bit:incident & ~bit;
+        emit Incident(domain,stop,reason,msg.sender);
         _stop(stop?stops|bit:stops & ~bit);
+    }
+    function consumeChange(address principal,bytes32 hash,bool rotation) external stable {
+        require(msg.sender==address(evidence) && principal==owner);
+        if(hash==0)++policyVersion;else _wait(hash);
+        ++permissionEpoch;
+        if(rotation)++generation;
+    }
+
+    function independent(address a) external view returns(bool){
+        return a!=owner && a!=pendingOwner && occupied[a]==0 && a!=address(this);
     }
     function schedule(bytes32 callHash) external governance {
         bytes32 key=keccak256(abi.encode(callHash,policyVersion,owner));
         eta[key]=block.timestamp+POLICY_DELAY;
         emit Scheduled(key,eta[key]);
     }
-    function _delay() private {
-        bytes32 key=keccak256(abi.encode(keccak256(msg.data),policyVersion,owner));
+    function _delay() private {_wait(keccak256(msg.data));}
+    function _wait(bytes32 hash) private {
+        bytes32 key=keccak256(abi.encode(hash,policyVersion,owner));
         require(eta[key]>0 && block.timestamp>=eta[key] && block.timestamp<eta[key]+7 days);
         delete eta[key];
         ++policyVersion;
@@ -61,48 +85,35 @@ export function controls(c){
         feeLimit=cap;lifetime=life;
         ++feeVersion;
     }
-    function _snapshot(address a) private view returns(bytes memory) {
-        return abi.encode(policies[a],depositLimit[a],withdrawalLimit[a]);
-    }
-    function updateRisk(address a,uint256[10] calldata x) external governance {
-        _delay();
+    function applyRisk(address a,uint256[10] calldata x) external {
+        require(msg.sender==address(evidence));
         Policy storage p=policies[a];
-        require(!closed[a] && p.single!=0 && x[2]<=x[0] && x[0]<=x[1]);
-        for(uint256 j=0;j<10;j++)require(x[j]<=type(uint128).max);
-        require(x[3]>=x[4] && x[4]>=x[5] && x[5]<=p.single && x[6]>=x[5]);
-        require(x[7]>0 && x[7]<=p.single && x[8]>0 && x[8]<=p.single && x[9]>=x[8] && x[9]>=x[5]);
         Book storage b=_books[a];
+        require(!closed[a] && x[7]<=p.single && x[8]<=p.single && x[5]<=p.single);
         require(b.locked+b.pending<=x[3] && b.pending<=x[4]);
         if(outstanding[a]!=0){
-            require(x[0]==p.minimum && x[4]>=p.maxPending && x[5]>=p.maxPayment && x[6]>=p.dailyPayments && x[9]>=p.daily);
+            require(x[0]==p.limits[0] && x[4]>=p.limits[4] && x[5]>=p.limits[5] && x[6]>=p.limits[6] && x[9]>=p.limits[9]);
         }
-        bytes memory old=_snapshot(a);
-        p.minimum=x[0];p.target=x[1];p.emergency=x[2];p.exposure=x[3];p.maxPending=x[4];
-        p.maxPayment=x[5];p.dailyPayments=x[6];depositLimit[a]=x[7];withdrawalLimit[a]=x[8];p.daily=x[9];
-        emit Risk(a,policyVersion,old,_snapshot(a));
+        emit Risk(a,policyVersion,p.limits,x);
+        p.limits=x;
     }
     function reduceExposure(address a,uint256 cap) external only(Role.Guardian) stable {
         Policy storage p=policies[a];
-        require(cap<p.exposure && cap>=_books[a].locked+_books[a].pending);
-        bytes memory old=_snapshot(a);
+        require(cap<p.limits[3] && cap>=_books[a].locked+_books[a].pending);
+        uint256[10] memory old=p.limits;
         _receipt();
-        p.exposure=cap;
-        emit Risk(a,++policyVersion,old,_snapshot(a));
+        p.limits[3]=cap;
+        emit Risk(a,++policyVersion,old,p.limits);
     }
     function closeAsset(address a) external governance {
         _delay();
         require(!closed[a] && policies[a].single>0 && outstanding[a]==0 && _books[a].locked==0 && _books[a].pending==0);
         closed[a]=true;
-        policies[a].minimum=0;
+        policies[a].limits[0]=0;
         policies[a].deposit=false;
         policies[a].fulfill=false;
         policies[a].withdraw=true;
         emit Closed(a);
     }
-    ${c.cctp?`function setRoute(uint32 source,bool enabled) external governance {
-        if(enabled) _delay();else ++policyVersion;
-        ++permissionEpoch;
-        evidence.route(source,enabled);
-    }`:''}
 `;
 }

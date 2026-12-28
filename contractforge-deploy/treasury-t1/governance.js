@@ -1,19 +1,25 @@
+import {governanceLimits} from './limits.js';
 import {methods} from './methods.js';
 // No arbitrary self-execution. Only named governance actions can mutate the policy.
 export function governance(c) {
   return `
+interface ITokenDecimals {function decimals() external view returns(uint8);}
 interface ITreasuryTarget {
+    function getVaultBalance(address a) external view returns(uint256);
+    function accounted(address a) external view returns(uint256);
+    function fundCapital(address a,uint256 n) external payable;
     function controlReceipt() external view returns(bytes32);
     function owner() external view returns(address);
     function pendingOwner() external view returns(address);
     function isOperator(address) external view returns(bool);
     function authorizedDepositors(address) external view returns(bool);
     function turboFeeBps() external view returns(uint256);
+    function broadPause() external view returns(bool);
     function stops() external view returns(uint256);
 }
 contract ${c.name} is ReentrancyGuard {
     using SafeERC20 for IERC20;
-    enum Action { Transfer, Call, AddSigner, RemoveSigner, ReplaceSigner, Threshold, Route, Guardian, Resume }
+    enum Action { Transfer, Call, AddSigner, RemoveSigner, ReplaceSigner, Threshold, Route, Guardian, Resume, Register, Configure, Activate, Recognize, Recover, FundingRoute, Fund, Ceilings }
     struct Proposal {
         Action action;
         address target;
@@ -36,7 +42,7 @@ contract ${c.name} is ReentrancyGuard {
     mapping(uint256=>bytes32) public proposedReceipt;
     mapping(address=>bytes32) private scanned;
     mapping(address=>bytes32) public tokenCode;
-    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V2");}
+    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V3");}
     mapping(address => bool) public accepted;
     mapping(address => mapping(uint256 => uint256)) public spent;
     mapping(address => uint256) public maximum;
@@ -60,11 +66,12 @@ contract ${c.name} is ReentrancyGuard {
     event Payment(address indexed token, address indexed recipient, uint256 amount);
     event Received(address indexed from, uint256 amount);
 
+    ${c.arc?'address constant ARC_USDC=0x3600000000000000000000000000000000000000;':''}
     constructor() {
         require(block.chainid == ${c.chain});
 ${c.signers.map(a=>'        _member('+a+', true);').join('\n')}
         require(threshold >= 2 && threshold <= count);
-        _asset(address(0), ${c.max}, ${c.daily});
+        _asset(address(0), ${c.max}, ${c.daily},18,${c.hardMax},${c.hardDaily});
 ${c.tokens.map(t=>'        _asset('+t.join(', ')+');').join('\n')}
 ${c.routes.map(t=>'        _route('+t.join(', ')+', true);').join('\n')}
         emit Policy(epoch, threshold, count);
@@ -77,24 +84,33 @@ ${c.routes.map(t=>'        _route('+t.join(', ')+', true);').join('\n')}
         if (yes) count++; else count--;
         emit Membership(a,yes);
     }
-    function _asset(address a,uint256 one,uint256 day) private {
-        require(!accepted[a] && one > 0 && day >= one);
-        if (a != address(0)) {
-            require(a.code.length > 0);
-            IERC20(a).balanceOf(address(this));
-            tokenCode[a]=a.codehash;
-        }
-        accepted[a]=true;
-        maximum[a]=one;
-        daily[a]=day;
-    }
+    ${governanceLimits(c)}
     // Reject delegation opcodes on enrollment. PUSH operands are data, not instructions.
+    // solc can place a referenced constant between INVALID and the IPFS
+    // trailer. Never interpret the digest bytes as executable instructions.
+    function _trailer(bytes memory code,uint256 start) private pure returns(bool){
+        uint256 tail=code.length-start;
+        if(tail!=53 && tail!=85)return false;
+        bytes32 first;
+        assembly ("memory-safe") { first := mload(add(add(code,32),start)) }
+        if(tail==85){
+            if(first!=keccak256("Turbo Bridge"))return false;
+            start+=32;
+        }
+        bytes10 prefix;
+        bytes7 suffix;
+        assembly ("memory-safe") {
+            prefix := mload(add(add(code,32),start))
+            suffix := mload(add(add(code,74),start))
+        }
+        return prefix==hex"a2646970667358221220" && suffix==hex"64736f6c634300"
+            && code[start+51]==0 && code[start+52]==0x33;
+    }
     function _direct(address a) private view {
         bytes memory code=a.code;
         for(uint256 j=0;j<code.length;++j){
             uint8 op=uint8(code[j]);
-            if(op==0xfe && j+3<code.length && uint8(code[j+1])==0xa2 &&
-               uint8(code[j+2])==0x64 && j+1+2+uint8(code[code.length-1])==code.length)break;
+            if(op==0xfe && _trailer(code,j+1))break;
             require(op!=0xf4 && op!=0xf2);
             if(op>=0x60 && op<=0x7f)j+=op-0x5f;
         }
@@ -130,7 +146,8 @@ ${Object.entries(methods).map(([sig,n])=>'        if(k==bytes4(keccak256("'+sig+
         if(action==Action.Route)require(data.length==4 && value<=1 && (value==0 || target.code.length>0));
         id=++sequence;
         if(action==Action.Call)proposedReceipt[id]=ITreasuryTarget(target).controlReceipt();
-        if(action==Action.Route || action==Action.Call)proposedCode[id]=target.codehash;
+        if(action==Action.Fund)proposedCode[id]=replacement.codehash;
+        if(action==Action.Route || action==Action.Call || action==Action.Register || action==Action.FundingRoute || action==Action.Recover)proposedCode[id]=target.codehash;
         uint256 expiry=block.timestamp+TTL;
         proposals[id]=Proposal(action,target,replacement,value,data,epoch,0,0,expiry,msg.sender,false);
         emit Proposed(id,msg.sender,action,target,replacement,value,data,epoch,expiry);
@@ -160,25 +177,24 @@ ${Object.entries(methods).map(([sig,n])=>'        if(k==bytes4(keccak256("'+sig+
         ++epoch;
         emit Emergency(guardian,true);
     }
-    function _charge(address a,uint256 amount) private {
-        require(accepted[a] && amount>0 && amount<=maximum[a]);
-        require((spent[a][block.timestamp/1 days]+=amount)<=daily[a]);
-    }
     function _send(address a,address to,uint256 n) private {
-        require(to!=address(0) && to!=address(this));
         _charge(a,n);
+        _transfer(a,to,n);
+        emit Payment(a,to,n);
+    }
+    function _transfer(address a,address to,uint256 n) private {
+        require(to!=address(0) && to!=address(this));
         if (a==address(0)) {
             (bool ok,)=to.call{value:n}("");
             require(ok);
         } else {
-            require(a.codehash==tokenCode[a]);
+
             IERC20 token=IERC20(a);
             uint256 beforeFrom=token.balanceOf(address(this));
             uint256 beforeTo=token.balanceOf(to);
             token.safeTransfer(to,n);
             require(token.balanceOf(to)==beforeTo+n && token.balanceOf(address(this))+n==beforeFrom);
         }
-        emit Payment(a,to,n);
     }
     function _checkedCall(Proposal memory p) private {
         address a=p.target;
@@ -195,7 +211,7 @@ ${Object.entries(methods).map(([sig,n])=>'        if(k==bytes4(keccak256("'+sig+
         }
         address user=address(uint160(value));
         if(k==bytes4(keccak256("pause()")))require(target.stops()&63==63);
-        if(k==bytes4(keccak256("unpause()")))require(target.stops()==0);
+        if(k==bytes4(keccak256("unpause()")))require(!ITreasuryTarget(a).broadPause());
         if(k==bytes4(keccak256("transferOwnership(address)")))require(target.pendingOwner()==user);
         if(k==bytes4(keccak256("acceptOwnership()")))require(target.owner()==address(this));
         if(k==bytes4(keccak256("setTurboFeeBps(uint256)")))require(target.turboFeeBps()==value);
@@ -214,11 +230,38 @@ ${Object.entries(methods).map(([sig,n])=>'        if(k==bytes4(keccak256("'+sig+
             require(!paused);
             _send(a,p.replacement,p.value);
         } else if (k==Action.Call) {
-            require(!paused && a.codehash==proposedCode[id]);
-            require(ITreasuryTarget(a).controlReceipt()==proposedReceipt[id]);
+            // Revocation alone may cross a changed control receipt. A compromised
+            // guardian must not be able to veto removal by repeatedly pausing.
+            bool revokeRole;
+            if(bytes4(p.data)==bytes4(keccak256("setRole(uint8,address,bool)")) && p.data.length==100){
+                bytes memory payload=p.data;
+                assembly ("memory-safe") { revokeRole := iszero(mload(add(payload,100))) }
+            }
+            if(paused && !revokeRole){
+                bytes4 selector=bytes4(p.data);
+                require(selector==bytes4(keccak256("pause()")) ||
+                    selector==bytes4(keccak256("removeOperator(address)")) ||
+                    selector==bytes4(keccak256("removeAuthorizedDepositor(address)")) ||
+                    selector==bytes4(keccak256("unlockLiquidity(address,uint256,bytes32)")) ||
+                    selector==bytes4(keccak256("schedule(bytes32)")) ||
+                    selector==bytes4(keccak256("approveRecovery(bytes32,address,uint256,bytes32)")) ||
+                    selector==bytes4(keccak256("correctBinding(bytes32,bytes32,bytes32)")));
+            }
+            require(a.codehash==proposedCode[id]);
+            require(revokeRole || ITreasuryTarget(a).controlReceipt()==proposedReceipt[id]);
             _checkedCall(p);
             emit Policy(++epoch,threshold,count);
+        } else if(k==Action.Fund){
+            require(!paused && proposedCode[id]==p.replacement.codehash);
+            _fund(p);
+        } else if(k==Action.Recover){
+            require(!paused && proposedCode[id]==a.codehash);
+            _recover(p);
         } else {
+            if(k>=Action.Register){
+                if(k==Action.Register || (k==Action.FundingRoute && p.value==1))require(proposedCode[id]==a.codehash);
+                _policy(p);
+            }
             if (k==Action.AddSigner) _member(a,true);
             if (k==Action.RemoveSigner) _member(a,false);
             if (k==Action.ReplaceSigner) { _member(a,false); _member(p.replacement,true); }

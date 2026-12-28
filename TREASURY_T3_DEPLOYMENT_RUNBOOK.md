@@ -1,0 +1,22 @@
+# Future deployment review
+
+This procedure authorizes no deployment. Stop before wallet confirmation. Obtain a new independent audit and explicit authorization before any public transaction.
+
+1. In Treasury select Arc Mainnet and confirm 5042. For the optional preset configure A. Verify all public signers and the guardian out of band. Compare the [fixture](tests/treasury-config.mjs) with the approved record. Use threshold 2 of 3, delay 86400, lifetime 604800 and no initial call routes. The real public addresses are test inputs only.
+2. Enter native amounts 1000 and 5000. The preview must show 1000000000000000000000 and 5000000000000000000000. Use the two human-amount rows below. The optional final pair on each row sets immutable ceilings. Blank ceilings adopt the initial limits. Existing three-column rows mean base units, with on-chain decimals checked at construction.
+3. Generate A and B separately. Choose independent B risk, roles, verifier quorum, source emitters, route policy and fee rates. Do not use local fixture roles. B must be linked. Confirm the selected token and transmitter addresses against the current directory and RPC. A has no arguments. Linked B has exactly one address argument, initialGovernance.
+4. Compile locally. Export .sol, bytecode, ABI, Evidence ABI for B and review JSON. Check SPDX, pragma, flattened dependencies and complete closing braces. Compare exact file Keccak-256, ABI, creation and artifact hashes against the review manifest. Any draft, compiler or chain change requires fresh generation and compilation. Review init code including encoded arguments separately.
+5. Import into Workspace. Confirm the main contract selection, chain, compiler checksum, EVM settings, runtime and size margins. Re-run the tests and scans. Archive both configurations and compiler inputs with the approval record.
+6. Rehearse A then linked B in Test Lab. The simulator checks the helper backlink, threshold and initial stop mask. Tokens are local mocks. Repeat constructor simulations on a private, pinned fork and validate all external dependencies. Stop if the chain, code hash or receipt conflicts.
+7. After separate authorization only, create A once. Persist the hash immediately. On interruption recover by chain, sender and hash, verify canonical receipt, creation address, init bytes, finality, runtime, signers, threshold and guardian before considering another transaction. Do not retry blindly.
+8. Bind the verified A address to B. Compare constructor hash and simulate again. After a separately approved creation verify B.owner, B.evidence, Evidence.vault, exact code and stop mask 63. Evidence is created by B. Do not manually deploy a replacement helper.
+9. Register individual A Route proposals for required [selectors](contractforge-deploy/treasury-t1/methods.js) against the correct emitter. Use B for schedule, roles, withdrawals, incident and reconciliation controls. Use Evidence for rotate, setScope, approveRecovery, setRoute, correctBinding and updateRisk. Enable a separate FundingRoute. No unrestricted approval or executor is required.
+10. For delayed changes, hash complete target calldata with keccak256, approve B.schedule(hash), wait its policy delay and execute the exact operation within seven days while policy version and owner match. Allow for the separate A timelock. Submit governance changes sequentially because epoch or receipt changes can invalidate pending calls. Validate the ten risk values in order, minimum, target, emergency, exposure, pending, single fulfillment, daily fulfillment, deposit, withdrawal and daily outflow.
+11. Before releasing the broad freeze, apply independent stops to domains that must stay closed. Confirm each bit after reopening. Rehearse capital recognition, deposits, return, fee collection and recovery with finalized receipts. Reconcile every previous obligation, complete route qualification and obtain activation approval. A release rollback means freezing new exposure while keeping safe recovery open. There is no automatic rollback of blockchain state.
+
+```text
+0xbEf5f6d51CB62b58e6A8f77868681825C6fe21c1 6 1000 5000
+0x171A4217b86A807A64eB94757Db6849fb4bDbAA0 8 0.01 0.05
+```
+
+The end-to-end lab and constructor checks are local. The general Deployment Wizard retains its recovery/finality tools. The Treasury panel is an ordered review guide. It does not automatically orchestrate a public Treasury pair, establish financial readiness, or migrate Elligentt.

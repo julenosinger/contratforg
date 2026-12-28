@@ -10,7 +10,7 @@ export function settlement(c) {
     function _credit(bytes32 id,bytes32 proof,uint256 n) private {
         Intent storage i=intents[id];
         Reconciliation storage r=_progress[id];
-        require(_state[id]==State.Fulfilled && n>0 && proof!=0 && !usedProof[proof] && r.received<i.gross);
+        require(n>0 && proof!=0 && !usedProof[proof]);
         usedProof[proof]=true;
         if(i.proof==0)i.proof=proof;
         uint256 due=i.gross-r.received;
@@ -19,11 +19,11 @@ export function settlement(c) {
         r.excess+=n-credited;
         surplus[i.asset]+=n-credited;
         escrowed[i.asset]+=credited;
-        r.status=r.received==i.gross?Resolution.Funded:Resolution.Partial;
+        if(credited>0)r.status=r.received==i.gross?Resolution.Funded:Resolution.Partial;
         emit Credit(id,proof,n,r.received,r.excess);
         if(r.status==Resolution.Funded && (stops&64)==0)_settle(id);
     }
-    function finalize(bytes32 id) external open(Domain.Settlement) nonReentrant {_settle(id);}
+    function finalize(bytes32 id) external open(64) nonReentrant {_settle(id);}
     function _settle(bytes32 id) private {
         Intent storage i=intents[id];
         Reconciliation storage r=_progress[id];
@@ -32,22 +32,30 @@ export function settlement(c) {
         r.status=Resolution.Finalized;
         _state[id]=State.Settled;
         escrowed[i.asset]-=i.gross;
+        evidence.release(id,true);
         outstanding[i.asset]--;
         Book storage b=_books[i.asset];
         b.pending-=i.gross;
         b.retained-=i.fee;
         b.reimbursed+=i.gross;
-        receipts[keccak256(abi.encode(TURBO,id,address(this)))].received=i.fee;
+
         _earn(i.asset,TURBO,id,i.fee);
         emit Reimbursed(id,i.asset,i.proof,i.gross);
         emit IntentSettled(id);
     }
-    function settleLiquidity(address asset,uint256 amount,bytes32 intentId) external only(Role.Settlement) open(Domain.Reimbursement) nonReentrant {
+    event Restored(bytes32 indexed id,address indexed asset,address indexed from,uint256 amount,bytes32 provenance);
+    function restore(bytes32 id,uint256 n,bytes32 provenance) external ${c.assets.some(a=>a.native)?'payable ':''}open(384) nonReentrant {
+        evidence.recover(id,msg.sender,n,provenance);
+        address a=intents[id].asset;
+        _fund(a,n,id);
+        emit Restored(id,a,msg.sender,n,provenance);
+    }
+    function settleLiquidity(address asset,uint256 amount,bytes32 intentId) external only(Role.Settlement) open(128) nonReentrant {
         require(asset!=address(0));
         ${c.cctp?'if(asset==USDC)require(_progress[intentId].status==Resolution.Partial);':''}
         _fund(asset,amount,intentId);
     }
-${c.assets.some(a=>a.native)?`    function settleNative(bytes32 id) external payable only(Role.Settlement) open(Domain.Reimbursement) nonReentrant {
+${c.assets.some(a=>a.native)?`    function settleNative(bytes32 id) external payable only(Role.Settlement) open(128) nonReentrant {
         _fund(address(0),msg.value,id);
     }`:''}
     function _fund(address a,uint256 n,bytes32 id) private {
@@ -62,27 +70,16 @@ ${c.assets.some(a=>a.native)?`    function settleNative(bytes32 id) external pay
 ${c.cctp?`
     address public constant TRANSMITTER=${c.transmitter};
     address public constant MESSENGER=${c.messenger};
-    mapping(bytes32=>bool) public usedNonce;
+
     bytes32 private dependencies;
     event Mint(bytes32 indexed id,bytes32 indexed nonce,bytes32 indexed messageHash);
     function _dependencies() private view returns(bytes32){
         return keccak256(abi.encode(TRANSMITTER.codehash,MESSENGER.codehash,USDC.codehash));
     }
-    function bindMessage(bytes32 id,bytes32 nonce) external stable only(Role.Admin) open(Domain.Recovery) {
-        require(_state[id]==State.Fulfilled);
-        evidence.bind(id,nonce);
-    }
-    function correctBinding(bytes32 id,bytes32 oldNonce,bytes32 next) external governance open(Domain.Recovery) {
-        _delay();
-        require(_progress[id].status==Resolution.Due && !usedNonce[oldNonce]);
-        evidence.replace(id,oldNonce,next);
-    }
-    function receiveCctp(bytes32 id,bytes calldata m,bytes calldata attestation) external only(Role.Settlement) open(Domain.Reimbursement) nonReentrant {
-        require(_state[id]==State.Fulfilled && intents[id].asset==USDC && attestation.length>0);
+    function receiveCctp(bytes32 id,bytes calldata m,bytes calldata attestation) external only(Role.Settlement) open(128) nonReentrant {
+        require((_state[id]==State.Fulfilled || _state[id]==State.Settled) && intents[id].asset==USDC && attestation.length>0);
         require(dependencies==_dependencies());
         (uint256 n,bytes32 nonce)=evidence.verify(id,m);
-        require(!usedNonce[nonce] && ITransmitter(TRANSMITTER).usedNonces(nonce)==0);
-        usedNonce[nonce]=true;
         uint256 held=_balance(USDC,address(this));
         require(ITransmitter(TRANSMITTER).receiveMessage(m,attestation));
         require(ITransmitter(TRANSMITTER).usedNonces(nonce)==1);

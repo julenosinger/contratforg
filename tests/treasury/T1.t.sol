@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 import {ElligenttTreasury as G} from "./Governance.sol";
-import {ElligenttTreasuryVaultV2 as V,Order} from "./Vault.sol";
+import {ElligenttTreasuryVaultV2 as V,TreasuryEvidence as E,Order} from "./Vault.sol";
 
 import {FundedVault,Order as FOrder} from "./Funded.sol";
 
@@ -17,13 +17,22 @@ interface Vm {
     function deal(address,uint256) external;
     function toString(uint256) external pure returns(string memory);
 }
+import {ElligenttTreasury as Real} from "./Real.sol";
+import {Rolling} from "./Rolling.sol";
+contract Shared {
+    function decimals() external pure returns(uint8){return 6;}
+    function balanceOf(address a) external view returns(uint256){return a.balance/1e12;}
+}
 contract Token {
+    mapping(address=>mapping(address=>uint256)) public allowance;
+    function approve(address who,uint256 n) external returns(bool){allowance[msg.sender][who]=n;return true;}
     mapping(address=>uint256) public balanceOf;
     uint8 public mode;
     function set(uint8 m) external {mode=m;}
     function decimals() external pure virtual returns(uint8){return 6;}
     function mint(address to,uint256 n) external {balanceOf[to]+=n;}
     function transferFrom(address from,address to,uint256 n) external returns(bool){
+        if(allowance[from][msg.sender]>0)allowance[from][msg.sender]-=n;
         balanceOf[from]-=n;
         balanceOf[to]+=mode==1?n-1:n;
         if(mode==2) assembly { return(0,0) }
@@ -40,16 +49,25 @@ contract BTC is Token {function decimals() external pure override returns(uint8)
 abstract contract Signing {
     address constant BURN=0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48;
     function order(V vault,bytes32 id,address to,uint256 n) internal view returns(Order memory o){
+        o.application=keccak256("app");o.operator=address(uint160(uint256(keccak256("local test 8"))));
+        o.emitter=0x28b5a0e9C621a5BadaA536219b3a228C8168cf5d;
+        o.circleNonce=id==bytes32(uint256(1))?bytes32(uint256(99)):id;
         o.id=id;o.sourceChain=1;o.sourceToken=BURN;o.sourceSender=address(0xbeef);o.sourceTx=id;
         o.asset=vault.USDC();o.beneficiary=to;o.gross=n;o.fee=n/100;o.net=n-o.fee;
         o.deadline=block.timestamp+500;o.nonce=id;o.burnAmount=n;o.epoch=vault.permissionEpoch();
     }
-    function signature(bytes32 digest) internal pure returns(bytes memory){
-        (uint8 y,bytes32 r,bytes32 s)=Vm(address(uint160(uint256(keccak256("hevm cheat code"))))).sign(0xa11ce,digest);
+    function signOne(uint256 key,bytes32 digest) internal pure returns(bytes memory){
+        (uint8 y,bytes32 r,bytes32 s)=Vm(address(uint160(uint256(keccak256("hevm cheat code"))))).sign(key,digest);
         return abi.encodePacked(r,s,y);
     }
+    function signature(bytes32 digest) internal pure returns(bytes memory){
+        Vm cheat=Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
+        uint256 a=0xb001;uint256 b=0xb002;
+        if(cheat.addr(a)>cheat.addr(b))(a,b)=(b,a);
+        return bytes.concat(signOne(0xa11ce,digest),signOne(a,digest),signOne(b,digest));
+    }
     function submit(V vault,Order memory o) internal {
-        vault.authorize(o,signature(vault.evidence().digest(o)));
+        vault.evidence().authorize(o,signature(vault.evidence().digest(o)));
     }
 }
 contract Messenger {
@@ -63,7 +81,9 @@ contract Messenger {
             (bool read,)=msg.sender.staticcall(abi.encodeCall(V.intentState,(id)));
             (bool write,)=msg.sender.call(abi.encodeCall(V.finalize,(id)));
             (bool viewBalance,)=msg.sender.staticcall(abi.encodeCall(V.getVaultBalance,(0x3600000000000000000000000000000000000000)));
-            require(!read && !write && !viewBalance);
+            E helper=V(msg.sender).evidence();
+            (bool receipt,)=address(helper).staticcall(abi.encodeCall(E.receipt,(id)));
+            require(!read && !write && !viewBalance && !receipt);
         }
         Token(0x3600000000000000000000000000000000000000).mint(msg.sender,uint256(bytes32(m[216:248]))-uint256(bytes32(m[312:344]))-(att[0]==0x02?1:0)+(att[0]==0x03?1:0));
         return true;
@@ -77,14 +97,14 @@ contract T1 is Signing {
     address constant MT=0x81D40F21F12A8F0E3252Bccb954D722d4c464B64;
     address constant TM=0x28b5a0e9C621a5BadaA536219b3a228C8168cf5d;
     address constant TO=address(0xbeef);
-    G g; V v; Token t; Flow flow;
+    G g; V v; E ev; Token t; Flow flow;
     bytes32 constant ID=bytes32(uint256(1));
     function actor(uint256 i) public pure returns(address){if(i==5)return vm.addr(0xa11ce);return address(uint160(uint256(keccak256(abi.encodePacked("local test ",vm.toString(i))))));}
     function setUp() public {
         vm.chainId(5042);
         vm.etch(USD,type(Token).runtimeCode);vm.etch(EUR,type(Token).runtimeCode);vm.etch(BTC_ADDR,type(BTC).runtimeCode);
         vm.etch(MT,type(Messenger).runtimeCode);vm.etch(TM,type(Messenger).runtimeCode);
-        g=new G(); v=new V(address(g)); t=Token(USD);
+        g=new G(); v=new V(address(g));ev=v.evidence(); t=Token(USD);
         vm.prank(address(g));v.unpause();
         t.mint(actor(7),200e6);
         vm.prank(actor(7));v.depositUSDC(100e6);
@@ -101,6 +121,12 @@ contract T1 is Signing {
     }
     function proposal(G.Action k,address a,address b,uint256 n,bytes memory data) internal returns(uint256 id){
         vm.prank(actor(1));id=g.propose(k,a,b,n,data);
+    }
+    function run(G.Action k,address a,address b,uint256 n,bytes memory data) internal {
+        uint256 id=proposal(k,a,b,n,data);quorum(id);g.execute(id);
+    }
+    function recognize(address a,uint256 n) internal {
+        run(G.Action.Recognize,a,address(0),n,abi.encode(ID));
     }
     function quorum(uint256 id) internal {
         vm.prank(actor(1));g.approve(id);
@@ -149,7 +175,11 @@ contract T1 is Signing {
         id=proposal(G.Action.Transfer,address(0),TO,1 ether,"");
         quorum(id);vm.expectRevert();g.execute(id);
         require(g.pending(id));
-        vm.deal(address(g),3 ether);g.execute(id);
+        vm.deal(address(g),3 ether);
+        recognize(address(0),3 ether);
+        vm.expectRevert();g.execute(id);
+        id=proposal(G.Action.Transfer,address(0),TO,1 ether,"");
+        quorum(id);g.execute(id);
         require(TO.balance==1 ether);
         id=proposal(G.Action.Transfer,address(0),TO,2 ether,"");
         quorum(id);vm.expectRevert();g.execute(id);
@@ -188,7 +218,7 @@ contract T1 is Signing {
         quorum(id);g.execute(id);require(!g.paused());
     }
     function testDailyLimitAndAtomicFailure() public {
-        vm.deal(address(g),4 ether);
+        vm.deal(address(g),4 ether);recognize(address(0),4 ether);
         for(uint256 j=0;j<3;j++){
             uint256 id=proposal(G.Action.Transfer,address(0),TO,1 ether,"");
             quorum(id);
@@ -206,7 +236,9 @@ contract T1 is Signing {
     function testCommitments() public {
         auth(ID,50e6);lock(ID,50e6);
         vm.expectRevert();lock(ID,50e6);
-        auth(bytes32(uint256(2)),40e6);
+        Order memory other=order(v,bytes32(uint256(2)),TO,40e6);
+        bytes memory invalid=signature(ev.digest(other));
+        vm.expectRevert();ev.authorize(other,invalid);
         vm.expectRevert();lock(bytes32(uint256(2)),40e6);
         vm.expectRevert();vm.prank(address(g));v.withdrawUSDC(41e6);
         vm.expectRevert();vm.prank(actor(5));v.unlockLiquidity(EUR,50e6,ID);
@@ -218,7 +250,7 @@ contract T1 is Signing {
         require(uint8(v.intentState(ID))==4);
         Order memory o=order(v,ID,TO,50e6);
         bytes memory sig=signature(v.evidence().digest(o));
-        vm.expectRevert();v.authorize(o,sig);
+        vm.expectRevert();ev.authorize(o,sig);
     }
     function word(address a) internal pure returns(bytes32){return bytes32(uint256(uint160(a)));}
     function message(bytes32 id,uint256 n) internal view returns(bytes memory){
@@ -235,7 +267,7 @@ contract T1 is Signing {
         vm.expectRevert();pay(ID,20e6);
         require(t.balanceOf(TO)==19800000 && v.getAvailableLiquidity(USD)==70e6);
         vm.expectRevert();vm.prank(actor(9));v.settleLiquidity(USD,20e6,ID);
-        vm.prank(actor(5));v.bindMessage(ID,bytes32(uint256(99)));
+        vm.prank(actor(5));ev.bindMessage(ID,bytes32(uint256(99)));
         bytes memory m=message(ID,20e6);
         for(uint256 j=0;j<8;j++){
             uint256[8] memory offsets=[uint256(4),8,44,76,108,152,184,376];
@@ -261,10 +293,10 @@ contract T1 is Signing {
         t.set(0);
         bytes32 k=keccak256("Invoices");
         t.mint(address(this),1e6);
-        vm.prank(actor(5));bytes32 key=v.bill(USD,k,ID,ID,address(this),10e6);
+        vm.prank(actor(5));bytes32 key=ev.bill(USD,k,ID,ID,address(this),10e6);
         v.collectFee(USD,k,key,200000);
         vm.expectRevert();v.collectFee(USD,k,key,1);
-        require(v.earnedByModule(USD,k)==200000 && v.getAvailableLiquidity(USD)==91e6);
+        require(ev.earnedByModule(USD,k)==200000 && v.getAvailableLiquidity(USD)==91e6);
         vm.prank(actor(10));v.rebalance(USD,actor(11),20e6);
         vm.expectRevert();vm.prank(actor(10));v.rebalance(USD,TO,1);
     }
@@ -272,31 +304,31 @@ contract T1 is Signing {
         Order memory o=order(v,ID,TO,1e6);
         bytes memory sig=signature(v.evidence().digest(o));
         o.sourceTx=bytes32(uint256(21));
-        vm.expectRevert();v.authorize(o,sig);
+        vm.expectRevert();ev.authorize(o,sig);
         o.sourceTx=ID;
         V different=new V(address(g));
-        vm.prank(address(g));different.unpause();
-        vm.expectRevert();different.authorize(o,sig);
-        o.net+=1;vm.expectRevert();v.authorize(o,sig);
+        vm.prank(address(g));different.unpause(); E otherModule=different.evidence();
+        vm.expectRevert();otherModule.authorize(o,sig);
+        o.net+=1;vm.expectRevert();ev.authorize(o,sig);
         o.net-=1;
-        v.authorize(o,sig);
+        ev.authorize(o,sig);
         o.id=bytes32(uint256(2));o.nonce=o.id;
         sig=signature(v.evidence().digest(o));
-        vm.expectRevert();v.authorize(o,sig);
+        vm.expectRevert();ev.authorize(o,sig);
         o.sourceTx=o.id;o.nonce=ID;
         sig=signature(v.evidence().digest(o));
-        vm.expectRevert();v.authorize(o,sig);
+        vm.expectRevert();ev.authorize(o,sig);
         o.nonce=o.id;
         sig=signature(v.evidence().digest(o));
         vm.prank(address(g));v.removeOperator(actor(8));
         vm.prank(address(g));v.addOperator(actor(8));
-        vm.expectRevert();v.authorize(o,sig);
+        vm.expectRevert();ev.authorize(o,sig);
     }
     function prep(uint256 extra,uint256 fee) internal returns(bytes memory m){
         Order memory o=order(v,ID,TO,10e6);
         o.burnAmount+=extra;o.maxFee=1000;
         submit(v,o);lock(ID,10e6);pay(ID,10e6);
-        vm.prank(actor(5));v.bindMessage(ID,bytes32(uint256(99)));
+        vm.prank(actor(5));ev.bindMessage(ID,bytes32(uint256(99)));
         m=message(ID,o.burnAmount);
         assembly { mstore(add(m,312),1000) mstore(add(m,344),fee) }
     }
@@ -322,10 +354,10 @@ contract T1 is Signing {
     }
     function testPartialRequiresFundedRecovery() public {
         bytes memory m=prep(0,750);
-        vm.prank(address(g));v.setRoute(0,false);
+        vm.prank(address(g));ev.setRoute(0,false);
         Order memory o=order(v,bytes32(uint256(2)),TO,1e6);
         bytes memory sig=signature(v.evidence().digest(o));
-        vm.expectRevert();v.authorize(o,sig);
+        vm.expectRevert();ev.authorize(o,sig);
         vm.prank(actor(6));v.pause();
         settle(ID,m,hex"01");
         require(v.progress(ID).status==V.Resolution.Partial && v.escrowed(USD)==10e6-750);
@@ -343,7 +375,7 @@ contract T1 is Signing {
         bytes memory m=prep(800,100);
         for(uint8 j=2;j<=5;j++){
             vm.expectRevert();settle(ID,m,abi.encodePacked(j));
-            require(!v.usedNonce(bytes32(uint256(99))) && v.progress(ID).received==0);
+            require(!ev.usedNonce(bytes32(uint256(99))) && v.progress(ID).received==0);
         }
         bytes memory code=MT.code;
         vm.etch(MT,type(Token).runtimeCode);
@@ -378,10 +410,10 @@ contract T1 is Signing {
     function testTimelockRiskCloseAndGlobal() public {
         uint256[10] memory x=[uint256(10e6),26e6,5e6,80e6,70e6,50e6,100e6,30e6,40e6,200e6];
         vm.expectRevert();v.schedule(ID);
-        vm.prank(address(g));v.schedule(keccak256(abi.encodeCall(V.updateRisk,(USD,x))));
-        vm.expectRevert();vm.prank(address(g));v.updateRisk(USD,x);
+        vm.prank(address(g));v.schedule(keccak256(abi.encodeCall(E.updateRisk,(USD,x))));
+        vm.expectRevert();vm.prank(address(g));ev.updateRisk(USD,x);
         vm.warp(block.timestamp+86401);
-        vm.prank(address(g));v.updateRisk(USD,x);
+        vm.prank(address(g));ev.updateRisk(USD,x);
         require(v.policyVersion()==2 && v.depositLimit(USD)==30e6);
         vm.expectRevert();vm.prank(actor(7));v.depositUSDC(31e6);
         vm.prank(address(g));v.schedule(keccak256(abi.encodeCall(V.updateGlobal,(300,3600))));
@@ -400,16 +432,16 @@ contract T1 is Signing {
     }
     function testFeeLifecycle() public {
         bytes32 k=keccak256("Payment Links");
-        vm.prank(actor(5));bytes32 key=v.bill(USD,k,ID,ID,address(this),10e6);
-        vm.expectRevert();vm.prank(actor(5));v.bill(USD,k,ID,ID,address(this),10e6);
+        vm.prank(actor(5));bytes32 key=ev.bill(USD,k,ID,ID,address(this),10e6);
+        vm.expectRevert();vm.prank(actor(5));ev.bill(USD,k,ID,ID,address(this),10e6);
         t.mint(address(this),200000);
         vm.expectRevert();vm.prank(actor(7));v.collectFee(USD,k,key,1);
         v.collectFee(USD,k,key,100000);
-        require(v.receipt(key).due==200000 && v.receipt(key).received==100000);
+        require(ev.receipt(key).due==200000 && ev.receipt(key).received==100000);
         vm.prank(address(g));v.disburse(key,40000,true);
         vm.prank(address(g));v.disburse(key,60000,false);
         vm.expectRevert();vm.prank(address(g));v.disburse(key,1,false);
-        require(v.refundedRevenue(USD)==40000 && v.withdrawnRevenue(USD)==60000 && v.getAvailableLiquidity(USD)==90e6);
+        require(ev.refundedRevenue(USD)==40000 && ev.withdrawnRevenue(USD)==60000 && v.getAvailableLiquidity(USD)==90e6);
     }
     function testDeficitAndDonation() public {
         t.mint(address(v),10e6);
@@ -428,13 +460,14 @@ contract T1 is Signing {
         vm.expectRevert();g.execute(id);
     }
     function testCorrectionRetiresNonceAndRequiresDelay() public {
-        auth(ID,10e6);lock(ID,10e6);pay(ID,10e6);
+        Order memory o=order(v,ID,TO,10e6);o.circleNonce=ID;
+        submit(v,o);lock(ID,10e6);pay(ID,10e6);
         bytes32 next=bytes32(uint256(99));
-        vm.prank(actor(5));v.bindMessage(ID,ID);
-        vm.prank(address(g));v.schedule(keccak256(abi.encodeCall(V.correctBinding,(ID,ID,next))));
-        vm.expectRevert();vm.prank(address(g));v.correctBinding(ID,ID,next);
+        vm.prank(actor(5));ev.bindMessage(ID,ID);
+        vm.prank(address(g));v.schedule(keccak256(abi.encodeCall(E.correctBinding,(ID,ID,next))));
+        vm.expectRevert();vm.prank(address(g));ev.correctBinding(ID,ID,next);
         vm.warp(block.timestamp+86401);
-        vm.prank(address(g));v.correctBinding(ID,ID,next);
+        vm.prank(address(g));ev.correctBinding(ID,ID,next);
         require(v.evidence().assigned(ID)==ID && v.evidence().expected(ID)==next);
         settle(ID,message(ID,10e6),hex"01");
     }
@@ -459,14 +492,14 @@ contract T1 is Signing {
         for(uint256 i=0;i<6;++i){
             bytes32 id=bytes32(i+1);
             Order memory o=order(v,id,TO,5e6);
-            o.source=domains[i];
+            o.source=domains[i];o.circleNonce=id;
             (o.sourceChain,o.sourceToken,,)=v.evidence().routes(o.source);
             submit(v,o);lock(id,5e6);
         }
         for(uint256 i=6;i>0;--i){
             bytes32 id=bytes32(i);
             pay(id,5e6);
-            vm.prank(actor(5));v.bindMessage(id,id);
+            vm.prank(actor(5));ev.bindMessage(id,id);
         }
         for(uint256 i=0;i<6;++i){
             bytes32 id=bytes32(i+1);
@@ -484,6 +517,197 @@ contract T1 is Signing {
         }
         require(v.getAvailableLiquidity(USD)==90e6);
     }
+    function delayed(bytes memory data) internal {
+        vm.prank(address(g));v.schedule(keccak256(data));
+        vm.warp(block.timestamp+86401);
+    }
+    function testRestoreWithoutMintAndLateCircle() external {
+        bytes memory m=prep(0,0);
+        vm.prank(actor(6));v.pause();
+        bytes memory data=abi.encodeCall(E.approveRecovery,(ID,TO,10e6,ID));
+        vm.expectRevert();vm.prank(address(g));ev.approveRecovery(ID,TO,10e6,ID);
+        delayed(data);
+        vm.prank(address(g));ev.approveRecovery(ID,TO,10e6,ID);
+        vm.expectRevert();vm.prank(TO);v.restore(ID,10e6,ID);
+        t.mint(TO,10e6);
+        vm.expectRevert();vm.prank(TO);v.restore(ID,9e6,ID);
+        t.set(1);
+        vm.expectRevert();vm.prank(TO);v.restore(ID,10e6,ID);
+        t.set(0);
+        vm.prank(TO);v.restore(ID,10e6,ID);
+        require(v.intentState(ID)==V.State.Settled && v.getAvailableLiquidity(USD)==90e6);
+        vm.expectRevert();vm.prank(TO);v.restore(ID,10e6,ID);
+        settle(ID,m,hex"01");
+        require(v.surplus(USD)==10e6 && v.getAvailableLiquidity(USD)==90e6);
+        require(v.books(USD).earned==100000 && v.books(USD).reimbursed==10e6);
+        vm.expectRevert();settle(ID,m,hex"01");
+        delayed(abi.encodeCall(V.reconcile,(USD,10e6,true)));
+        vm.expectRevert();vm.prank(address(g));v.reconcile(USD,10e6,true);
+        vm.prank(address(g));v.unpause();
+        vm.prank(address(g));v.reconcile(USD,10e6,true);
+        require(v.surplus(USD)==0 && v.getAvailableLiquidity(USD)==100e6);
+    }
+    function testIncidentPersistsAndGuardianRevocationCannotBeVetoed() external {
+        vm.prank(actor(6));v.respond(7,true,ID);
+        vm.prank(actor(6));v.respond(2,true,ID);
+        vm.prank(actor(6));v.pause();
+        vm.prank(address(g));v.unpause();
+        require(v.stops()==132);
+        vm.prank(address(g));v.setStop(2,false);
+        require(v.stops()==128);
+        run(G.Action.Route,address(v),address(0),1,abi.encodePacked(v.setRole.selector));
+        vm.prank(actor(4));g.pause();
+        uint256 id=proposal(G.Action.Call,address(v),address(0),0,abi.encodeCall(V.setRole,(V.Role.Guardian,actor(6),false)));
+        quorum(id);
+        vm.prank(actor(6));v.pause();
+        g.execute(id);
+        vm.expectRevert();vm.prank(actor(6));v.pause();
+        require(v.stops()==191 && g.paused());
+    }
+    function testDirectDonationAndGovernedReconciliation() external {
+        t.mint(address(v),200);
+        require(v.getAvailableLiquidity(USD)==90e6);
+        delayed(abi.encodeCall(V.reconcile,(USD,201,false)));
+        vm.prank(address(g));vm.expectRevert();v.reconcile(USD,201,false);
+        delayed(abi.encodeCall(V.reconcile,(USD,200,false)));
+        vm.prank(address(g));v.reconcile(USD,200,false);
+        require(v.getAvailableLiquidity(USD)==90e6+200 && v.books(USD).earned==0);
+        vm.expectRevert();vm.prank(address(g));v.reconcile(USD,200,false);
+    }
+    function testVerifierQuorumRotationAndPaidRecovery() external {
+        Order memory o=order(v,ID,TO,10e6);
+        bytes32 d=ev.digest(o);
+        bytes memory single=signOne(0xa11ce,d);
+        bytes memory one=signOne(0xb001,d);
+        vm.expectRevert();ev.authorize(o,single);
+        vm.expectRevert();ev.authorize(o,bytes.concat(single,one,one));
+        bytes memory m=prep(0,0);
+        address old=vm.addr(0xb001);
+        delayed(abi.encodeCall(E.rotate,(old,TO,2)));
+        bytes32 other=bytes32(uint256(2));
+        auth(other,1e6);lock(other,1e6);
+        vm.prank(address(g));ev.rotate(old,TO,2);
+        vm.expectRevert();pay(other,1e6);
+        v.unlockLiquidity(USD,1e6,other);
+        o=order(v,bytes32(uint256(3)),TO,1e6);
+        bytes memory sig=signature(ev.digest(o));
+        vm.expectRevert();ev.authorize(o,sig);
+        settle(ID,m,hex"01");
+        require(v.intentState(ID)==V.State.Settled);
+    }
+    function testGovernedScopeAndOperatorRevocation() external {
+        bytes32 app=keccak256("app");
+        bytes memory data=abi.encodeCall(E.setScope,(USD,0,app,1e6));
+        run(G.Action.Route,address(v),address(0),1,abi.encodePacked(v.schedule.selector));
+        run(G.Action.Route,address(ev),address(0),1,abi.encodePacked(ev.setScope.selector));
+        run(G.Action.Call,address(v),address(0),0,abi.encodeCall(V.schedule,(keccak256(data))));
+        vm.warp(block.timestamp+86401);
+        run(G.Action.Call,address(ev),address(0),0,data);
+        auth(ID,1e6);lock(ID,1e6);
+        Order memory o=order(v,bytes32(uint256(2)),TO,1e6);
+        bytes memory sig=signature(ev.digest(o));
+        vm.expectRevert();ev.authorize(o,sig);
+        vm.prank(address(g));v.removeOperator(actor(8));
+        vm.prank(address(g));v.addOperator(actor(8));
+        vm.expectRevert();pay(ID,1e6);
+        v.unlockLiquidity(USD,1e6,ID);
+        auth(o.id,1e6);
+    }
+    function testAssetsLimitsHistoryAndUnknownRecovery() external {
+        Token token=new Token();
+        address a=address(token);
+        token.mint(address(g),100);
+        run(G.Action.Recover,a,TO,1,"");
+        require(token.balanceOf(TO)==1);
+        run(G.Action.Register,a,address(0),10,abi.encode(uint8(6),15,20,30));
+        recognize(a,99);
+        run(G.Action.Transfer,a,TO,10,"");
+        run(G.Action.Configure,a,address(0),9,abi.encode(16));
+        run(G.Action.Ceilings,a,address(0),10,abi.encode(20));
+        run(G.Action.Activate,a,address(0),0,"");
+        uint256 id=proposal(G.Action.Recover,a,TO,2,"");
+        quorum(id);vm.expectRevert();g.execute(id);
+        run(G.Action.Activate,a,address(0),1,"");
+        id=proposal(G.Action.Transfer,a,TO,7,"");
+        quorum(id);vm.expectRevert();g.execute(id);
+        require(g.spent(a,block.timestamp/1 days)==10 && g.recognized(a)==89);
+        id=proposal(G.Action.Ceilings,a,address(0),21,abi.encode(25));
+        quorum(id);vm.expectRevert();g.execute(id);
+        vm.prank(actor(4));g.restrict(a,1,1,block.timestamp+500,ID);
+        vm.expectRevert();vm.prank(actor(4));g.restrict(a,2,2,block.timestamp+501,ID);
+        vm.warp(1 days+1);
+        run(G.Action.Transfer,a,TO,9,"");
+        id=proposal(G.Action.Recover,USD,TO,1,"");
+        quorum(id);vm.expectRevert();g.execute(id);
+        id=proposal(G.Action.Register,USD,address(0),1,abi.encode(uint8(6),2,3,4));
+        quorum(id);vm.expectRevert();g.execute(id);
+    }
+    function testFundingRoundTripAndAllowance() external {
+        Token eur=Token(EUR);
+        eur.mint(address(g),40e6);
+        run(G.Action.Register,EUR,address(0),30e6,abi.encode(uint8(6),40e6,30e6,40e6));
+        recognize(EUR,40e6);
+        run(G.Action.FundingRoute,address(v),address(0),1,"");
+        eur.set(1);
+        uint256 id=proposal(G.Action.Fund,EUR,address(v),30e6,"");
+        quorum(id);vm.expectRevert();g.execute(id);
+        require(eur.allowance(address(g),address(v))==0 && g.recognized(EUR)==40e6);
+        eur.set(0);g.execute(id);
+        require(eur.allowance(address(g),address(v))==0 && g.recognized(EUR)==10e6);
+        require(v.accounted(EUR)==30e6 && v.getAvailableLiquidity(EUR)==20e6);
+        run(G.Action.Route,address(v),address(0),1,abi.encodePacked(v.withdrawEURC.selector));
+        run(G.Action.Call,address(v),address(0),0,abi.encodeCall(V.withdrawEURC,(20e6)));
+        require(g.unreconciled(EUR)==20e6 && v.accounted(EUR)==10e6 && v.getAvailableLiquidity(EUR)==0);
+    }
+    function testArcFundingDustAndRealConstructor() external {
+        Real a=new Real();
+        require(a.maximum(address(0))==1000 ether && a.daily(address(0))==5000 ether);
+        require(a.maximum(EUR)==1000e6 && a.daily(EUR)==5000e6);
+        require(a.maximum(BTC_ADDR)==1e6 && a.daily(BTC_ADDR)==5e6);
+        vm.etch(USD,type(Shared).runtimeCode);
+        v=new V(address(g));
+        vm.prank(address(g));v.unpause();
+        vm.deal(address(g),1 ether+99);
+        recognize(address(0),1 ether+99);
+        run(G.Action.FundingRoute,address(v),address(0),1,"");
+        uint256 id=proposal(G.Action.Fund,address(0),address(v),99,"");
+        quorum(id);vm.expectRevert();g.execute(id);
+        run(G.Action.Fund,address(0),address(v),1 ether,"");
+        require(v.accounted(USD)==1e6 && v.getVaultBalance(USD)==1e6 && g.recognized(address(0))==99);
+    }
+    function testMetadataIsNotExecutableAndRealDelegatecallStillBlocked() external {
+        address destination=address(0xfeed);
+        bytes memory footer=abi.encodePacked(hex"fe",keccak256("Turbo Bridge"),
+            hex"a2646970667358221220",bytes32(uint256(0xf4)),hex"64736f6c63430008180033");
+        vm.etch(destination,bytes.concat(hex"60206000f3",footer));
+        run(G.Action.Route,destination,address(0),1,abi.encodePacked(v.pause.selector));
+        vm.etch(destination,bytes.concat(hex"60006000f4",footer));
+        uint256 id=proposal(G.Action.Route,destination,address(0),1,abi.encodePacked(v.pause.selector));
+        quorum(id);vm.expectRevert();g.execute(id);
+    }
+    function testSignedNonceCannotBeReassigned() external {
+        auth(ID,1e6);
+        Order memory x=order(v,bytes32(uint256(2)),TO,1e6);
+        x.application=keccak256("another app");
+        x.circleNonce=bytes32(uint256(99));
+        bytes memory sig=signature(ev.digest(x));
+        vm.expectRevert();ev.authorize(x,sig);
+        x.circleNonce=x.id;x.sourceTx=ID;
+        sig=signature(ev.digest(x));
+        vm.expectRevert();ev.authorize(x,sig);
+    }
+    function testRollingMidnight() external {
+        g=G(payable(address(new Rolling())));
+        vm.warp(1 days-600);
+        vm.deal(address(g),4 ether);recognize(address(0),4 ether);
+        run(G.Action.Transfer,address(0),TO,1 ether,"");
+        run(G.Action.Transfer,address(0),TO,1 ether,"");
+        vm.warp(1 days+1);
+        uint256 id=proposal(G.Action.Transfer,address(0),TO,1 ether,"");
+        quorum(id);vm.expectRevert();g.execute(id);
+        vm.warp(2 days+1);
+        run(G.Action.Transfer,address(0),TO,1 ether,"");
+    }
     function testFuzzConcurrent(uint32 x,uint32 y) public {
         uint256 a=1+x%40e6;uint256 b=1+y%40e6;
         bytes32 other=bytes32(uint256(2));
@@ -492,7 +716,7 @@ contract T1 is Signing {
         pay(ID,a);
         vm.prank(actor(5));v.unlockLiquidity(USD,b,other);
         require(v.getAvailableLiquidity(USD)==90e6-a);
-        vm.prank(actor(5));v.bindMessage(ID,bytes32(uint256(99)));
+        vm.prank(actor(5));ev.bindMessage(ID,bytes32(uint256(99)));
         settle(ID,message(ID,a),hex"01");
         require(v.getAvailableLiquidity(USD)==90e6);
     }
@@ -530,7 +754,7 @@ contract Flow is Signing {
 }
 
 contract FundedTest is Signing {
-    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V2");}
+    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V3");}
     Vm constant vm=Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
     function actor(uint256 i) internal pure returns(address){if(i==5)return vm.addr(0xa11ce);return address(uint160(uint256(keccak256(abi.encodePacked("local test ",vm.toString(i))))));}
     function testExactPullAndZeroFee() public {
@@ -549,7 +773,8 @@ contract FundedTest is Signing {
         o.asset=usd;o.id=id;o.gross=30e6;o.net=o.gross;o.beneficiary=address(4321);
         o.sourceChain=8453;o.source=6;o.sourceToken=BURN;o.sourceTx=id;o.sourceSender=address(5);
         o.deadline=block.timestamp+60;o.nonce=id;o.epoch=v.permissionEpoch();
-        v.authorize(o,signature(v.evidence().digest(o)));
+        o.application=id;o.operator=actor(8);o.emitter=actor(17);
+        v.evidence().authorize(o,signature(v.evidence().digest(o)));
         vm.prank(actor(8));v.lockLiquidity(usd,30e6,id);
         vm.prank(actor(8));v.fulfillAndPay(usd,30e6,id,address(4321));
         t.mint(address(v),30e6);
@@ -576,7 +801,7 @@ contract NativeTest {
     Vm constant vm=Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
     NativeVault vault;
     bool reject;
-    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V2");}
+    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V3");}
     receive() external payable {
         require(!reject);
         (bool ok,)=address(vault).call(abi.encodeCall(NativeVault.withdraw,(address(0),1)));

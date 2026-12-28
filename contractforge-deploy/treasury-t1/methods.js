@@ -1,4 +1,6 @@
 export const methods={
+ 'respond(uint8,bool,bytes32)':3,'rotate(address,address,uint256)':3,'setScope(address,uint8,bytes32,uint256)':4,
+ 'approveRecovery(bytes32,address,uint256,bytes32)':4,'recoverToken(address,uint256)':2,'reconcile(address,uint256,bool)':3,
  'addOperator(address)':1,'removeOperator(address)':1,'addAuthorizedDepositor(address)':1,'removeAuthorizedDepositor(address)':1,
  'setTurboFeeBps(uint256)':1,'setFee(address,bytes32,uint256)':3,'pause()':0,'unpause()':0,'setStop(uint8,bool)':2,
  'transferOwnership(address)':1,'acceptOwnership()':0,'cancelOwnershipTransfer()':0,'setRole(uint8,address,bool)':3,
