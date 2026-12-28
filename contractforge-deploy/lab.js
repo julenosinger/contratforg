@@ -344,6 +344,18 @@ async function labLoadContract(){
     await labResetState();
     labStatus('Compiling…', 'busy');
     await labSetupTokens(pendingSource.code);
+    if(pendingSource.template==='treasury-vault'){
+      // Local interfaces only. Never simulate CCTP attestation success.
+      for(const [addr,decimals] of pendingSource.labTokens||[]){
+        if(decimals===6) await LAB.lab.setCode(addr,LAB.mocks.usdc);
+        else if(Number.isInteger(decimals) && decimals>=0 && decimals<=36){
+          const mock=await labCompile('LabAsset',LAB_MOCKS_SRC.replace('decimals = 6;', 'decimals = '+decimals+';'));
+          await LAB.lab.setCode(addr,'0x'+mock.contracts.LabUSDC.evm.deployedBytecode.object);
+        }
+      }
+      for(const addr of pendingSource.labEndpoints||[]) await LAB.lab.setCode(addr,LAB.mocks.transmitter);
+      labLog('warn','Local token mocks only. Circle is offline. A linked vault needs a local governance contract.');
+    }
     const { contracts } = await labCompile(pendingSource.name, pendingSource.code);
     const names = Object.keys(contracts);
     const target = contracts[pendingSource.name] ? pendingSource.name : names[names.length - 1];
@@ -351,6 +363,15 @@ async function labLoadContract(){
     LAB.loadedHash = labHash(pendingSource.code);
     LAB.ctorInputs = (LAB.compiled.abi.find(x => x.type === 'constructor') || { inputs: [] }).inputs;
     labRenderCtorForm();
+    const localGov=pendingSource.labGovernance;
+    if(pendingSource.template==='treasury-vault' && localGov && LAB.ctorInputs[0]?.name==='initialGovernance'){
+      const compiled=await labCompile(localGov.name,localGov.code);
+      const data='0x'+compiled.contracts[localGov.name].evm.bytecode.object;
+      const creation=await LAB.lab.tx({from:labActing().addr,data,gasLimit:30000000n});
+      if(!creation.ok||!creation.created)throw Error('Local governance creation failed. Check its token and route dependencies.');
+      document.getElementById('lab_arg_ctor_0').value=creation.created;
+      labLog('step','Local '+localGov.name+' at '+creation.created+' · simulator only');
+    }
     if(LAB.ctorInputs.length){
       labStatus('Waiting for constructor arguments', 'warn');
       labLog('step', target + ' needs ' + LAB.ctorInputs.length + ' constructor argument(s). Check the values below, then press "Deploy in the lab".');

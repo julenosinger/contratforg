@@ -56,6 +56,8 @@ function reqCurrentProblems(){
 }
 /* '' or the sentence that explains why the current source cannot be used. */
 function reqBlockReason(target=activeNetwork){
+  if(typeof pendingSource!=='undefined' && pendingSource?.template?.startsWith('treasury-') && pendingSource.chain!==NETWORKS[target]?.chainIdDec)
+    return 'Treasury addresses are chain-specific. Switch back or generate for the selected chain.';
   const origin = typeof pendingSource !== 'undefined' && pendingSource?.fixedPairNetwork;
   if(origin && origin !== target && [origin,target].some(k=>k==='elysium'||k==='elysiumMain'))
     return 'Fixed token addresses belong to '+NETWORKS[origin].label+'. Verify both tokens and regenerate the swap for '+NETWORKS[target].label+'.';

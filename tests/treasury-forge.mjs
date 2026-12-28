@@ -1,0 +1,14 @@
+import {gov,config,source} from './treasury-config.mjs';
+import {mkdtempSync,writeFileSync,copyFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {spawnSync} from 'node:child_process';
+const root=mkdtempSync(tmpdir()+'/forge-t1-');
+try{
+  const c=config();
+  writeFileSync(root+'/Governance.sol',source(gov));
+  writeFileSync(root+'/Vault.sol',source(c));
+  writeFileSync(root+'/foundry.toml','[profile.default]\nsrc="."\ntest="."\noptimizer=true\noptimizer_runs=200\nsolc_version="0.8.24"\n[fuzz]\nruns=256\n[invariant]\nruns=64\ndepth=64\nfail_on_revert=true\n');
+  copyFileSync(new URL('./treasury/T1.t.sol',import.meta.url),root+'/T1.t.sol');
+  const result=spawnSync('forge',['test','--root',root,'-vv'],{cwd:root,stdio:'inherit'});
+  process.exitCode=result.status??1;
+}finally{rmSync(root,{recursive:true,force:true});}

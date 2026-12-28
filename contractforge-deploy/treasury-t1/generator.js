@@ -1,0 +1,134 @@
+import {governance} from './governance.js';
+import {vault} from './vault.js';
+
+// Arc contract directory. Addresses are chain-scoped, including testnet.
+export const arc={
+  5042:['0xbEf5f6d51CB62b58e6A8f77868681825C6fe21c1','0x171A4217b86A807A64eB94757Db6849fb4bDbAA0',
+    '0x81D40F21F12A8F0E3252Bccb954D722d4c464B64','0x28b5a0e9C621a5BadaA536219b3a228C8168cf5d','0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48'],
+  5042002:['0x89B50855Aa3bE2F677cD6303Cec089B5F319D72a','0xf0C4a4CE82A5746AbAAd9425360Ab04fbBA432BF',
+    '0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275','0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA','0x1c7d4b196cb0c7b01d743fbc6116a902379c7238']
+};
+const usdc='0x3600000000000000000000000000000000000000';
+export const modules=['Turbo Bridge','Settlement','Payment Links','Invoices','Send Assets','MultiSend','Crosschain'];
+export const risk=['minimum','target','emergency','exposure','single','daily','maxPending','maxPayment','dailyPayments'];
+export const permissions=['Admin','Guardian','Depositor','Operator','Settlement','Rebalancer'];
+export function profile(chain){
+  if(!arc[chain])return [];
+  return [usdc,...arc[chain].slice(0,2)].map((token,i)=>({
+    symbol:['USDC','EURC','cirBTC'][i],token,decimals:[6,6,8][i],deposit:true,withdraw:true,fulfill:i===0,
+    fees:Object.fromEntries(modules.map((k,j)=>[k,[100,5,200,200,20,20,10][j]]))
+  }));
+}
+function check(ok,message){if(!ok)throw Error(message);}
+function number(n,label,max=2n**128n-1n,min=0){
+  check(/^(0|[1-9][0-9]{0,77})$/.test(String(n)) && (!Number.isInteger(n)||Number.isSafeInteger(n)) &&
+    BigInt(n)>=min && BigInt(n)<=max,label+' must be an integer between '+min+' and '+max);
+  return BigInt(n);
+}
+export function units(value,decimals){
+  const [whole,frac='']=String(value).split('.');
+  check(typeof value==='string' && /^(0|[1-9][0-9]*)(\.[0-9]+)?$/.test(value) && frac.length<=decimals,'Enter a positive decimal amount with at most '+decimals+' decimal places, or 0');
+  return number(BigInt(whole+frac.padEnd(decimals,'0')),'Token amount');
+}
+export function arcUnits(native){
+  const wei=number(native,'Native units',2n**256n-1n);
+  return {units:wei/1000000000000n,dust:wei%1000000000000n};
+}
+function address(x){
+  const v=String(x||'').trim();
+  check(/^0x[0-9a-fA-F]{40}$/.test(v) && BigInt(v)>65535n && !/^0x(.)\1{39}$/i.test(v),'Enter a nonzero public address, without placeholders: '+v);
+  return ethers.utils.getAddress(v);
+}
+function unique(items,label){check(items.length===new Set(items).size,'Duplicate '+label);return items;}
+function lines(input){return String(input||'').trim().split(/\n/).map(s=>s.trim()).filter(Boolean);}
+function dependencies(oz){
+  const paths=['token/ERC20/IERC20','utils/introspection/IERC165','interfaces/IERC1363','token/ERC20/utils/SafeERC20','utils/ReentrancyGuard'];
+  return paths.map(p=>oz['@openzeppelin/contracts/'+p+'.sol'].replace(/^(\/\/ SPDX-License-Identifier:|pragma solidity |import ).*$/gm,'').trim()).join('\n\n');
+}
+function policy(a,c){
+  const s=a.symbol;
+  check(/^[A-Za-z][A-Za-z0-9_]{0,15}$/.test(s),'Invalid asset symbol');
+  const native=a.native===true;
+  check(!native||!c.arc,'Arc uses only ERC-20 USDC for vault accounting');
+  const token=native?'address(0)':address(a.token);
+  const decimals=Number(number(a.decimals,s+' decimals',36));
+  check(!native||decimals===18,'Native assets use 18 decimals');
+  for(const t of profile(c.chain)){
+    if(s.toLowerCase()===t.symbol.toLowerCase()||t.token.toLowerCase()===token.toLowerCase())
+      check(s===t.symbol && token===t.token && decimals===t.decimals,'Use the verified '+t.symbol+' on this network');
+  }
+  const flags=[a.deposit,a.withdraw,a.fulfill];
+  check(flags.every(v=>typeof v==='boolean') && (a.withdraw||a.fulfill),'Enable an exit for '+s);
+  const limits=risk.map(k=>units(a[k],decimals));
+  const [min,target,emergency,exposure,single,daily,pending,payment,cap]=limits;
+  check(emergency<=min && min<=target && single>0n && daily>=single && pending<=exposure &&
+    payment<=pending && payment<=single && cap>=payment && (!a.fulfill||payment>0n),s+': check reserve order, exposure, per-operation and daily caps');
+  const fees=Object.entries(a.fees).sort(([a],[b])=>a<b?-1:a>b?1:0).map(([k,v])=>{
+    check(/^[A-Za-z][A-Za-z0-9 _-]{0,31}$/.test(k),'Invalid fee module');
+    return [k,number(v,k,c.cap)];
+  });
+  check(fees.length<=16,'At most 16 fee modules per asset');
+  return {symbol:s,token,native,values:[decimals,...flags,...limits],fees};
+}
+export function generate(input,oz){
+  const c={name:input.name,chain:Number(number(input.chain,'Chain ID',Number.MAX_SAFE_INTEGER,1))};
+  c.arc=!!arc[c.chain];
+  check(input.confirmed===true,'Review and confirm all public addresses');
+  check(/^[A-Z][A-Za-z0-9_]{0,62}$/.test(c.name)&&!['IERC20','IERC165','IERC1363','SafeERC20','ReentrancyGuard','IMetadata','ITransmitter','Policy','Intent','Book','State','Role','Action','Proposal'].includes(c.name),'Use a unique Solidity name starting with a capital letter');
+  let body;
+  if(input.kind==='governance'){
+    c.signers=unique(lines(input.signers).map(address),'signer');
+    check(c.signers.length<=32,'At most 32 signers');
+    c.threshold=number(input.threshold,'Threshold',c.signers.length,2);
+    c.guardian=address(input.guardian);
+    c.delay=number(input.delay,'Timelock',2592000);
+    c.ttl=number(input.ttl,'Lifetime',31536000,c.delay+1n);
+    c.max=units(input.max,18);
+    check(c.max>0n,'Enter a native transaction limit');
+    c.daily=units(input.daily,18);
+    check(c.daily>=c.max,'Daily limit below transaction limit');
+    c.tokens=lines(input.tokens).map(line=>{
+      const [a,m,d,...extra]=line.split(/\s+/);
+      const v=address(a), one=number(m,'Token transaction cap',undefined,1);
+      check(!extra.length && !(c.arc&&v===usdc),'Use the native cap for Arc USDC. Check token format');
+      return [v,one,number(d,'Token daily cap',undefined,one)];
+    });
+    unique(c.tokens.map(t=>t[0]),'token');
+    c.routes=lines(input.routes).map(line=>{
+      const [t,k,...extra]=line.split(/\s+/), v=address(t);
+      check(!extra.length && /^0x[a-fA-F0-9]{8}$/.test(k) && !['0x00000000','0x095ea7b3','0xa9059cbb','0x23b872dd'].includes(k.toLowerCase()) &&
+        !c.tokens.some(([a])=>v===a) && !(c.arc&&v===usdc),'Invalid route or reserved selector');
+      return [v,k.toLowerCase()];
+    });
+    unique(c.routes.map(t=>t.join()),'route');
+    check(c.tokens.length<=16 && c.routes.length<=64,'Too many tokens or routes');
+    body=governance(c);
+  }else{
+    check(input.kind==='vault','Unknown treasury mode');
+    c.linked=input.linked===true;
+    c.contractOwner=c.linked||input.contractOwner===true;
+    c.owner=c.linked?'initialGovernance':address(input.owner);
+    c.roles=permissions.flatMap(k=>lines(input[k]).map(v=>[k,address(v)]));
+    for(const key of permissions.slice(0,5))check(c.roles.some(([k])=>k===key),'Enter '+key+' address');
+    unique(c.roles.map(t=>t[1]),'role address');
+    check(!c.roles.some(t=>t[1]===c.owner),'Owner must be separate from operational roles');
+    c.destinations=unique(lines(input.destinations).map(address),'destination');
+    check(c.roles.length<=32 && c.destinations.length<=32 && (!!c.destinations.length===c.roles.some(([k])=>k==='Rebalancer')),'Pair rebalancers with approved destinations (up to 32 entries)');
+    c.cap=number(input.cap,'Fee ceiling',2000);
+    c.life=number(input.life,'Intent lifetime',2592000,1);
+    check(input.assets.length>0 && input.assets.length<=8,'Choose 1–8 assets');
+    c.assets=input.assets.map(a=>policy(a,c));
+    unique(c.assets.map(a=>a.token),'asset');
+    unique(c.assets.map(a=>a.symbol.toUpperCase()),'symbol');
+    c.cctp=input.cctp===true;
+    if(c.cctp){
+      check(c.arc && c.assets.some(a=>a.token===usdc&&a.values[3]),'CCTP requires Arc USDC with fulfillment enabled');
+      [c.transmitter,c.messenger,c.burn]=arc[c.chain].slice(2).map(address);
+    }
+    body=vault(c);
+  }
+  const code='// SPDX-License-Identifier: MIT\n// ContractForge T1 | maturity: experimental | NOT AUDITED\npragma solidity ^0.8.24;\n\n// OpenZeppelin Contracts 5.4.0 (MIT)\n'+dependencies(oz)+'\n'+body+'\n';
+  const labTokens=c.assets?.filter(a=>!a.native).map(a=>[a.token,a.values[0]])||[];
+  const labEndpoints=c.cctp?[c.messenger,c.transmitter]:[];
+  return {name:c.name,code,labTokens,labEndpoints,template:'treasury-'+input.kind,problems:[],chain:c.chain};
+}

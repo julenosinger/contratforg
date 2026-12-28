@@ -1,0 +1,249 @@
+import {generate,arc,profile,permissions,risk,modules} from './generator.js';
+import {openzeppelin} from '../studio/project.js';
+
+const byId=id=>document.getElementById(id);
+const section=byId('sec-treasury'), mode=byId('treMode'), root=byId('treAdvanced');
+const drafts=new Map(), governanceBuilds=new Map();
+let revision=0, current, preset=false;
+function add(parent,tag,cls='',text=''){
+  const el=document.createElement(tag);
+  el.className=cls; el.textContent=text; parent.append(el);
+  return el;
+}
+function button(parent,text,action,primary=false){
+  const b=add(parent,'button','btn '+(primary?'btn-primary':'btn-ghost'),text);
+  b.type='button'; b.onclick=action; return b;
+}
+const note=(p,text)=>add(p,'p','bld-note',text);
+const actions=p=>add(p,'div','t1-actions');
+const grid=p=>add(p,'div','t1-fields');
+const defaults={minimum:'0',target:'0',emergency:'0',exposure:'',single:'',daily:'',maxPending:'',maxPayment:'',dailyPayments:''};
+const labels=['Minimum liquidity','Target liquidity','Emergency liquidity','Maximum exposure','Maximum transaction','Daily outflow limit','Maximum pending settlement','Maximum single fulfillment','Daily fulfillment cap'];
+function custom(){
+  return {...defaults,symbol:'',token:'',decimals:'',deposit:true,withdraw:true,fulfill:false,native:false,
+    fees:Object.fromEntries(modules.map(m=>[m,0]))};
+}
+function model(kind,chain,ell){
+  const name=ell?'Elligentt':'';
+  const base={chain,kind,confirmed:false};
+  if(kind==='governance')return {...base,name:name+'Treasury',signers:'',threshold:2,guardian:'',delay:86400,ttl:604800,tokens:'',routes:'',max:'',daily:''};
+  return {...base,name:name+'TreasuryVaultV2',owner:'',linked:ell,contractOwner:false,life:86400,cap:500,
+    cctp:ell,destinations:'',...Object.fromEntries(permissions.map(k=>[k,''])),
+    assets:ell?profile(chain).map(a=>({...custom(),...a})):[custom()]};
+}
+function save(name,data){
+  const url=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}));
+  const a=document.createElement('a'); a.href=url;a.download=name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function render(){
+  const kind=mode.value,net=NETWORKS[activeNetwork],chain=net.chainIdDec;
+  revision++;
+  section.classList.toggle('t1-active',kind!=='basic');
+  root.hidden=kind==='basic';root.replaceChildren();
+  if(root.hidden)return;
+  if(!arc[chain])preset=false;
+  const key=[kind,chain,preset].join('-');
+  if(!drafts.has(key))drafts.set(key,model(kind,chain,preset));
+  const c=current=drafts.get(key);
+  c.confirmed=false;
+  const gov=kind==='governance';
+  const bar=actions(root);
+  if(arc[chain])button(bar,preset?'Exit Elligentt preset':'Elligentt Protocol Treasury',()=>{
+    preset=!preset; if(preset)mode.value='governance'; render();
+  });
+  if(preset)button(bar,gov?'B · Configure Vault':'A · Configure Governance',()=>{mode.value=gov?'vault':'governance';render();});
+  button(bar,'Change network',()=>toggleNetPanel(true));
+  note(root,'Experimental · Not audited · '+net.label+' · '+chain+' · One chain per build. No wallet required.');
+  if(!net.solidityDeploy){ note(root,'Select a Solidity network to generate this contract.');return; }
+  if(preset)note(root,'Elligentt Protocol Treasury · Configure and export A and B separately. The vault takes the verified governance address at construction.');
+  const layout=add(root,'div','bld-grid'), main=add(add(layout,'div','bld-main'),'div','form-panel bld-panel');
+  const aside=add(add(layout,'aside','bld-side'),'section','bld-card');
+  add(aside,'h3','','Configuration Summary');
+  const summary=add(aside,'pre','t1-review');
+  const message=note(aside,'');
+  const output=add(root,'div','codepanel');output.id='t1-output';output.hidden=true;
+  let confirmBox,exportRow,status;
+  function update(){
+    revision++;
+    c.confirmed=false;
+    if(confirmBox)confirmBox.checked=false;
+    summary.textContent=net.label+' · '+chain+'\n'+JSON.stringify(c,(k,v)=>k==='confirmed'?undefined:v,2);
+    message.textContent='Draft · Review before generating';
+    if(status)status.textContent='';
+    if(exportRow)exportRow.replaceChildren();
+    output.hidden=true;
+  }
+  function group(n,title,open=false){
+    const el=add(main,'details','bld-block');el.open=open;
+    add(el,'summary','bld-h',n+'  ·  '+title);return el;
+  }
+  function field(p,obj,k,title,type='text',id=k,refresh=false){
+    const wrap=add(p,'div','field'),label=add(wrap,'label',type==='checkbox'?'t1-check':'',title);
+    const input=add(wrap,type==='area'?'textarea':'input');
+    if(type!=='area')input.type=type;
+    label.htmlFor=input.id='t1-'+id;
+    input.autocomplete='off'; input.spellcheck=false;
+    if(type==='checkbox'){label.prepend(input);input.checked=!!obj[k];}
+    else input.value=obj[k]??'';
+    input.oninput=()=>{
+      obj[k]=type==='checkbox'?input.checked:input.value;
+      if(k==='confirmed')return;
+      if(refresh)render();else update();
+    };
+    return input;
+  }
+  const identity=group(1,'Treasury Identity',true);
+  field(identity,c,'name','Contract name');
+  note(identity,'Deployment mode · '+(gov?'Fixed signers and chain':c.linked?'Governance address at construction':'Fixed owner and chain'));
+  if(arc[chain]&&!gov)note(identity,'Use the verified asset buttons below. Limits are entered in whole tokens or fractions. The Vault never adds native USDC to the ERC-20 balance.');
+  const roles=group(2,'Governance & Signers',true);
+  if(gov){
+    field(roles,c,'signers','Signers · one public address per line','area');
+    field(roles,c,'threshold','Approval threshold');
+    note(roles,'At least two approvals. Proposing never counts as an approval. A signer or threshold change invalidates all pending proposals.');
+    const assets=group(3,'Assets & Networks');
+    note(assets,'Native payments use '+net.gasSymbol+' (18 decimals). ERC-20 payments require a listed token.');
+    const limits=grid(assets);
+    field(limits,c,'max','Native transaction cap');field(limits,c,'daily','Native daily cap');
+    field(assets,c,'tokens','Accepted tokens · address, single cap and daily cap in base units, space separated, one row per token','area');
+    const calls=group(4,'Operator Permissions & Ownership');
+    field(calls,c,'routes','Approved calls · target and 0x selector, space separated, one pair per line','area');
+    note(calls,'Only approved target / selector pairs can execute. Leave blank to approve each route by proposal after deployment.');
+    const control=group(9,'Risk & Emergency Controls');
+    field(control,c,'guardian','Emergency guardian');
+    field(control,c,'delay','Timelock after quorum · seconds');
+    field(control,c,'ttl','Proposal lifetime · seconds');
+  }else{
+    field(roles,c,'linked','Supply governance contract at deployment','checkbox','linked',true);
+    if(!c.linked){
+      field(roles,c,'owner','Owner / governance');
+      field(roles,c,'contractOwner','Require owner contract code','checkbox');
+    }else note(roles,'Constructor requires initialGovernance with deployed code. Confirm that public address in the constructor panel.');
+    const assets=group(3,'Assets & Networks',true);
+    if(arc[chain])note(assets,'Arc USDC shares its native balance. Only the 6-decimal ERC-20 interface is used. Gas is separate.');
+    const access=group(4,'Operator Permissions');
+    note(access,'Separate addresses for each role. Enter one public address per line.');
+    for(const k of permissions)if(k!=='Guardian')field(access,c,k,k==='Settlement'?'Settlement operator':k==='Rebalancer'?'Rebalancer · optional':k,'area');
+    field(access,c,'destinations','Approved rebalancing destinations · required for rebalancers','area');
+    const liquidity=group(5,'Liquidity Management');
+    note(liquidity,'Use token amounts, not base units. Emergency ≤ minimum ≤ target. Set all fulfillment limits to 0 for custody-only assets.');
+    const intents=group(6,'Intent & Fulfillment');
+    field(intents,c,'life','Maximum authorization lifetime · seconds');
+    note(intents,'Admin authorizes a unique origin and beneficiary. An operator locks gross liquidity before sending the exact net payment.');
+    const settle=group(7,'Settlement & CCTP');
+    if(arc[chain]&&c.assets.some(a=>a.symbol==='USDC'&&a.fulfill)){
+      field(settle,c,'cctp','Require CCTP V2 for USDC · '+(chain===5042?'Ethereum':'Sepolia')+' → Arc','checkbox');
+      note(settle,'Use the vault as destination caller and mint recipient. Hook data must be the 32-byte intent ID. Finality ≥ 2000.');
+    }else c.cctp=false;
+    note(settle,'Other routes require a funded reimbursement. Settlement cannot be finalized by memo.');
+    const fees=group(8,'Fee Configuration');
+    field(fees,c,'cap','Maximum fee · bps (0–2000)');
+    note(fees,'Rates round down to base units. Non-Turbo fees require a separate funded collectFee call.');
+    const emergency=group(9,'Risk & Emergency Controls');
+    field(emergency,c,'Guardian','Emergency guardian','area');
+    note(emergency,'Starts paused. Rebalancing requires a keeper and can only move excess above target to approved destinations.');
+    c.assets.forEach((a,i)=>{
+      const title='Asset '+(i+1)+(a.symbol?' · '+a.symbol:'');
+      for(const p of [assets,liquidity,fees])add(p,'h4','',title);
+      const item=(p,key,label,t='text',refresh=false)=>field(p,a,key,label,t,i+'-'+key,refresh);
+      const tokenGrid=grid(assets);
+      const sym=item(tokenGrid,'symbol','Token symbol');
+      sym.onchange=()=>{ if(arc[chain] && a.symbol==='USDC')render(); };
+      if(!arc[chain])item(tokenGrid,'native','Native asset','checkbox',true);
+      if(!a.native)item(assets,'token','Token contract address');
+      else {a.token='';a.decimals=18;}
+      if(!a.native)item(assets,'decimals','Decimals');
+      const flags=grid(assets);
+      for(const key of ['deposit','withdraw','fulfill'])item(flags,key,{deposit:'Deposit',withdraw:'Withdrawal',fulfill:'Fulfillment'}[key],'checkbox',key==='fulfill');
+      button(actions(assets),'Remove '+title,()=>{c.assets.splice(i,1);render();});
+      const limits=grid(liquidity);
+      risk.forEach((k,j)=>item(limits,k,labels[j]));
+      const rates=grid(fees);
+      for(const k of Object.keys(a.fees))field(rates,a.fees,k,k+' · bps','text',i+'-fee-'+k.replaceAll(' ','-'));
+      const extra=add(fees,'input');extra.placeholder='Custom module name';extra.setAttribute('aria-label',title+' custom module name');
+      button(actions(fees),'Add fee module',()=>{
+        const k=extra.value.trim();
+        if(!/^[A-Za-z][A-Za-z0-9 _-]{0,31}$/.test(k)||Object.hasOwn(a.fees,k))return note(fees,'Enter a unique module name.');
+        a.fees[k]=0;render();
+      });
+    });
+    if(c.assets.length<8){
+      const row=actions(assets);
+      button(row,'Add asset',()=>{c.assets.push(custom());render();});
+      for(const token of profile(chain))if(!c.assets.some(a=>a.symbol===token.symbol))
+        button(row,'Add '+token.symbol,()=>{c.assets.push({...custom(),...token});render();});
+    }
+  }
+  const review=group(10,'Review & Generate',true);
+  confirmBox=field(review,c,'confirmed','I reviewed the network, public addresses, roles and limits.','checkbox');
+  status=note(review,'');status.setAttribute('role','status');
+  const row=actions(review);exportRow=actions(review);
+  button(row,'Generate contract',async()=>{
+    const serial=revision;
+    try{
+      status.textContent='Checking OpenZeppelin 5.4.0…';
+      const oz=await openzeppelin();
+      if(serial!==revision)return;
+      const src=generate(c,oz);
+      if(gov)governanceBuilds.set(chain,src);
+      else if(c.linked)src.labGovernance=governanceBuilds.get(chain);
+      pendingSource=src;pendingCtorArgs=[];
+      renderCtorArgs();byId('pendingContractLabel').value=src.name+'.sol ('+net.label+')';
+      output.hidden=false;showCode(output.id,src.name+'.sol',src.code);
+      message.textContent=status.textContent='Generated · Experimental · Not audited';
+      exportRow.replaceChildren();
+      note(exportRow,'Workspace: choose Import current builder. Save any existing edits first.');
+      button(exportRow,'Export source',()=>save(src.name+'.sol',src.code));
+      button(exportRow,'Compile locally',async e=>{
+        const b=e.currentTarget;b.disabled=true;
+        try{
+          status.textContent='Compiling…';
+          const result=await compileSource(src.name,src.code,src.name);
+          if(serial!==revision)return;
+          status.textContent='Compiled · '+result.compilerVersion+' · '+result.abi.length+' ABI entries';
+          button(exportRow,'Export ABI',()=>save(src.name+'.abi.json',JSON.stringify(result.abi,null,2)));
+          button(exportRow,'Export bytecode',()=>save(src.name+'.bin',result.bytecode));
+        }catch(err){if(serial===revision){status.textContent=err.diagnostics?.[0]?.formattedMessage||err.message;b.disabled=false;}}
+      },true);
+      for(const [text,dest] of [['Compile & Deploy','deploy'],['Solidity Workspace','solidity'],['Test Lab','lab'],['ABI Playground','playground'],['Gas Estimator','gas'],['Verify','verify'],['Contract Registry','registry']]){
+        button(exportRow,text,()=>{
+          if(pendingSource!==src){status.textContent='Builder buffer changed. Generate again.';return;}
+          navigateTo(dest);
+        });
+      }
+    }catch(err){if(serial===revision)status.textContent=err.message;}
+  },true);
+  button(row,'Deployment sequence',()=>{navigateTo('installation');showGuide();});
+  update();
+}
+function showGuide(){
+  const host=byId('mount-installation');
+  if(!host||byId('t1-guide'))return;
+  const card=document.createElement('section');card.className='form-panel';card.id='t1-guide';host.prepend(card);
+  add(card,'h3','','Treasury deployment sequence · Read only');
+  for(const s of [
+    '1. Review signers, threshold, emergency guardian, call routes and chain. Compile and audit Governance A.',
+    '2. Verify A’s runtime, membership and quorum on the selected chain. Confirm its address as initialGovernance for Vault B.',
+    '3. Verify B starts paused and owner() is A. Authorize each target and selector by a separate Route proposal. Check roles, caps and token units.',
+    '4. Rehearse pause, recovery and reimbursement. Reconcile legacy obligations before a governance vote to unpause. The Balança controls below are unrelated.'
+  ])note(card,s);
+  const selectors=add(card,'details');add(selectors,'summary','','Vault selector reference');
+  for(const fn of ['addOperator(address)','removeOperator(address)','addAuthorizedDepositor(address)','removeAuthorizedDepositor(address)','setTurboFeeBps(uint256)','pause()','unpause()','transferOwnership(address)','acceptOwnership()','cancelOwnershipTransfer()','setRole(uint8,address,bool)','setDestination(address,bool)','setFee(address,bytes32,uint256)','withdraw(address,uint256)','withdrawRevenue(address,uint256)'])
+    note(selectors,ethers.utils.id(fn).slice(0,10)+' · '+fn);
+  button(actions(card),'Back to Treasury',()=>navigateTo('treasury'));
+}
+const accepted=byId('tre_tokens');
+const hint=accepted.parentElement.querySelector('.hint');
+const label=add(accepted.parentElement,'label','','Enforce accepted tokens · single network');
+const enforce=document.createElement('input');enforce.id='treEnforce';enforce.type='checkbox';label.prepend(enforce);
+enforce.onchange=()=>{hint.textContent=enforce.checked?'Comma-separated token addresses or known USDC / EURC symbols. Native currency is always allowed.':'Not used by the generator unless enforcement is enabled.';};
+mode.onchange=()=>{render();history.replaceState(null,'','/treasury?mode='+mode.value);};
+window.addEventListener('cf-network',()=>{if(current?.chain!==NETWORKS[activeNetwork].chainIdDec)render();});
+window.addEventListener('cf-section',e=>{if(e.detail==='installation'&&mode.value!=='basic')showGuide();});
+const query=new URLSearchParams(location.search);
+if(location.pathname==='/treasury'&&['vault','governance'].includes(query.get('mode'))){
+  mode.value=query.get('mode');preset=query.get('preset')==='elligentt';
+}
+if(location.pathname==='/deployment-wizard'&&query.get('treasury')==='1')showGuide();
+render();

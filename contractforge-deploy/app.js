@@ -2506,6 +2506,20 @@ ${streaming?`
   code = portabilize(code, [
     { kind:'addr', name:'gasTokenAlias', type:'address', value:gasAlias, param:'gasTokenAlias_', hint:'gasAlias', check:false, allowZero:true, userSet:false }
   ]);
+  if(document.getElementById('treEnforce')?.checked){
+    try {
+      const list = [...new Set(document.getElementById('tre_tokens').value.split(',').map(s=>{
+        const symbol=s.trim().toLowerCase();
+        const addr=ethers.utils.getAddress((['usdc','eurc'].includes(symbol)?net[symbol]:s.trim())||'');
+        if(BigInt(addr)<=65535n) throw Error('Invalid token');
+        return addr;
+      }))].filter(a=>a.toLowerCase()!==gasAlias.toLowerCase());
+      if(list.length>16 || isPortable()) throw Error('Use single-network mode with up to 16 tokens');
+      const guard='require(token == address(0)'+list.map(a=>' || (token == '+a+' && token.code.length > 0)').join('')+', "unsupported asset");';
+      code=code.replaceAll('require(token == address(0) || token != gasTokenAlias',guard+'\n        require(token == address(0) || token != gasTokenAlias')
+        .replace('function _callToken(address token, bytes memory data) private {','$&\n        '+guard+'\n        require(token != address(0) && token != gasTokenAlias);');
+    }catch(e){ alert('Check accepted tokens for this network. '+e.message);return; }
+  }
   code = matStamp(code, 'treasury');
   showCode('treasuryCode', name+'.sol', code);
   pendingSource = { name, code, template: 'treasury', problems: treasuryProblems };

@@ -1,0 +1,19 @@
+/* Treasury modes share the existing builder grid and theme. */
+#sec-treasury .t1-choice { max-width: 31rem; margin-bottom: 18px }
+#sec-treasury.t1-active > :is(.bld-grid,.bld-stages,.bld-sub,.codepanel),
+#sec-treasury.t1-active .section-head :is(.dm-mount,.mat-slot),
+#treAdvanced[hidden], #treAdvanced [hidden] { display:none !important }
+#treAdvanced, #treAdvanced * { min-width:0 }
+#treAdvanced .t1-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr)); gap:12px }
+#treAdvanced .field { margin:0 0 10px }
+#treAdvanced summary { cursor:pointer; padding:12px 0 }
+#treAdvanced textarea { min-height:85px }
+#treAdvanced .bld-block { padding-block:14px }
+#treAdvanced .t1-actions { display:flex; flex-wrap:wrap; gap:9px; margin:10px 0 16px }
+#treAdvanced pre.t1-review { font:12px/1.65 var(--mono); white-space:pre-wrap; overflow-wrap:anywhere; max-height:52vh; overflow:auto }
+#treAdvanced .bld-note { overflow-wrap:anywhere }
+#treAdvanced .btn { white-space:normal }
+#treAdvanced input[type=checkbox],#treEnforce { width:auto; min-width:16px; accent-color:var(--gold); margin-right:8px }
+#treAdvanced .t1-check { display:flex; align-items:center; min-height:36px; cursor:pointer }
+#treAdvanced h4 { margin:14px 0; overflow-wrap:anywhere }
+#treAdvanced details[open] > summary { margin-bottom:10px }
