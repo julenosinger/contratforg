@@ -4014,7 +4014,7 @@ async function finishDeploy(compiled, op){
     compiled.confirmedFields=JSON.stringify(ctorSummary());
     if(ctorValues.length){
       const authority=new ethers.Contract(ctorValues[0],['function treasuryAuthority() view returns(bytes32)'],signer.provider);
-      if(await authority.treasuryAuthority()!==ethers.utils.id('ContractForge Governance V3'))throw Error('Incompatible Treasury governance');
+      if(await authority.treasuryAuthority()!==ethers.utils.id('ContractForge Governance V4'))throw Error('Incompatible Treasury governance');
     }
     assertOpUnchanged(op);
     pendingSource.facts=pendingSource.facts.slice(0,3).concat([['Init code hash',ethers.utils.keccak256(ethers.utils.hexConcat([compiled.bytecode,compiled.confirmedArgs]))]]);
@@ -4081,7 +4081,7 @@ async function compileSource(name, code, explicitTarget){
   const bytecodeKeccak256 = (typeof ethers !== 'undefined' && ethers.utils && ethers.utils.keccak256) ? ethers.utils.keccak256(bytecode) : '';
 
   logConsole('ok','Compiled successfully: '+target+' ('+abi.length+' ABI items).');
-  return { name, target, abi, evidenceAbi:contracts.TreasuryEvidence?.abi, bytecode, runtimeBytes:(artifact.evm.deployedBytecode?.object||'').length/2, sourceHash: matHash(code), compilerVersion: SOLC_VERSION, compilerSha256: SOLC_SHA256, bytecodeKeccak256, warnings: (output.errors || []).filter(e=>e.severity==='warning') };
+  return { name, target, abi, evidenceAbi:contracts.TreasuryEvidence?.abi, registryAbi:contracts.TreasuryRouteRegistry?.abi, bytecode, runtimeBytes:(artifact.evm.deployedBytecode?.object||'').length/2, sourceHash: matHash(code), compilerVersion: SOLC_VERSION, compilerSha256: SOLC_SHA256, bytecodeKeccak256, warnings: (output.errors || []).filter(e=>e.severity==='warning') };
 }
 
 async function compilePending(explicitTarget){

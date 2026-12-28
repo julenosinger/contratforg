@@ -1,4 +1,4 @@
-export function ledger(){
+export function ledger(c){
  return `
     bytes32 private constant TURBO=keccak256("Turbo Bridge");
     mapping(address=>mapping(bytes32=>uint256)) public earnedByModule;
@@ -39,6 +39,10 @@ export function ledger(){
     }
     function charge(bytes32 id) external onlyVault {
         Order storage o=orders[id];
+        ${c.cctp?`if(o.routeVersion!=0){
+            (,uint8 state)=registry.status(o.source,o.asset);
+            require(state!=3 && address(registry).codehash==registryCode);
+        }`:''}
         _bill(keccak256(abi.encode(TURBO,id,vault)),Receipt(o.asset,TURBO,o.application,id,o.sourceSender,orderFeeVersion[id],o.fee,0,0,0));
     }
     function collect(address a,bytes32 m,bytes32 key,uint256 n,address payer) external onlyVault {

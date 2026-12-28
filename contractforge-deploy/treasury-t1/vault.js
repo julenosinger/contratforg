@@ -11,7 +11,7 @@ export function vault(c) {
     const key=a.fees.map(([module,bps])=>module+'='+bps).join('|');
     if(!rates.has(key))rates.set(key,{index:rates.size,entries:a.fees});
     const limits=[5,6,7,10,11,12,8,8,9].map(i=>a.values[i]);
-    return `        _register(${a.token},"${a.symbol}",Policy(${a.values.slice(0,4).join(',')},${a.values[8]},[uint256(${a.values[4]}),${limits.join(',')}]));
+    return `        _register(${a.token},"${a.symbol}",Policy(${a.values.slice(0,4).join(',')},${a.structural},[uint256(${a.values[4]}),${limits.join(',')}]));
         _fees${rates.get(key).index}(${a.token});`;
   });
   const native=c.assets.some(a=>a.native);
@@ -119,9 +119,9 @@ ${legacy.map(a=>'    address public constant '+a.symbol.toUpperCase()+' = '+a.to
     constructor(${c.linked?"address initialGovernance":""}) {
         require(block.chainid==${c.chain});
         ${c.linked?'require(initialGovernance!=address(0));':''}
-        evidence=new TreasuryEvidence();
+        evidence=new TreasuryEvidence(${c.cctp?'IRouteAuthority('+c.owner+').directory()':''});
         owner=${c.owner};
-        ${c.linked?'require(IAuthority(owner).treasuryAuthority()==keccak256("ContractForge Governance V3"));':''}
+        ${c.linked||c.cctp?'require(IAuthority(owner).treasuryAuthority()==keccak256("ContractForge Governance V4"));':''}
         require(!evidence.verifier(owner) && owner!=address(this) ${c.contractOwner?'&& owner.code.length>0':''});
         emit Ownership(owner,address(0));
 ${c.roles.map(([k,v])=>'        _role(Role.'+k+','+v+',true);').join('\n')}
@@ -144,11 +144,13 @@ ${entries.map(([k,v])=>'        _rate(asset,keccak256("'+k+'"),'+v+');').join('\
         emit Asset(a,symbol,p.decimals);
     }
     function policy(address a) external view returns(Policy memory){return policies[a];}
+    function _eligible(address a) private view {
+        require(a!=address(0) && a!=address(this) && a!=owner && occupied[a]==0 && !evidence.verifier(a));
+    }
     function transferOwnership(address next) external governance {
-        require(next!=address(0) && next!=address(this) && next!=owner);
-        require(occupied[next]==0 && !evidence.verifier(next));
+        _eligible(next);
         ${c.contractOwner?"require(next.code.length>0);":""}
-        if(next.code.length>0)require(IAuthority(next).treasuryAuthority()==keccak256("ContractForge Governance V3"));
+        if(next.code.length>0)require(IAuthority(next).treasuryAuthority()==keccak256("ContractForge Governance V4"));
         pendingOwner=next;
         emit Ownership(owner,next);
     }
@@ -164,10 +166,10 @@ ${entries.map(([k,v])=>'        _rate(asset,keccak256("'+k+'"),'+v+');').join('\
         emit Ownership(owner,address(0));
     }
     function _role(Role r,address a,bool yes) private {
-        require(a!=address(0) && a!=address(this) && roles[r][a]!=yes);
+        require(roles[r][a]!=yes);
         if(yes){
-            require(a!=owner && a!=pendingOwner);
-            require(occupied[a]==0 && !evidence.verifier(a));
+            require(a!=pendingOwner);
+            _eligible(a);
         }
         occupied[a]=yes?1:0;
         if(!yes && (r==Role.Admin || r==Role.Operator))++generation;
@@ -219,13 +221,15 @@ ${entries.map(([k,v])=>'        _rate(asset,keccak256("'+k+'"),'+v+');').join('\
         require(policies[a].single>0);
         return _balance(a,address(this));
     }
-    function _free(address a,uint256 floor) private view returns(uint256){
+    function _coverage(address a,uint256 floor) private view returns(bool,uint256){
         Book storage b=_books[a];
-        uint256 held=_balance(a,address(this));
-        if(held<_capital[a])return 0;
-        held=_capital[a];
+        uint256 held=_capital[a];
         uint256 committed=b.locked+b.retained+b.revenue+floor+escrowed[a]+surplus[a];
-        return held>committed?held-committed:0;
+        if(_balance(a,address(this))<held || held<committed)return(false,0);
+        return(true,held-committed);
+    }
+    function _free(address a,uint256 floor) private view returns(uint256 free){
+        (,free)=_coverage(a,floor);
     }
     function getAvailableLiquidity(address a) public view stable returns(uint256){return _free(a,policies[a].limits[0]);}
     function getAssetData(address a) external view returns(uint256 totalDeposited,uint256 available,uint256 locked,uint256 pendingSettlement,uint256 feesEarned){
@@ -358,7 +362,8 @@ ${legacy.map(a=>['deposit','withdraw'].map(k=>'    function '+k+(a.symbol==='cir
         require(i.operator==msg.sender && i.epoch==generation);
         Policy storage p=policies[a];
         Book storage b=_books[a];
-        require(_balance(a,address(this))>=_capital[a] && _capital[a]>=b.locked+b.retained+b.revenue+p.limits[0]+escrowed[a]+surplus[a]);
+        (bool covered,)=_coverage(a,p.limits[0]);
+        require(covered);
         require((dailyPaid[a][block.timestamp/1 days]+=gross)<=p.limits[6]);
         require((b.pending+=gross)<=p.limits[4]);
         b.locked-=gross;

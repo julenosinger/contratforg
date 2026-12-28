@@ -5,7 +5,7 @@ const {id,hexZeroPad,hexlify}=ethers.utils;
 const wallets=[0xa11ce,0xb001,0xb002].map(i=>new ethers.Wallet(hexZeroPad(hexlify(i),32)));
 const [admin,...keys]=wallets.map(w=>w.address);
 const vault=ethers.utils.getAddress('0x'+id('local vault').slice(-40));
-const o={id:id('id'),application:id('app'),sourceChain:1,source:0,sourceToken:admin,sourceSender:admin,
+const o={routeVersion:1,finality:2000,payloadHash:ethers.constants.HashZero,id:id('id'),application:id('app'),sourceChain:1,source:0,sourceToken:admin,sourceSender:admin,
  sourceTx:id('tx'),logIndex:1,asset:vault,beneficiary:keys[0],gross:100,net:99,fee:1,deadline:7200,
  nonce:id('nonce'),burnAmount:100,maxFee:0,epoch:4,emitter:admin,operator:keys[1],circleNonce:id('circle')};
 const p=prepare(o,5042,vault);

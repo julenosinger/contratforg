@@ -1,0 +1,786 @@
+[
+  {
+    "env": 5042,
+    "chain": 1,
+    "domain": 0,
+    "block": 26731142,
+    "assets": [
+      "USDC",
+      "cirBTC",
+      "WETH",
+      "EURC"
+    ],
+    "hashes": [
+      "0xd80d4b7c890cb9d6a4893e6b52bc34b56b25335cb13716e0d1d31383e6b41505",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xa9556921187ab3d7dbda8bd0aac557645cc05992e040669d1614f86b44b45ff9",
+      "0x77c8b525323b7f3f4980ee57e1a5871c977a9370e4afd004d484c13bdbc1ca8f",
+      "0xa8614688484545f373f168e374e4c8a1a8b2c07f02979615ad3968198841a08a",
+      "0xd0a06b12ac47863b5c7be4185c2deaad1c61557033f56c7d4ea74429cbb25e23",
+      "0x77c8b525323b7f3f4980ee57e1a5871c977a9370e4afd004d484c13bdbc1ca8f",
+      "0xa8614688484545f373f168e374e4c8a1a8b2c07f02979615ad3968198841a08a",
+      "0xad30d819dbc47814b7e6cb837fd7cc57fcb591479a38596ee93de4fc52e8c435",
+      "0x77c8b525323b7f3f4980ee57e1a5871c977a9370e4afd004d484c13bdbc1ca8f",
+      "0xa8614688484545f373f168e374e4c8a1a8b2c07f02979615ad3968198841a08a"
+    ]
+  },
+  {
+    "env": 5042,
+    "chain": 43114,
+    "domain": 1,
+    "block": 104321883,
+    "assets": [
+      "USDC",
+      "EURC"
+    ],
+    "hashes": [
+      "0x7140a935aa3bb55d334d6d325fea277e47674770b10823feefa6f8b2c58af5fc",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0x42a47b737fee964fdbcf73dd74b14defc4ad7e9c78763772f7cdb9ca31bf3710",
+      "0x77c8b525323b7f3f4980ee57e1a5871c977a9370e4afd004d484c13bdbc1ca8f",
+      "0xa8614688484545f373f168e374e4c8a1a8b2c07f02979615ad3968198841a08a"
+    ]
+  },
+  {
+    "env": 5042,
+    "chain": 10,
+    "domain": 2,
+    "block": 161445090,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0xaad43333d28e146557f1c682e8a4226743fb231fdd00a577512233bd9e920008",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042,
+    "chain": 42161,
+    "domain": 3,
+    "block": 537539999,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0xad30d819dbc47814b7e6cb837fd7cc57fcb591479a38596ee93de4fc52e8c435",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042,
+    "chain": 8453,
+    "domain": 6,
+    "block": 76492921,
+    "assets": [
+      "USDC",
+      "EURC"
+    ],
+    "hashes": [
+      "0xa6705a10bb756b5dea144591118be77d7af0c3eee3bf2dfe2583dcb0364fefab",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xdc7d03167b2b33566fa1cf50046e5bf4828f6d401678ed832d2cd7973ea17380",
+      "0x77c8b525323b7f3f4980ee57e1a5871c977a9370e4afd004d484c13bdbc1ca8f",
+      "0xa8614688484545f373f168e374e4c8a1a8b2c07f02979615ad3968198841a08a"
+    ]
+  },
+  {
+    "env": 5042,
+    "chain": 137,
+    "domain": 7,
+    "block": 99855617,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0x7dbf0ee7d6d69b563891ceb7056cf0ff0fa09d21a48e5f812d89981c2ef95944",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042,
+    "chain": 130,
+    "domain": 10,
+    "block": 67740600,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0xc2059a483ceeca165dfcc9727922e7c8c7b99710e84eca06cf765c235b133893",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042,
+    "chain": 59144,
+    "domain": 11,
+    "block": 33022088,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0x469a90ba4c77663d6a9512da10e00f54cae91fda8007c53ad1ba2789457ea5fb",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042,
+    "chain": 81224,
+    "domain": 12,
+    "block": 34795447,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0xc2059a483ceeca165dfcc9727922e7c8c7b99710e84eca06cf765c235b133893",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042,
+    "chain": 146,
+    "domain": 13,
+    "block": 84742011,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0xdc7d03167b2b33566fa1cf50046e5bf4828f6d401678ed832d2cd7973ea17380",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042,
+    "chain": 480,
+    "domain": 14,
+    "block": 39576662,
+    "assets": [
+      "USDC",
+      "EURC"
+    ],
+    "hashes": [
+      "0xaad43333d28e146557f1c682e8a4226743fb231fdd00a577512233bd9e920008",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0x2cf48e6072029edde1aa426c6e3ab53bb491f85cfe4ff47ee9d182ad2787f3df",
+      "0x77c8b525323b7f3f4980ee57e1a5871c977a9370e4afd004d484c13bdbc1ca8f",
+      "0xa8614688484545f373f168e374e4c8a1a8b2c07f02979615ad3968198841a08a"
+    ]
+  },
+  {
+    "env": 5042,
+    "chain": 143,
+    "domain": 15,
+    "block": 134824412,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0xbb3557cf62a26950fb58073e6ce8e130af371e5aa13e5584856a1ce2ca47dc89",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042,
+    "chain": 1329,
+    "domain": 16,
+    "block": 251376997,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0xe43587ffe1bcce27e2c8d97957762667ac603083224e5028ccf00990de9b8071",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042,
+    "chain": 50,
+    "domain": 18,
+    "block": 110824701,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0xba44cda23004c57aff5a4d829e9c1ce49f8a0fbefb571008f990f005b30e0de5",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042,
+    "chain": 999,
+    "domain": 19,
+    "block": 55135546,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0xa119f674d44072e257f162aee49c7aba9b7a04fe2e8c84fcefddb366ab6d40cd",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042,
+    "chain": 57073,
+    "domain": 21,
+    "block": 64990555,
+    "assets": [
+      "USDC",
+      "EURC"
+    ],
+    "hashes": [
+      "0xb75df630ebbd1e0defee38b09288c536b18f5b3f17b1ac8e25d91ac4f79adf67",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xb75df630ebbd1e0defee38b09288c536b18f5b3f17b1ac8e25d91ac4f79adf67",
+      "0x77c8b525323b7f3f4980ee57e1a5871c977a9370e4afd004d484c13bdbc1ca8f",
+      "0xa8614688484545f373f168e374e4c8a1a8b2c07f02979615ad3968198841a08a"
+    ]
+  },
+  {
+    "env": 5042,
+    "chain": 98866,
+    "domain": 22,
+    "block": 115385791,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0x163da00d61e2f8e3d519bc5dd5ec666a06ea22aa5aff79ddf54b14e9b32c2c80",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042,
+    "chain": 5042,
+    "domain": 26,
+    "block": 38791556,
+    "assets": [
+      "USDC",
+      "cirBTC",
+      "WETH",
+      "EURC"
+    ],
+    "hashes": [
+      "0xc9987bd3af6b26a030951faa7eacc017b68343aeedf3ce5fe68f821c4b93939d",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd220f3a1c8035c30fe605588779e611d52d107011ce6a401a98d4025de2ef33e",
+      "0x77c8b525323b7f3f4980ee57e1a5871c977a9370e4afd004d484c13bdbc1ca8f",
+      "0xa8614688484545f373f168e374e4c8a1a8b2c07f02979615ad3968198841a08a",
+      "0x0d8d75955ab8fc42763623b4c903e9134bd22563eff209a9ccb1f2607f26aabc",
+      "0x77c8b525323b7f3f4980ee57e1a5871c977a9370e4afd004d484c13bdbc1ca8f",
+      "0xa8614688484545f373f168e374e4c8a1a8b2c07f02979615ad3968198841a08a",
+      "0xd220f3a1c8035c30fe605588779e611d52d107011ce6a401a98d4025de2ef33e",
+      "0x77c8b525323b7f3f4980ee57e1a5871c977a9370e4afd004d484c13bdbc1ca8f",
+      "0xa8614688484545f373f168e374e4c8a1a8b2c07f02979615ad3968198841a08a"
+    ]
+  },
+  {
+    "env": 5042,
+    "chain": 3343,
+    "domain": 28,
+    "block": 903519,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0xf84f55066a476693018598fe8cf1ecdf5847f2a052085437077d9b4d6d3507c3",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042,
+    "chain": 1776,
+    "domain": 29,
+    "block": 198029095,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0xcac6a77b99af8e924920defc437f4c9bdbcb474860a71f229c5c9615006dba74",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042,
+    "chain": 2818,
+    "domain": 30,
+    "block": 32111202,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0x906f7c02b3625e3795b7a4f454a9e9f7bd2d0091c784c459b83df56bf5ac72fd",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042,
+    "chain": 1672,
+    "domain": 31,
+    "block": 26819761,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0x7d286c44b1d29b82c9ee21a65f8f40a7ebe493340bd0bdf7b6cbff481007f589",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042,
+    "chain": 25,
+    "domain": 32,
+    "block": 114522895,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0x7d3eac57622f934a85c63ee022dad16332aa38cc0cfa4533a2b0e15d8023b4ae",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042,
+    "chain": 9745,
+    "domain": 33,
+    "block": 41512450,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0xfe2de6398d389b49c5ea6ca41a8f9eb474e29a06a5e13fde40a18f9095813cda",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042,
+    "chain": 196,
+    "domain": 37,
+    "block": 79719937,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0xa259d230afe44e97f1500ce5c06cd2e5bdafb129f25c104d8716470cb4fff0be",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042002,
+    "chain": 11155111,
+    "domain": 0,
+    "block": 12432072,
+    "assets": [
+      "USDC",
+      "EURC",
+      "cirBTC",
+      "WETH"
+    ],
+    "hashes": [
+      "0xcd3f29e2ea9c61dadd48bfeaf8b2884b6de9dfee7bf45329452c4c33d0868ceb",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xc1295f71f0bd929d23a7cecad00759f4a7701483ac08e55bfb6117bebf01dc4c",
+      "0xdb4b45d35a018868a99932a622312e883d4b00d5eb0a249c1e7a70a325e7b238",
+      "0xa8614688484545f373f168e374e4c8a1a8b2c07f02979615ad3968198841a08a",
+      "0xc2059a483ceeca165dfcc9727922e7c8c7b99710e84eca06cf765c235b133893",
+      "0xdb4b45d35a018868a99932a622312e883d4b00d5eb0a249c1e7a70a325e7b238",
+      "0xa8614688484545f373f168e374e4c8a1a8b2c07f02979615ad3968198841a08a",
+      "0xc864e10689f2da18833652a3b075d43106e87f0f90d95ee64f6f0b33bc026083",
+      "0xdb4b45d35a018868a99932a622312e883d4b00d5eb0a249c1e7a70a325e7b238",
+      "0xa8614688484545f373f168e374e4c8a1a8b2c07f02979615ad3968198841a08a"
+    ]
+  },
+  {
+    "env": 5042002,
+    "chain": 43113,
+    "domain": 1,
+    "block": 63466284,
+    "assets": [
+      "USDC",
+      "EURC"
+    ],
+    "hashes": [
+      "0x7140a935aa3bb55d334d6d325fea277e47674770b10823feefa6f8b2c58af5fc",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0x42a47b737fee964fdbcf73dd74b14defc4ad7e9c78763772f7cdb9ca31bf3710",
+      "0xdb4b45d35a018868a99932a622312e883d4b00d5eb0a249c1e7a70a325e7b238",
+      "0xa8614688484545f373f168e374e4c8a1a8b2c07f02979615ad3968198841a08a"
+    ]
+  },
+  {
+    "env": 5042002,
+    "chain": 11155420,
+    "domain": 2,
+    "block": 53343235,
+    "assets": [
+      "USDC",
+      "EURC"
+    ],
+    "hashes": [
+      "0x4fcc070c04b626ec98d9bf8a6d8b04ed093419a9d7e5336e1706c6651a3e4106",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0x9d13a2b9245a56563e80b62d264c4475dc242c84ce50fbe053f45ec5d5c1fd42",
+      "0xdb4b45d35a018868a99932a622312e883d4b00d5eb0a249c1e7a70a325e7b238",
+      "0xa8614688484545f373f168e374e4c8a1a8b2c07f02979615ad3968198841a08a"
+    ]
+  },
+  {
+    "env": 5042002,
+    "chain": 421614,
+    "domain": 3,
+    "block": 341952953,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0x9a736af6aac290d9196883e8686fc1d127ff657ca534fe4b88d6d40dc0bc6750",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042002,
+    "chain": 84532,
+    "domain": 6,
+    "block": 77835548,
+    "assets": [
+      "USDC",
+      "EURC"
+    ],
+    "hashes": [
+      "0xedc5281a85c0efecd49999a1ef668390c59b88702f2d4a07029d7f5d63059d6c",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xdc7d03167b2b33566fa1cf50046e5bf4828f6d401678ed832d2cd7973ea17380",
+      "0xdb4b45d35a018868a99932a622312e883d4b00d5eb0a249c1e7a70a325e7b238",
+      "0xa8614688484545f373f168e374e4c8a1a8b2c07f02979615ad3968198841a08a"
+    ]
+  },
+  {
+    "env": 5042002,
+    "chain": 80002,
+    "domain": 7,
+    "block": 56666119,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0xaab3cdd83735aac2126baf8481dd19d744ecfadd5a9b1d12a6148e800967385c",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042002,
+    "chain": 1301,
+    "domain": 10,
+    "block": 71636550,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0xc2059a483ceeca165dfcc9727922e7c8c7b99710e84eca06cf765c235b133893",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042002,
+    "chain": 59141,
+    "domain": 11,
+    "block": 34547356,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0xf86b1d9ec50f444539671c1e6b4bd7f184f57fc4c9adbba18915b69be755e911",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042002,
+    "chain": 812242,
+    "domain": 12,
+    "block": 34781459,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0xc2059a483ceeca165dfcc9727922e7c8c7b99710e84eca06cf765c235b133893",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042002,
+    "chain": 14601,
+    "domain": 13,
+    "block": 20678797,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0xf92830ab0118cd6a1633a276f568d6c47b83ecbfc95636bc19aa39247cff8bbf",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042002,
+    "chain": 4801,
+    "domain": 14,
+    "block": 38970779,
+    "assets": [
+      "USDC",
+      "EURC"
+    ],
+    "hashes": [
+      "0xaad43333d28e146557f1c682e8a4226743fb231fdd00a577512233bd9e920008",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xdc6abe9a1924e720ed5db9d1b026fe1c67543bf8aa01dac73c32e091bee47fda",
+      "0xdb4b45d35a018868a99932a622312e883d4b00d5eb0a249c1e7a70a325e7b238",
+      "0xa8614688484545f373f168e374e4c8a1a8b2c07f02979615ad3968198841a08a"
+    ]
+  },
+  {
+    "env": 5042002,
+    "chain": 10143,
+    "domain": 15,
+    "block": 92169198,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0x96215e6049ed615cdc22fea7701e85458a8e51a2df3e7d45e8f9fa1d521b5a78",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042002,
+    "chain": 1328,
+    "domain": 16,
+    "block": 292622737,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0x352a5f29487a678d5cdc1ea46c99d1efa12a377a1ed62d4df26775998748f081",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042002,
+    "chain": 51,
+    "domain": 18,
+    "block": 87228893,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0x926dfcb5107f45aeedbd54aedf6e04afa6b82b6a567b14fbc99c3e252d39b6d8",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042002,
+    "chain": 998,
+    "domain": 19,
+    "block": 73482869,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0x6da4aa9904515e9c7a4f4f5815c6532dd28a27c403310a1ac96869ec4a8ea516",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042002,
+    "chain": 763373,
+    "domain": 21,
+    "block": 69485690,
+    "assets": [
+      "USDC",
+      "EURC"
+    ],
+    "hashes": [
+      "0x4ef0a186748c3fae5277dabdc26864866e47cf7978805de89e74099071629e80",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0x4ef0a186748c3fae5277dabdc26864866e47cf7978805de89e74099071629e80",
+      "0xdb4b45d35a018868a99932a622312e883d4b00d5eb0a249c1e7a70a325e7b238",
+      "0xa8614688484545f373f168e374e4c8a1a8b2c07f02979615ad3968198841a08a"
+    ]
+  },
+  {
+    "env": 5042002,
+    "chain": 98867,
+    "domain": 22,
+    "block": 24106106,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0x29877970ff42e6a4108820d5807888820ff596543aab02bce441c4f233f6e198",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042002,
+    "chain": 5042002,
+    "domain": 26,
+    "block": 79759131,
+    "assets": [
+      "USDC",
+      "EURC",
+      "cirBTC",
+      "WETH"
+    ],
+    "hashes": [
+      "0xc9987bd3af6b26a030951faa7eacc017b68343aeedf3ce5fe68f821c4b93939d",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0x35bca78fda57cc45ed6ac8b61e4911e0a7fe1e89c05b9f187d3a8705e94013a2",
+      "0xdb4b45d35a018868a99932a622312e883d4b00d5eb0a249c1e7a70a325e7b238",
+      "0xa8614688484545f373f168e374e4c8a1a8b2c07f02979615ad3968198841a08a",
+      "0x0833ebf26b18ab2caebefb078a62c34ba84c7e89e72a73986dbce75e8b08ad87",
+      "0xdb4b45d35a018868a99932a622312e883d4b00d5eb0a249c1e7a70a325e7b238",
+      "0xa8614688484545f373f168e374e4c8a1a8b2c07f02979615ad3968198841a08a",
+      "0x4a5e4855a7c28bff3e5c272f8fad3fca740dea73c3e396fd5d1636ce5f7782ad",
+      "0xdb4b45d35a018868a99932a622312e883d4b00d5eb0a249c1e7a70a325e7b238",
+      "0xa8614688484545f373f168e374e4c8a1a8b2c07f02979615ad3968198841a08a"
+    ]
+  },
+  {
+    "env": 5042002,
+    "chain": 33431,
+    "domain": 28,
+    "block": 2879246,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0x15d4070badf1f30e67c0c3c3bc3d69fe5dc7eaeb05cbb7fc57cecec17245c02c",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042002,
+    "chain": 1439,
+    "domain": 29,
+    "block": 155332784,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0x4a523b3c41f9501454201eaf1b6c53ba93643f0a71958e8181564c8fa51809a2",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042002,
+    "chain": 2910,
+    "domain": 30,
+    "block": 14092040,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0xddc284cf2e65b24c9ea987eac0097681e61c5fdc86ff5648c88403b372d1c1a2",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042002,
+    "chain": 688689,
+    "domain": 31,
+    "block": 35916932,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0x6bb45f6f1d88e261133919c877a0a318e8ec1bf8adc1afa544ed72a956df7930",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042002,
+    "chain": 338,
+    "domain": 32,
+    "block": 136609027,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0xe498c3d4afd15d16cf6efc7110dca1ecd899bc45b3be2362ec33444942d70f65",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042002,
+    "chain": 9746,
+    "domain": 33,
+    "block": 42651123,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0x48e1c6909d9ec6ca70502ed95721cea5e7665e3b8dda3a64ca6904b9c86ec314",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  },
+  {
+    "env": 5042002,
+    "chain": 1952,
+    "domain": 37,
+    "block": 50030156,
+    "assets": [
+      "USDC"
+    ],
+    "hashes": [
+      "0x20bd4e53c9c59b9a5e412da21ffc71466b518f06407b4db87d1489c3c1e2e933",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99",
+      "0xd2c8d48075d832fb7d07f6db5545a1bee37fdf886325c441a8dd1cef4c9dae99"
+    ]
+  }
+]

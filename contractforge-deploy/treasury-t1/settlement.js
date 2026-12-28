@@ -1,3 +1,4 @@
+import {service} from './routes.js';
 export function settlement(c) {
   return `
     enum Resolution { None, Due, Partial, Funded, Finalized }
@@ -72,19 +73,30 @@ ${c.cctp?`
     address public constant MESSENGER=${c.messenger};
 
     bytes32 private dependencies;
+    bytes32 private pendingHook;
+    address private constant SERVICE=${ethers.utils.getAddress(service(c.chain))};
+    // Only the exact ABI-encoded executeWithCrossChainToken payload committed by
+    // the registry is accepted. No forwarding or user-chosen target.
+    fallback(bytes calldata input) external returns(bytes memory){
+        require(msg.sender==SERVICE && pendingHook!=0 && pendingHook==keccak256(input));
+        delete pendingHook;
+        return abi.encode(keccak256("circle-cctpx-execute-success"));
+    }
     event Mint(bytes32 indexed id,bytes32 indexed nonce,bytes32 indexed messageHash);
     function _dependencies() private view returns(bytes32){
-        return keccak256(abi.encode(TRANSMITTER.codehash,MESSENGER.codehash,USDC.codehash));
+        return keccak256(abi.encode(TRANSMITTER.codehash,MESSENGER.codehash,USDC.codehash,SERVICE.codehash));
     }
     function receiveCctp(bytes32 id,bytes calldata m,bytes calldata attestation) external only(Role.Settlement) open(128) nonReentrant {
-        require((_state[id]==State.Fulfilled || _state[id]==State.Settled) && intents[id].asset==USDC && attestation.length>0);
+        require((_state[id]==State.Fulfilled || _state[id]==State.Settled) && attestation.length>0);
         require(dependencies==_dependencies());
-        (uint256 n,bytes32 nonce)=evidence.verify(id,m);
-        uint256 held=_balance(USDC,address(this));
+        address asset=intents[id].asset;
+        (uint256 n,bytes32 nonce,bytes32 hook)=evidence.verify(id,m);
+        pendingHook=hook;
+        uint256 held=_balance(asset,address(this));
         require(ITransmitter(TRANSMITTER).receiveMessage(m,attestation));
         require(ITransmitter(TRANSMITTER).usedNonces(nonce)==1);
-        require(dependencies==_dependencies() && _balance(USDC,address(this))==held+n);
-        _capital[USDC]+=n;
+        require(pendingHook==0 && dependencies==_dependencies() && _balance(asset,address(this))==held+n);
+        _capital[asset]+=n;
         bytes32 proof=keccak256(m);
         _credit(id,proof,n);
         emit Mint(id,nonce,proof);

@@ -1,4 +1,4 @@
-"""Read-only Arc check. The only write is anvil_setCode on our private subprocess."""
+"""Read-only Arc check. Only our ephemeral Anvil mines a local Governance creation."""
 import json
 import os
 from pathlib import Path
@@ -11,13 +11,16 @@ from urllib.request import Request, urlopen
 BLOCK = 38643979
 
 
-def check(folder):
+def check(folder, chain=5042):
+    assert chain in (5042, 5042002)
+    block = BLOCK if chain==5042 else 79756684
+    url = "https://rpc.mainnet.arc.io" if chain==5042 else "https://rpc.testnet.arc.io"
     # Let Anvil allocate an ephemeral port. Never attach to an existing node.
     with tempfile.TemporaryDirectory() as tmp:
         log = Path(tmp) / 'anvil.log'
-        proc = subprocess.Popen(['anvil', '--port', '0', '--host', '127.0.0.1', '--no-mining',
-                                 '--fork-url', 'https://rpc.mainnet.arc.io',
-                                 '--fork-block-number', str(BLOCK)],
+        proc = subprocess.Popen(['anvil', '--port', '0', '--host', '127.0.0.1',
+                                 '--fork-url', url,
+                                 '--fork-block-number', str(block)],
                                 stdout=log.open('wb'))
         try:
             for _ in range(120):
@@ -40,11 +43,11 @@ def check(folder):
                 with urlopen(req, timeout=180) as response:
                     return json.load(response)['result']
 
-            assert rpc('eth_chainId', []) == '0x13b2'
-            assert int(rpc('eth_blockNumber', []), 16) == BLOCK
+            assert rpc('eth_chainId', []) == hex(chain)
+            assert int(rpc('eth_blockNumber', []), 16) == block
 
             def create_call(name, arg=''):
-                path = folder / (name + '5042' + ('C' if arg else '') + '.sol')
+                path = folder / (name + str(chain) + ('C' if arg else '') + '.sol')
                 raw = subprocess.check_output([os.environ.get('SOLC', 'solc'), '--optimize',
                                                '--combined-json', 'bin,bin-runtime', str(path)])
                 contracts = json.loads(raw)['contracts']
@@ -53,11 +56,21 @@ def check(folder):
                 assert runtime == '0x' + artifact['bin-runtime']
                 estimate = rpc('eth_estimateGas', [{'data': '0x' + artifact['bin'] + arg, 'gas': hex(30000000)}])
                 print(name, len(runtime) // 2 - 1, 'runtime bytes', int(estimate, 16), 'estimated creation gas on local Anvil')
-                return runtime
+                return runtime, artifact["bin"]
 
-            governance = create_call('ElligenttTreasury')
-            actor = '0x' + 'c0de' * 10
-            rpc('anvil_setCode', [actor, governance])
+            governance, init = create_call('ElligenttTreasury')
+            assert 'anvil' in rpc('web3_clientVersion', []).lower()
+            sender = rpc('eth_accounts', [])[0]
+            tx = rpc('eth_sendTransaction', [{'from':sender, 'data':'0x'+init, 'gas':hex(30000000)}])
+            for _ in range(360):
+                receipt = rpc('eth_getTransactionReceipt', [tx])
+                if receipt:
+                    break
+                time.sleep(0.25)
+            assert receipt, 'Timed out mining Governance on the local fork'
+            assert receipt['status']=='0x1'
+            actor = receipt['contractAddress']
+            assert rpc('eth_getCode',[actor,'latest'])==governance
             create_call('ElligenttTreasuryVaultV2', actor[2:].zfill(64))
         finally:
             proc.terminate()
@@ -65,4 +78,4 @@ def check(folder):
 
 
 if __name__ == '__main__':
-    check(Path(os.environ['OUT']))
+    check(Path(os.environ["OUT"]), int(os.getenv("ARC_CHAIN", "5042")))

@@ -7,7 +7,7 @@ const types={Order:schema.slice(6,-1).split(',').map(field=>{
   return {type,name};
 })};
 export function prepare(order,chainId,vault){
-  const domain={name:'ContractForge Treasury',version:'3',chainId,verifyingContract:u.getAddress(vault)};
+  const domain={name:'ContractForge Treasury',version:'4',chainId,verifyingContract:u.getAddress(vault)};
   const operation=u.keccak256(u.defaultAbiCoder.encode(['uint256','bytes32','uint256'],
     [order.sourceChain,order.sourceTx,order.logIndex]));
   const digest=u._TypedDataEncoder.hash(domain,types,order);

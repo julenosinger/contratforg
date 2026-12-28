@@ -1,5 +1,5 @@
 import {allowed} from './methods.js';
-import {routes} from './routes.js';
+import {routes,destination,pairs} from './routes.js';
 import {governance} from './governance.js';
 import {vault} from './vault.js';
 
@@ -55,13 +55,16 @@ function policy(a,c){
   const token=native?'address(0)':address(a.token);
   const decimals=Number(number(a.decimals,s+' decimals',36));
   check(!native||decimals===18,'Native assets use 18 decimals');
-  for(const t of profile(c.chain)){
+  const weth=destination(c.chain)?.extra.WETH;
+  for(const t of profile(c.chain).concat(weth?[{...weth,symbol:"WETH"}]:[])){
     if(s.toLowerCase()===t.symbol.toLowerCase()||t.token.toLowerCase()===token.toLowerCase())
       check(s===t.symbol && token===t.token && decimals===t.decimals,'Use the verified '+t.symbol+' on this network');
   }
   const flags=[a.deposit,a.withdraw,a.fulfill];
   check(flags.every(v=>typeof v==='boolean') && (a.withdraw||a.fulfill),'Enable an exit for '+s);
   const limits=risk.map(k=>limitAmount(a[k],decimals,s+' '+k));
+  const structural=limitAmount(a.structural||a.single,decimals,s+' structural transaction ceiling');
+  check(structural>=limits[4],s+': structural ceiling must cover the operating single limit');
   const [min,target,emergency,exposure,single,daily,pending,payment,cap]=limits;
   check(emergency<=min && min<=target && single>0n && daily>=single && pending<=exposure &&
     payment<=pending && payment<=single && cap>=payment && (!a.fulfill||payment>0n),s+': check reserve order, exposure, per-operation and daily caps');
@@ -70,7 +73,7 @@ function policy(a,c){
     return [k,number(v,k,c.cap)];
   });
   check(fees.length<=16,'At most 16 fee modules per asset');
-  return {symbol:s,token,native,values:[decimals,...flags,...limits],fees};
+  return {symbol:s,token,native,structural,values:[decimals,...flags,...limits],fees};
 }
 export function limitAmount(value,decimals,label){
   try{return units(value,decimals);}
@@ -98,7 +101,7 @@ export function generate(input,oz){
   const c={name:input.name,chain:Number(number(input.chain,'Chain ID',Number.MAX_SAFE_INTEGER,1))};
   c.arc=!!arc[c.chain];
   check(input.confirmed===true,'Review and confirm all public addresses');
-  check(/^[A-Z][A-Za-z0-9_]{0,62}$/.test(c.name)&&!['Brake','IReview','ITokenDecimals','IAuthority','ITreasuryTarget','Order','TreasuryEvidence','ECDSA','Receipt','Domain','Resolution','Reconciliation','IERC20','IERC165','IERC1363','SafeERC20','ReentrancyGuard','IMetadata','ITransmitter','Policy','Intent','Book','State','Role','Action','Proposal'].includes(c.name),'Use a unique Solidity name starting with a capital letter');
+  check(/^[A-Z][A-Za-z0-9_]{0,62}$/.test(c.name)&&!['ICircleTokens','IRouteBook','IRouteAuthority','TreasuryRouteRegistry','ISignedOrigin','Brake','IReview','ITokenDecimals','IAuthority','ITreasuryTarget','Order','TreasuryEvidence','ECDSA','Receipt','Domain','Resolution','Reconciliation','IERC20','IERC165','IERC1363','SafeERC20','ReentrancyGuard','IMetadata','ITransmitter','Policy','Intent','Book','State','Role','Action','Proposal'].includes(c.name),'Use a unique Solidity name starting with a capital letter');
   let body;
   if(input.kind==='governance'){
     c.signers=unique(lines(input.signers).map(address),'signer');
@@ -157,16 +160,23 @@ export function generate(input,oz){
     c.policyDelay=number(input.policyDelay??86400,'Policy delay',2592000,3600);
     c.cctp=input.cctp===true;
     if(c.cctp){
-      check(c.arc && c.assets.some(a=>a.token===usdc&&a.values[3]),'CCTP requires Arc USDC with fulfillment enabled');
+      c.contractOwner=true;
+      check(c.arc && c.assets.some(a=>a.token===usdc),'CCTP requires the Arc USDC asset');
       [c.transmitter,c.messenger]=arc[c.chain].slice(2,4).map(address);
       const selected=unique(input.domains??[0],'CCTP domain');
       c.sources=routes(c.chain).filter(r=>selected.includes(r.domain));
-      check(c.sources.length>0 && c.sources.length===selected.length,'Choose confirmed CCTP routes');
+      c.fast=unique(input.fastDomains??[],'Fast domain');
+      check(c.fast.every(d=>c.sources.some(r=>r.domain===d&&r.fast)),'Fast requires an eligible selected source');
+      c.routeCap=limitAmount(input.routeCap||input.assets.find(a=>a.symbol==='USDC').exposure,6,'USDC route exposure');
+      check(c.routeCap>0n,'USDC route exposure must be positive');
+      c.mask=c.sources.reduce((mask,r)=>mask|(1n<<BigInt(r.domain)),0n);
+      c.fastMask=c.fast.reduce((mask,d)=>mask|(1n<<BigInt(d)),0n);
+      check(c.sources.length>0 && c.sources.length===selected.length,'Choose at least one listed EVM origin');
     }
-    check(!c.assets.some(a=>a.values[3]&&(!c.cctp||a.token!==usdc))||c.emitters.length,'Enter an approved event emitter for non-CCTP fulfillment');
+    check(!c.assets.some(a=>a.values[3]&&(!c.cctp||(a.token!==usdc&&!pairs(c.chain).some(p=>p.token===a.token))))||c.emitters.length,'Enter an approved event emitter for non-CCTP fulfillment');
     body=vault(c);
   }
-  const code='// SPDX-License-Identifier: MIT\n// ContractForge T3 | maturity: experimental | NOT AUDITED\npragma solidity ^0.8.24;\n\n// OpenZeppelin Contracts 5.4.0 (MIT)\n'+dependencies(oz)+'\n'+body+'\n';
+  const code='// SPDX-License-Identifier: MIT\n// ContractForge T4 | maturity: experimental | NOT AUDITED\npragma solidity ^0.8.24;\n\n// OpenZeppelin Contracts 5.4.0 (MIT)\n'+dependencies(oz)+'\n'+body+'\n';
   const labTokens=c.tokens?.map(([a,,,d])=>[a,d])||c.assets?.filter(a=>!a.native).map(a=>[a.token,a.values[0]])||[];
   const labEndpoints=c.cctp?[c.messenger,c.transmitter]:[];
   return {name:c.name,code,labTokens,labEndpoints,template:'treasury-'+input.kind,problems:[],chain:c.chain};

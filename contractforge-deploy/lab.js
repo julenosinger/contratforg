@@ -437,6 +437,12 @@ async function labDeploy(values){
     const owner=await read(address,iface,'owner');
     if(bound.toLowerCase()!==address.toLowerCase()||threshold.lt(2)||!mask.eq(63)||
       (values.length&&owner.toLowerCase()!==values[0].toLowerCase()))throw Error('Local Treasury binding mismatch');
+    if(module.functions['registry()']){
+      const registry=await read(helper,module,'registry');
+      const directory=await read(owner,new ethers.utils.Interface(['function directory() view returns(address)']),'directory');
+      if(registry!==directory)throw Error('Local registry binding mismatch');
+      labLog('ok','TreasuryRouteRegistry linked · '+directory);
+    }
     labLog('ok','TreasuryEvidence linked · '+helper+' · verifier quorum '+threshold+' · initial stop mask '+mask);
   }
   labRenderCtorForm();

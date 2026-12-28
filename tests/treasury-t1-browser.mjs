@@ -48,9 +48,9 @@ try{
    assert.match(await page.locator('#treAdvanced aside').innerText(),/Artifact 0x[0-9a-f]{64}/);
    await click('Copy complete source');
    const copied=await page.evaluate(()=>navigator.clipboard.readText());
-   assert.match(copied,/^\/\/ SPDX-License-Identifier: MIT\n\/\/ ContractForge T3 .*\npragma solidity/);
+   assert.match(copied,/^\/\/ SPDX-License-Identifier: MIT\n\/\/ ContractForge T4 .*\npragma solidity/);
    assert.equal(copied,await page.evaluate(()=>pendingSource.code));
-   for(const type of ['source','ABI','bytecode','review',...(name.includes('Vault')?['Evidence ABI']:[])]){
+   for(const type of ['source','ABI','bytecode','review',...(name.includes('Vault')?['Evidence ABI']:['Registry ABI'])]){
 
      const wait=page.waitForEvent('download');
      await click('Export '+type);
@@ -62,6 +62,7 @@ try{
        assert.equal(review.status.deploymentReady,false);
        assert.equal(review.configuration.chain,5042);
        assert.equal(review.target,name);
+       if(name.includes('Vault'))assert.equal(review.authorization.domain.version,'4');
        assert.equal(review.artifact,await page.evaluate(()=>window.cfTreasury.bind().artifact));
      }
      assert(fs.statSync(await file.path()).size>200);
@@ -87,6 +88,31 @@ try{
  await build(gov.name);
  await click('B · Configure Vault');
  const vault=config();
+ await fill('search','HyperEVM');
+ assert((await page.locator('#t1-list label').first().innerText()).includes('19'));
+ await page.check('#t1-domain-19');
+ await page.getByText('Prepare a route change',{exact:true}).click();
+ await page.getByLabel('Current route version',{exact:true}).fill('1');
+ await page.getByLabel('Maximum gross exposure in tokens',{exact:true}).fill('100');
+ const proposal=page.waitForEvent('download');
+ await click('Export proposal data');
+ const change=JSON.parse(fs.readFileSync(await (await proposal).path()));
+ assert.equal(change.cap,'100000000');
+ assert.equal(change.steps.length,2);
+ await fill('search','');
+ await page.check('#t1-plan-5');
+ await page.check('#t1-fast-0');
+ const download=page.waitForEvent('download');
+ await click('Export routes');
+ const plan=JSON.parse(fs.readFileSync(await (await download).path()));
+ assert.deepEqual(plan.fast,[0]);
+ assert.equal(plan.selected.length,7);
+ assert.equal(plan.planningOnly[0].domain,5);
+ assert(!plan.selected.some(r=>r.domain===5));
+ await page.uncheck('#t1-plan-5');
+ await page.uncheck('#t1-domain-19');
+ await page.uncheck('#t1-fast-0');
+ assert.equal(await page.locator('#t1-list [data-network]').count(),29);
  for(const k of [...permissions,'destinations','quorum','verifiers','emitters'])await fill(k,vault[k]);
  for(const [i,a] of vault.assets.entries())for(const k of risk)await fill(i+'-'+k,a[k]);
  await build(vault.name);

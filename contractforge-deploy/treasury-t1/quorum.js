@@ -65,12 +65,13 @@ export function quorum(c){
     function release(bytes32 id,bool paid) external onlyVault {
         Order memory o=orders[id];
         _reserve(o,0,false);
+        ${c.cctp?'if(o.routeVersion!=0)registry.release(id);':''}
         if(paid){
             receipts[keccak256(abi.encode(TURBO,id,vault))].received=o.fee;
             earnedByModule[o.asset][TURBO]+=o.fee;
         }
     }
-    function _verifyQuorum(bytes32 d,bytes calldata sig) private view returns(address admin){
+${c.cctp?'':`    function _verifyQuorum(bytes32 d,bytes calldata sig) private view returns(address admin){
         require(sig.length==65*(threshold+1));
         admin=ECDSA.recover(d,sig[:65]);
         address previous;
@@ -79,5 +80,5 @@ export function quorum(c){
             require(current>previous && current!=admin && verifier[current]);
             previous=current;
         }
-    }`;
+    }`}`;
 }

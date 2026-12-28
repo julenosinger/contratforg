@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
-import {ElligenttTreasury as G} from "./Governance.sol";
+import {ElligenttTreasury as G,TreasuryRouteRegistry as R} from "./Governance.sol";
 import {ElligenttTreasuryVaultV2 as V,TreasuryEvidence as E,Order} from "./Vault.sol";
 
 import {FundedVault,Order as FOrder} from "./Funded.sol";
@@ -49,6 +49,7 @@ contract BTC is Token {function decimals() external pure override returns(uint8)
 abstract contract Signing {
     address constant BURN=0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48;
     function order(V vault,bytes32 id,address to,uint256 n) internal view returns(Order memory o){
+        o.routeVersion=1;o.finality=2000;
         o.application=keccak256("app");o.operator=address(uint160(uint256(keccak256("local test 8"))));
         o.emitter=0x28b5a0e9C621a5BadaA536219b3a228C8168cf5d;
         o.circleNonce=id==bytes32(uint256(1))?bytes32(uint256(99)):id;
@@ -70,12 +71,29 @@ abstract contract Signing {
         vault.evidence().authorize(o,signature(vault.evidence().digest(o)));
     }
 }
+address constant SVC=0x431871229103b780868f8C6BB820cd16ECf942BC;
+contract MockService {
+    function resolveTokenAddress(bytes32 id) external pure returns(address){
+        require(id==0x6ca9e29fa53becc29becaf4a90b9ca7a995ad4d2234880da13ca38c657fb241c);
+        return 0xbEf5f6d51CB62b58e6A8f77868681825C6fe21c1;
+    }
+    function resolveTokenManager(bytes32) external view returns(address){return address(this);}
+    function deliver(address vault,bytes calldata body,bool bad) external {
+        (bytes32 id,bytes32 tokenId,address token,uint256 amount)=abi.decode(body,(bytes32,bytes32,address,uint256));
+        Token(token).mint(vault,amount);
+        (bool ok,bytes memory r)=vault.call(abi.encodeWithSignature(
+            "executeWithCrossChainToken(uint32,bytes,bytes32,address,uint256,uint32,bytes)",
+            uint32(0),abi.encodePacked(address(0xbeef)),tokenId,token,amount,uint32(2000),abi.encode(bad?bytes32(0):id)));
+        require(ok && abi.decode(r,(bytes32))==keccak256("circle-cctpx-execute-success"));
+    }
+}
 contract Messenger {
     mapping(bytes32=>uint256) public usedNonces;
     function receiveMessage(bytes calldata m,bytes calldata att) external returns(bool){
         require(att[0]!=0);
         if(att[0]==0x04)return false;
         if(att[0]!=0x05)usedNonces[bytes32(m[12:44])]=1;
+        if(att[0]==0x07 || att[0]==0x08){MockService(SVC).deliver(msg.sender,m[148:],att[0]==0x08);return true;}
         if(att[0]==0x06){
             bytes32 id=bytes32(m[376:408]);
             (bool read,)=msg.sender.staticcall(abi.encodeCall(V.intentState,(id)));
@@ -104,6 +122,7 @@ contract T1 is Signing {
         vm.chainId(5042);
         vm.etch(USD,type(Token).runtimeCode);vm.etch(EUR,type(Token).runtimeCode);vm.etch(BTC_ADDR,type(BTC).runtimeCode);
         vm.etch(MT,type(Messenger).runtimeCode);vm.etch(TM,type(Messenger).runtimeCode);
+        vm.etch(SVC,type(MockService).runtimeCode);
         g=new G(); v=new V(address(g));ev=v.evidence(); t=Token(USD);
         vm.prank(address(g));v.unpause();
         t.mint(actor(7),200e6);
@@ -708,6 +727,147 @@ contract T1 is Signing {
         vm.warp(2 days+1);
         run(G.Action.Transfer,address(0),TO,1 ether,"");
     }
+    function lane(uint32 d,address a,uint32 version,uint128 cap,uint8 action,bool fast) internal {
+        delayed(abi.encodeCall(E.configureRoute,(d,a,version,cap,action,fast)));
+        vm.prank(address(g));ev.configureRoute(d,a,version,cap,action,fast);
+    }
+    function rejection(Order memory o) internal {
+        bytes memory sig=signature(ev.digest(o));
+        vm.expectRevert();ev.authorize(o,sig);
+    }
+    function testAdmitNewNetworkByMultisig() public {
+        R r=g.directory();
+        // Synthetic future domain on the local VM only.
+        bytes memory args=abi.encodeCall(R.admitDomain,(88,123456,actor(31),actor(32),actor(33),ID));
+        vm.expectRevert();r.admitDomain(88,123456,actor(31),actor(32),actor(33),ID);
+        run(G.Action.Route,address(r),address(0),1,abi.encodePacked(R.admitDomain.selector));
+        run(G.Action.Call,address(r),address(0),0,args);
+        vm.expectRevert();vm.prank(address(g));r.admitDomain(89,5042002,actor(31),actor(32),actor(33),ID);
+        vm.expectRevert();vm.prank(address(g));r.admitDomain(88,123457,actor(31),actor(32),actor(33),ID);
+        lane(88,USD,0,2e6,0,false);lane(88,USD,1,0,1,false);
+        Order memory o=order(v,ID,TO,2e6);
+        (o.sourceChain,o.sourceToken,o.emitter,)=ev.routes(88);
+        o.source=88;
+        submit(v,o);
+        require(o.sourceChain==123456 && v.outstanding(USD)==1);
+    }
+    function testGovernedRouteAndEnvironment() public {
+        vm.expectRevert();vm.prank(address(g));ev.configureRoute(19,USD,0,1e6,0,false);
+        vm.expectRevert();vm.prank(actor(6));ev.configureRoute(19,USD,0,1e6,0,false);
+        lane(19,USD,0,1e6,0,false);
+        Order memory o=order(v,ID,TO,1e6);
+        o.source=19;
+        (o.sourceChain,o.sourceToken,o.emitter,)=ev.routes(19);
+        require(o.sourceChain==999);
+        rejection(o);
+        lane(19,USD,1,0,1,false);
+        o.epoch=v.permissionEpoch();rejection(o);o.deadline=block.timestamp+500;o.sourceChain=998;rejection(o);
+        o.sourceChain=999;o.finality=1000;rejection(o);
+        o.finality=2000;o.sourceToken=EUR;rejection(o);
+        (,o.sourceToken,,)=ev.routes(19);
+        submit(v,o);
+        lock(ID,1e6);
+        vm.prank(actor(6));ev.configureRoute(19,USD,1,0,3,false);
+        vm.expectRevert();pay(ID,1e6);
+        vm.expectRevert();vm.prank(actor(6));ev.configureRoute(19,USD,1,0,1,false);
+        vm.prank(actor(5));v.unlockLiquidity(USD,1e6,ID);
+        lane(19,USD,1,0,4,false);
+        (,,uint8 state,uint256 gross)=g.directory().route(address(ev),19,USD,1);
+        require(state==4 && gross==0);
+    }
+    function testRevisionsShareExposureAndNonces() public {
+        bytes memory m=prep(0,0);
+        lane(0,USD,1,11e6,0,false);lane(0,USD,2,0,1,false);
+        Order memory o=order(v,bytes32(uint256(2)),TO,2e6);
+        rejection(o);o.routeVersion=2;rejection(o);
+        o.gross=1e6;o.fee=1e4;o.net=99e4;o.burnAmount=1e6;
+        o.circleNonce=bytes32(uint256(99));rejection(o);
+        o.circleNonce=o.id;submit(v,o);
+        require(ev.order(ID).routeVersion==1);
+        vm.prank(actor(6));ev.configureRoute(0,USD,2,0,2,false);
+        settle(ID,m,hex"01");
+        vm.expectRevert();settle(ID,m,hex"01");
+        (R.Revision memory first,uint32 version,uint8 state,uint256 gross)=g.directory().route(address(ev),0,USD,1);
+        require(first.cap==80e6 && version==2 && state==2 && gross==1e6);
+    }
+    function testIsolatedRecoveryAndRestart() public {
+        bytes memory m=prep(0,0);
+        vm.prank(actor(6));ev.configureRoute(0,USD,1,0,3,false);
+        vm.expectRevert();settle(ID,m,hex"01");
+        vm.expectRevert();vm.prank(actor(6));ev.setRoute(0,false);
+        delayed(abi.encodeCall(E.approveRecovery,(ID,TO,10e6,ID)));
+        vm.prank(address(g));ev.approveRecovery(ID,TO,10e6,ID);
+        t.mint(TO,10e6);vm.prank(TO);v.restore(ID,10e6,ID);
+        lane(0,USD,1,0,1,false);
+        settle(ID,m,hex"01");
+        require(v.surplus(USD)==10e6 && v.outstanding(USD)==0);
+    }
+    function testFastOnlyByOptIn() public {
+        Order memory o=order(v,ID,TO,1e6);
+        o.finality=1000;rejection(o);
+        lane(0,USD,1,2e6,0,true);lane(0,USD,2,0,1,false);
+        o=order(v,ID,TO,1e6);o.finality=1000;o.routeVersion=2;
+        submit(v,o);lock(ID,1e6);pay(ID,1e6);
+        vm.prank(actor(5));ev.bindMessage(ID,o.circleNonce);
+        bytes memory m=message(ID,1e6);
+        vm.expectRevert();settle(ID,m,hex"01");
+        m[142]=0x03;m[143]=0xe8;m[146]=0x03;m[147]=0xe7;
+        vm.expectRevert();settle(ID,m,hex"01");
+        m[147]=0xe8;settle(ID,m,hex"01");
+        require(v.outstanding(USD)==0);
+    }
+    function testPostDeploymentAssetRiskAndPrecision() public {
+        address a=address(new Token());
+        delayed(abi.encodeCall(V.addAsset,(a,18,type(uint128).max,a.codehash)));
+        vm.expectRevert();vm.prank(address(g));v.addAsset(a,18,type(uint128).max,a.codehash);
+        delayed(abi.encodeCall(V.addAsset,(a,6,type(uint128).max,a.codehash)));
+        vm.prank(address(g));v.addAsset(a,6,type(uint128).max,a.codehash);
+        require(v.depositLimit(a)==0);
+        uint256[10] memory x=[uint256(0),0,0,1e30,1e29,1e28,1e30,1e30,1e30,1e31];
+        delayed(abi.encodeCall(E.updateRisk,(a,x)));
+        vm.prank(address(g));ev.updateRisk(a,x);
+        delayed(abi.encodeCall(V.setFulfillment,(a,true)));
+        vm.prank(address(g));v.setFulfillment(a,true);
+        require(v.policy(a).fulfill && v.depositLimit(a)==1e30);
+        delayed(abi.encodeCall(E.configureRoute,(0,a,0,100,0,false)));
+        vm.expectRevert();vm.prank(address(g));ev.configureRoute(0,a,0,100,0,false);
+    }
+    function testPairRequiresServiceIdentity() public {
+        R r=g.directory();
+        (address source,bytes32 id,)=r.assets(0,EUR);
+        vm.expectRevert();vm.prank(address(g));r.admitPair(3,BTC_ADDR,source,id,8,ID);
+        vm.expectRevert();vm.prank(address(g));r.admitPair(3,EUR,source,id,8,ID);
+        vm.expectRevert();vm.prank(actor(6));r.admitPair(3,EUR,source,id,6,ID);
+        // Local-only synthetic admission. This does not certify an Arbitrum EURC pair.
+        vm.prank(address(g));r.admitPair(3,EUR,source,id,6,ID);
+        lane(3,EUR,0,2e6,0,false);
+        vm.expectRevert();vm.prank(address(g));r.admitPair(3,EUR,source,id,6,ID);
+    }
+    function testCCTPxCallbackMock() public {
+        delayed(abi.encodeCall(V.setFulfillment,(EUR,true)));
+        vm.prank(address(g));v.setFulfillment(EUR,true);
+        Token(EUR).mint(actor(7),100e6);
+        vm.prank(actor(7));v.depositEURC(100e6);
+        lane(0,EUR,0,10e6,0,false);lane(0,EUR,1,0,1,false);
+        Order memory o=order(v,ID,TO,10e6);
+        o.asset=EUR;o.emitter=SVC;
+        bytes32 tokenId;
+        (o.sourceToken,tokenId,)=g.directory().assets(0,EUR);
+        bytes memory body=abi.encode(ID,tokenId,EUR,o.gross);
+        o.payloadHash=keccak256(body);
+        o.sourceToken=BURN;rejection(o);
+        (o.sourceToken,,)=g.directory().assets(0,EUR);
+        submit(v,o);
+        vm.prank(actor(8));v.lockLiquidity(EUR,o.gross,ID);
+        vm.prank(actor(8));v.fulfillAndPayWithFee(EUR,o.gross,o.fee,ID,TO);
+        vm.prank(actor(5));ev.bindMessage(ID,o.circleNonce);
+        bytes memory m=abi.encodePacked(uint32(1),uint32(0),uint32(26),o.circleNonce,word(SVC),word(SVC),word(address(v)),uint32(2000),uint32(2000),body);
+        vm.expectRevert();settle(ID,bytes.concat(m,hex"01"),hex"07");
+        vm.expectRevert();settle(ID,m,hex"08");
+        settle(ID,m,hex"07");
+        require(v.outstanding(EUR)==0 && v.getVaultBalance(USD)==100e6);
+        vm.expectRevert();settle(ID,m,hex"07");
+    }
     function testFuzzConcurrent(uint32 x,uint32 y) public {
         uint256 a=1+x%40e6;uint256 b=1+y%40e6;
         bytes32 other=bytes32(uint256(2));
@@ -754,7 +914,7 @@ contract Flow is Signing {
 }
 
 contract FundedTest is Signing {
-    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V3");}
+    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V4");}
     Vm constant vm=Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
     function actor(uint256 i) internal pure returns(address){if(i==5)return vm.addr(0xa11ce);return address(uint160(uint256(keccak256(abi.encodePacked("local test ",vm.toString(i))))));}
     function testExactPullAndZeroFee() public {
@@ -801,7 +961,7 @@ contract NativeTest {
     Vm constant vm=Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
     NativeVault vault;
     bool reject;
-    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V3");}
+    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V4");}
     receive() external payable {
         require(!reject);
         (bool ok,)=address(vault).call(abi.encodeCall(NativeVault.withdraw,(address(0),1)));

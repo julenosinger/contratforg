@@ -85,6 +85,29 @@ export function controls(c){
         feeLimit=cap;lifetime=life;
         ++feeVersion;
     }
+    event AssetControl(address indexed token,uint256 ceiling,bool fulfillment);
+    function addAsset(address a,uint8 decimals,uint128 ceiling,bytes32 fingerprint) external governance {
+        _delay();
+        Policy storage p=policies[a];
+        require(a.code.length>0 && a!=address(this) && p.single==0 && ceiling>0 && a.codehash==fingerprint && decimals<=36);
+        require(IMetadata(a).decimals()==decimals);
+        tokenHash[a]=fingerprint;
+        _balance(a,address(this));
+        p.decimals=decimals;
+        p.deposit=true;
+        p.withdraw=true;
+        p.single=ceiling;
+        // Zero operating limits until the governance risk policy is executed.
+        emit AssetControl(a,ceiling,false);
+    }
+    function setFulfillment(address a,bool enabled) external governance {
+        _delay();
+        Policy storage p=policies[a];
+        require(!closed[a] && p.single!=0 && (!enabled || p.limits[5]>0));
+        p.fulfill=enabled;
+        ++permissionEpoch;
+        emit AssetControl(a,p.single,enabled);
+    }
     function applyRisk(address a,uint256[10] calldata x) external {
         require(msg.sender==address(evidence));
         Policy storage p=policies[a];

@@ -1,0 +1,20 @@
+# Elligentt integration review
+
+Read-only source [Eligentt ee96454](https://github.com/julenosinger/Eligentt/tree/ee96454ebd468e069599d18f81333554e78b96ec). The referenced Vault 0xbfC9E8F79bd30b912081ae88F9ad0A515F08c2F1 remains unchanged. The [reference ABI](tests/fixtures/treasury-abi.json) matched 30 functions and 13 events across 11 three-asset comparisons. Canonical inputs, outputs, mutability and indexed positions were checked. See the [legacy matrix](TREASURY_T3_ABI_COMPATIBILITY.md) for individual entries and the [T4 schema](contractforge-deploy/treasury-t1/registry.js) for the authoritative Order layout.
+
+| Consumer | Required change |
+|---|---|
+| Treasury, liquidity and risk | Read A.directory, B.evidence and Evidence.registry. Verify reciprocal bindings, chain, active version, asset status, risk, outstanding and stop masks. getAssetData still returns deposits, available, locked, pending gross and earned fees. Use available directly. |
+| Turbo Bridge and shared/CCTPV2InboundEngine.js | Generate an intent ID before burn, use the Vault caller and recipient and include its hook ID. Replace ordinary depositForBurn for this path. Do not reuse the direct user mint path. |
+| Relayer, functions/api/relayer.js | Authorize on Evidence before lock on B. EIP-712 version 4 invalidates old signatures. Add uint32 routeVersion, uint32 finality and bytes32 payloadHash after circleNonce. Bind the exact signed asset, emitter, payer, chain, domain, canonical log, application, amounts, recipient, operator, deadline and permission epoch. |
+| functions/api/relayer/mint.js, settlement.mjs | Bind the approved nonce, then submit B.receiveCctp as Settlement. Direct MessageTransmitter calls or transaction memos cannot close Vault debt. Check progress and intentState after finality. |
+| Guard, Sync, Indexer | Keep integer base units. Replace float balance comparisons for enforcement. Index Evidence, Registry and B separately, backfill from creation, deduplicate by canonical chain, transaction and log and roll back orphaned logs. Alert on changes in issuer, service resolution, code hashes or role policy. |
+| Fee accounting | Index paid fees by asset, application, module, operation, payer and policy. Turbo revenue becomes earned only on full settlement. Keep retained, surplus and refunded funds separate. |
+| Unified Balance and GatewaySpendService | Deduplicate Arc native and ERC-20 USDC. Report Gateway balances separately from Vault available capital. Do not treat an allowance, unified balance or Gateway spend as a CCTP proof. |
+| Rebalancing and analytics | Check destination policy, target, route exposure and treasury funding headroom. Never sum different denominations or count outstanding gross as cash. |
+
+## Typed flow
+
+Use [adapter.mjs](tests/treasury/adapter.mjs) and its [offline test](tests/treasury/adapter.test.mjs). Verify the canonical source receipt, emitter, event economics, message and finality independently. Recompute the Evidence digest with B as verifying contract. The canonical EVM operation uses source chain, transaction hash and log index independent of asset, version or application. Use zero payloadHash for USDC and the exact body hash for expanded assets. A manual funded order uses version, finality, burn, maximum fee, payload hash and Circle nonce all zero. It requires an approved source emitter and cannot bypass an enrolled lane.
+
+An Admin signs and independent verifiers sign in ascending address order after the Admin. An operator reserves gross and pays net. Admin associates the nonce after payment. Settlement submits the message and attestation. Read progress before retry. None, Created, Fulfilled, Settled and Failed retain codes 0–4. Progress is separate with None, Due, Partial, Funded and Finalized also 0–4. A recovered intent may be Settled without a Circle mint. Distinguish Restored, Mint, Credit and Reimbursed. Index RouteChange, NetworkAdded, PairAdded and AssetControl. The application still requires an explicit migration, verifier infrastructure and real route qualification.

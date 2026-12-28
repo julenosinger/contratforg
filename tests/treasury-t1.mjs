@@ -68,8 +68,8 @@ for(const chain of [5042,5042002]){
   assert.equal(source(preset),source({...preset,domains:[7,6,3,2,1,0]}));
   for(const d of preset.domains){
     const only=source({...preset,domains:[d]});
-    assert(only.includes('routes['+d+']=Route('));
-    assert.equal(only.split(']=Route(').length,2);
+    assert(only.includes('registry.seed('+(1n<<BigInt(d))+',0,'));
+    assert.equal(only.split('registry.seed(').length,2);
   }
   const a=compile(preset);
   const b=compile(preset);

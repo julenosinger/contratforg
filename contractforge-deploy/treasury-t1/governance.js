@@ -1,8 +1,10 @@
+import {registry} from './registry.js';
 import {governanceLimits} from './limits.js';
 import {methods} from './methods.js';
 // No arbitrary self-execution. Only named governance actions can mutate the policy.
 export function governance(c) {
   return `
+${c.arc?registry(c):''}
 interface ITokenDecimals {function decimals() external view returns(uint8);}
 interface ITreasuryTarget {
     function getVaultBalance(address a) external view returns(uint256);
@@ -42,7 +44,7 @@ contract ${c.name} is ReentrancyGuard {
     mapping(uint256=>bytes32) public proposedReceipt;
     mapping(address=>bytes32) private scanned;
     mapping(address=>bytes32) public tokenCode;
-    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V3");}
+    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V4");}
     mapping(address => bool) public accepted;
     mapping(address => mapping(uint256 => uint256)) public spent;
     mapping(address => uint256) public maximum;
@@ -67,7 +69,9 @@ contract ${c.name} is ReentrancyGuard {
     event Received(address indexed from, uint256 amount);
 
     ${c.arc?'address constant ARC_USDC=0x3600000000000000000000000000000000000000;':''}
+    ${c.arc?'TreasuryRouteRegistry public directory;':''}
     constructor() {
+        ${c.arc?'directory=new TreasuryRouteRegistry();':''}
         require(block.chainid == ${c.chain});
 ${c.signers.map(a=>'        _member('+a+', true);').join('\n')}
         require(threshold >= 2 && threshold <= count);
