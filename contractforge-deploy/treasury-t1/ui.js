@@ -1,3 +1,7 @@
+import {invalidate,recordBuild,archivePanel} from './artifacts.js';
+import {routes} from './routes.js';
+import {schema} from './evidence.js';
+import {methods} from './methods.js';
 import {generate,arc,profile,permissions,risk,modules} from './generator.js';
 import {openzeppelin} from '../studio/project.js';
 
@@ -28,7 +32,7 @@ function model(kind,chain,ell){
   const base={chain,kind,confirmed:false};
   if(kind==='governance')return {...base,name:name+'Treasury',signers:'',threshold:2,guardian:'',delay:86400,ttl:604800,tokens:'',routes:'',max:'',daily:''};
   return {...base,name:name+'TreasuryVaultV2',owner:'',linked:ell,contractOwner:false,life:86400,cap:500,
-    cctp:ell,destinations:'',...Object.fromEntries(permissions.map(k=>[k,''])),
+    policyDelay:86400,domains:routes(chain).map(r=>r.domain),cctp:ell,destinations:'',...Object.fromEntries(permissions.map(k=>[k,''])),
     assets:ell?profile(chain).map(a=>({...custom(),...a})):[custom()]};
 }
 function save(name,data){
@@ -36,7 +40,11 @@ function save(name,data){
   const a=document.createElement('a'); a.href=url;a.download=name;a.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+let network;
 function render(){
+  network=activeNetwork;
+  if(typeof matDecorate==='function')matDecorate();
+  invalidate();
   const kind=mode.value,net=NETWORKS[activeNetwork],chain=net.chainIdDec;
   revision++;
   section.classList.toggle('t1-active',kind!=='basic');
@@ -48,6 +56,7 @@ function render(){
   const c=current=drafts.get(key);
   c.confirmed=false;
   const gov=kind==='governance';
+  const labKey=[chain,preset,byId('solcVersion').value].join('-');
   const bar=actions(root);
   if(arc[chain])button(bar,preset?'Exit Elligentt preset':'Elligentt Protocol Treasury',()=>{
     preset=!preset; if(preset)mode.value='governance'; render();
@@ -59,16 +68,27 @@ function render(){
   if(preset)note(root,'Elligentt Protocol Treasury · Configure and export A and B separately. The vault takes the verified governance address at construction.');
   const layout=add(root,'div','bld-grid'), main=add(add(layout,'div','bld-main'),'div','form-panel bld-panel');
   const aside=add(add(layout,'aside','bld-side'),'section','bld-card');
+  add(aside,'h3','','Mainnet readiness');
+  note(aside,'Experimental · Deployment Ready: No. Locally Tested, Fork Tested, Security Reviewed and Independently Audited: no evidence for this exact build.');
+  note(aside,gov?'Review each direct target, its code and permitted selectors. No proxies or generic executors.':'Admin signatures depend on independent source verification. Circle mint and the relayer integration require separate validation.');
+  const build=add(aside,'pre','t1-review');
   add(aside,'h3','','Configuration Summary');
   const summary=add(aside,'pre','t1-review');
+  let configuration;
   const message=note(aside,'');
   const output=add(root,'div','codepanel');output.id='t1-output';output.hidden=true;
   let confirmBox,exportRow,status;
-  function update(){
+  function update(edit=true){
+    if(edit && gov)governanceBuilds.delete(labKey);
+    invalidate();
+    build.textContent="Not compiled";
     revision++;
     c.confirmed=false;
     if(confirmBox)confirmBox.checked=false;
-    summary.textContent=net.label+' · '+chain+'\n'+JSON.stringify(c,(k,v)=>k==='confirmed'?undefined:v,2);
+    configuration={...c,constructorArgs:c.linked?['address initialGovernance · pending verification']:[],
+      routesV2:c.cctp?routes(chain).filter(r=>c.domains.includes(r.domain)):undefined,
+      domains:c.cctp?c.domains:undefined,confirmed:undefined};
+    summary.textContent=net.label+' · '+chain+'\n'+JSON.stringify(configuration,null,2);
     message.textContent='Draft · Review before generating';
     if(status)status.textContent='';
     if(exportRow)exportRow.replaceChildren();
@@ -88,7 +108,7 @@ function render(){
     else input.value=obj[k]??'';
     input.oninput=()=>{
       obj[k]=type==='checkbox'?input.checked:input.value;
-      if(k==='confirmed')return;
+      if(k==='confirmed'){if(!input.checked)update();return;}
       if(refresh)render();else update();
     };
     return input;
@@ -109,7 +129,7 @@ function render(){
     field(assets,c,'tokens','Accepted tokens · address, single cap and daily cap in base units, space separated, one row per token','area');
     const calls=group(4,'Operator Permissions & Ownership');
     field(calls,c,'routes','Approved calls · target and 0x selector, space separated, one pair per line','area');
-    note(calls,'Only approved target / selector pairs can execute. Leave blank to approve each route by proposal after deployment.');
+    note(calls,'Only approved direct T2 control targets and listed Vault selectors can execute. Leave blank to approve each route by proposal after deployment.');
     const control=group(9,'Risk & Emergency Controls');
     field(control,c,'guardian','Emergency guardian');
     field(control,c,'delay','Timelock after quorum · seconds');
@@ -130,19 +150,27 @@ function render(){
     note(liquidity,'Use token amounts, not base units. Emergency ≤ minimum ≤ target. Set all fulfillment limits to 0 for custody-only assets.');
     const intents=group(6,'Intent & Fulfillment');
     field(intents,c,'life','Maximum authorization lifetime · seconds');
-    note(intents,'Admin authorizes a unique origin and beneficiary. An operator locks gross liquidity before sending the exact net payment.');
+    note(intents,'Admin signs the EIP-712 Order with the current permission epoch. Verify source funds independently. An operator locks gross liquidity before sending the exact net payment.');
     const settle=group(7,'Settlement & CCTP');
     if(arc[chain]&&c.assets.some(a=>a.symbol==='USDC'&&a.fulfill)){
-      field(settle,c,'cctp','Require CCTP V2 for USDC · '+(chain===5042?'Ethereum':'Sepolia')+' → Arc','checkbox');
-      note(settle,'Use the vault as destination caller and mint recipient. Hook data must be the 32-byte intent ID. Finality ≥ 2000.');
+      field(settle,c,'cctp','Require CCTP V2 for USDC → Arc','checkbox','cctp',true);
+      if(c.cctp)for(const route of routes(chain)){
+        const box=field(settle,{selected:c.domains.includes(route.domain)},'selected',route.name+' · domain '+route.domain,'checkbox','domain-'+route.domain);
+        box.oninput=()=>{
+          c.domains=box.checked?[...c.domains,route.domain].sort((a,b)=>a-b):c.domains.filter(d=>d!==route.domain);
+          update();
+        };
+      }
+      note(settle,'Use the vault as destination caller and mint recipient. Hook data must be the 32-byte intent ID. Standard finality 2000 only. Bind the message nonce before mint.');
     }else c.cctp=false;
     note(settle,'Other routes require a funded reimbursement. Settlement cannot be finalized by memo.');
     const fees=group(8,'Fee Configuration');
     field(fees,c,'cap','Maximum fee · bps (0–2000)');
-    note(fees,'Rates round down to base units. Non-Turbo fees require a separate funded collectFee call.');
+    note(fees,'Rates round down to base units. Non-Turbo fees require an Admin bill and payment from its named payer.');
     const emergency=group(9,'Risk & Emergency Controls');
+    field(emergency,c,'policyDelay','Risk policy delay · seconds (3600–2592000)');
     field(emergency,c,'Guardian','Emergency guardian','area');
-    note(emergency,'Starts paused. Rebalancing requires a keeper and can only move excess above target to approved destinations.');
+    note(emergency,'Starts with six exposure domains paused. Settlement, reimbursement and recovery have separate controls. Rebalancing requires a keeper and can only move excess above target to approved destinations.');
     c.assets.forEach((a,i)=>{
       const title='Asset '+(i+1)+(a.symbol?' · '+a.symbol:'');
       for(const p of [assets,liquidity,fees])add(p,'h4','',title);
@@ -180,30 +208,45 @@ function render(){
   status=note(review,'');status.setAttribute('role','status');
   const row=actions(review);exportRow=actions(review);
   button(row,'Generate contract',async()=>{
-    const serial=revision;
+    invalidate();
+    const serial=++revision;
+    exportRow.replaceChildren();output.hidden=true;
+    build.textContent='Not compiled';
     try{
       status.textContent='Checking OpenZeppelin 5.4.0…';
       const oz=await openzeppelin();
       if(serial!==revision)return;
       const src=generate(c,oz);
-      if(gov)governanceBuilds.set(chain,src);
-      else if(c.linked)src.labGovernance=governanceBuilds.get(chain);
+      if(c.linked)src.labGovernance=governanceBuilds.get(labKey);
       pendingSource=src;pendingCtorArgs=[];
       renderCtorArgs();byId('pendingContractLabel').value=src.name+'.sol ('+net.label+')';
       output.hidden=false;showCode(output.id,src.name+'.sol',src.code);
       message.textContent=status.textContent='Generated · Experimental · Not audited';
       exportRow.replaceChildren();
       note(exportRow,'Workspace: choose Import current builder. Save any existing edits first.');
-      button(exportRow,'Export source',()=>save(src.name+'.sol',src.code));
+      const valid=()=>serial===revision && pendingSource===src;
+      button(exportRow,'Export source',()=>valid()&&save(src.name+'.sol',src.code));
       button(exportRow,'Compile locally',async e=>{
+        if(!valid())return;
         const b=e.currentTarget;b.disabled=true;
         try{
           status.textContent='Compiling…';
           const result=await compileSource(src.name,src.code,src.name);
-          if(serial!==revision)return;
+          if(!valid())return;
+          const manifest=recordBuild(src,result,build);
+          if(gov)governanceBuilds.set(labKey,src);
+          button(exportRow,'Export review',()=>{
+            if(!valid()||window.cfTreasury.reason(src))return;
+            const args=ctorSummary();
+            const report={...manifest,configuration,
+              constructorFields:args,constructorStatus:args.length?'Pending on-chain governance verification':'No parameters'};
+            if(!gov)report.authorization={schema,domain:{name:'ContractForge Treasury',version:'2',chainId:chain,verifyingContract:'Requires deployed Vault address'}};
+            if(c.cctp)report.destination={domain:26,transmitter:arc[chain][2],messenger:arc[chain][3],standardFinality:2000};
+            save(src.name+'.review.json',JSON.stringify(report,null,2));
+          });
           status.textContent='Compiled · '+result.compilerVersion+' · '+result.abi.length+' ABI entries';
-          button(exportRow,'Export ABI',()=>save(src.name+'.abi.json',JSON.stringify(result.abi,null,2)));
-          button(exportRow,'Export bytecode',()=>save(src.name+'.bin',result.bytecode));
+          button(exportRow,'Export ABI',()=>valid()&&save(src.name+'.abi.json',JSON.stringify(result.abi,null,2)));
+          button(exportRow,'Export bytecode',()=>valid()&&save(src.name+'.bin',result.bytecode));
         }catch(err){if(serial===revision){status.textContent=err.diagnostics?.[0]?.formattedMessage||err.message;b.disabled=false;}}
       },true);
       for(const [text,dest] of [['Compile & Deploy','deploy'],['Solidity Workspace','solidity'],['Test Lab','lab'],['ABI Playground','playground'],['Gas Estimator','gas'],['Verify','verify'],['Contract Registry','registry']]){
@@ -215,7 +258,7 @@ function render(){
     }catch(err){if(serial===revision)status.textContent=err.message;}
   },true);
   button(row,'Deployment sequence',()=>{navigateTo('installation');showGuide();});
-  update();
+  update(false);
 }
 function showGuide(){
   const host=byId('mount-installation');
@@ -229,7 +272,7 @@ function showGuide(){
     '4. Rehearse pause, recovery and reimbursement. Reconcile legacy obligations before a governance vote to unpause. The Balança controls below are unrelated.'
   ])note(card,s);
   const selectors=add(card,'details');add(selectors,'summary','','Vault selector reference');
-  for(const fn of ['addOperator(address)','removeOperator(address)','addAuthorizedDepositor(address)','removeAuthorizedDepositor(address)','setTurboFeeBps(uint256)','pause()','unpause()','transferOwnership(address)','acceptOwnership()','cancelOwnershipTransfer()','setRole(uint8,address,bool)','setDestination(address,bool)','setFee(address,bytes32,uint256)','withdraw(address,uint256)','withdrawRevenue(address,uint256)'])
+  for(const fn of Object.keys(methods))
     note(selectors,ethers.utils.id(fn).slice(0,10)+' · '+fn);
   button(actions(card),'Back to Treasury',()=>navigateTo('treasury'));
 }
@@ -239,7 +282,10 @@ const label=add(accepted.parentElement,'label','','Enforce accepted tokens · si
 const enforce=document.createElement('input');enforce.id='treEnforce';enforce.type='checkbox';label.prepend(enforce);
 enforce.onchange=()=>{hint.textContent=enforce.checked?'Comma-separated token addresses or known USDC / EURC symbols. Native currency is always allowed.':'Not used by the generator unless enforcement is enabled.';};
 mode.onchange=()=>{render();history.replaceState(null,'','/treasury?mode='+mode.value);};
-window.addEventListener('cf-network',()=>{if(current?.chain!==NETWORKS[activeNetwork].chainIdDec)render();});
+archivePanel(section.querySelector('.t1-choice'));
+section.addEventListener('input',e=>{if(mode.value==='basic'&&e.target!==mode)invalidate();});
+byId('solcVersion').addEventListener('change',()=>{if(mode.value!=='basic')render();});
+window.addEventListener('cf-network',()=>{if(network!==activeNetwork)render();});
 window.addEventListener('cf-section',e=>{if(e.detail==='installation'&&mode.value!=='basic')showGuide();});
 const query=new URLSearchParams(location.search);
 if(location.pathname==='/treasury'&&['vault','governance'].includes(query.get('mode'))){

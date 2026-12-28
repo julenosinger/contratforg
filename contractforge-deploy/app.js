@@ -3903,6 +3903,8 @@ function resolveContract(contracts, requestedName){
 let deployInFlight = false;
 function deployOpSnapshot(){
   return {
+    treasury: typeof window!=='undefined' && window.cfTreasury?.guarded(pendingSource)
+      ? {source:pendingSource,version:document.getElementById('solcVersion').value,args:JSON.stringify(ctorSummary())} : null,
     sourceHash: (pendingSource && pendingSource.code) ? matHash(pendingSource.code) : '',
     account: account || '',
     mode: (typeof multichainMode !== 'undefined') ? multichainMode : 'single',
@@ -3918,6 +3920,8 @@ function fatalDeployError(message){
   return err;
 }
 function assertOpUnchanged(op, opts){
+  if(op.treasury && (op.treasury.source!==pendingSource || op.treasury.version!==document.getElementById('solcVersion').value ||
+    op.treasury.args!==JSON.stringify(ctorSummary())))throw fatalDeployError('Treasury selection or arguments changed. Start again.');
   opts = opts || {};
   if(op.sourceHash && pendingSource && pendingSource.code && matHash(pendingSource.code) !== op.sourceHash){
     throw fatalDeployError('The contract source changed. Compile and deploy again.');
@@ -4005,6 +4009,16 @@ async function finishDeploy(compiled, op){
   assertOpUnchanged(op);
   const ctorInputs = (compiled.abi.find(x=>x.type==='constructor') || { inputs: [] }).inputs;
   const ctorValues = collectCtorValues(ctorInputs);
+  if(compiled.treasuryBinding){
+    compiled.confirmedArgs=new ethers.utils.Interface(compiled.abi).encodeDeploy(ctorValues);
+    compiled.confirmedFields=JSON.stringify(ctorSummary());
+    if(ctorValues.length){
+      const authority=new ethers.Contract(ctorValues[0],['function treasuryAuthority() view returns(bytes32)'],signer.provider);
+      if(await authority.treasuryAuthority()!==ethers.utils.id('ContractForge Governance V2'))throw Error('Incompatible Treasury governance');
+    }
+    assertOpUnchanged(op);
+    pendingSource.facts=pendingSource.facts.slice(0,3).concat([['Init code hash',ethers.utils.keccak256(ethers.utils.hexConcat([compiled.bytecode,compiled.confirmedArgs]))]]);
+  }
   if(!(await mainnetDeployConfirm({ args: typeof ctorSummary === 'function' ? ctorSummary() : [], maturity: matDialogInfo(pendingSource.template), facts: compilerFacts(compiled).concat(pendingSource.facts || []), acks: pendingSource.acks || [] }))){ logConsole('warn','Mainnet deployment cancelled.'); return; }
   assertOpUnchanged(op);   // the confirmation dialog is the last chance before signing
   await assertWalletIdentity(op);   // independent wallet-account confirmation before the single signature
@@ -4036,7 +4050,7 @@ async function compileSource(name, code, explicitTarget){
   const input = {
     language: 'Solidity',
     sources: { [name+'.sol']: { content: code } },
-    settings: { outputSelection: { '*': { '*': ['abi','evm.bytecode.object','evm.bytecode.linkReferences'] } }, optimizer:{enabled:true, runs:200} }
+    settings: { outputSelection: { '*': { '*': ['abi','evm.bytecode.object','evm.deployedBytecode.object','evm.bytecode.linkReferences'] } }, optimizer:{enabled:true, runs:200} }
   };
 
   const output = JSON.parse(await solcCompile(JSON.stringify(input)));
@@ -4067,11 +4081,17 @@ async function compileSource(name, code, explicitTarget){
   const bytecodeKeccak256 = (typeof ethers !== 'undefined' && ethers.utils && ethers.utils.keccak256) ? ethers.utils.keccak256(bytecode) : '';
 
   logConsole('ok','Compiled successfully: '+target+' ('+abi.length+' ABI items).');
-  return { name, target, abi, bytecode, sourceHash: matHash(code), compilerVersion: SOLC_VERSION, compilerSha256: SOLC_SHA256, bytecodeKeccak256, warnings: (output.errors || []).filter(e=>e.severity==='warning') };
+  return { name, target, abi, bytecode, runtimeBytes:(artifact.evm.deployedBytecode?.object||'').length/2, sourceHash: matHash(code), compilerVersion: SOLC_VERSION, compilerSha256: SOLC_SHA256, bytecodeKeccak256, warnings: (output.errors || []).filter(e=>e.severity==='warning') };
 }
 
 async function compilePending(explicitTarget){
-  const compiled = await compileSource(pendingSource.name, pendingSource.code, explicitTarget);
+  const selectedSource=pendingSource;
+  const treasury=window.cfTreasury;
+  const binding=treasury?.bind();
+  const compiled = await compileSource(selectedSource.name, selectedSource.code, explicitTarget || binding?.b.target);
+  if(treasury && selectedSource!==pendingSource && (treasury.guarded(selectedSource)||treasury.guarded(pendingSource)))throw fatalDeployError('Treasury source changed while compiling.');
+  if(binding)compiled.treasuryBinding=binding;
+  treasury?.verify(compiled,activeNetwork);
   // Store for Playground, Gas Estimator, Share
   window.__lastCompiledABI      = compiled.abi;
   window.__lastCompiledBytecode = compiled.bytecode;
@@ -4087,6 +4107,7 @@ async function compilePending(explicitTarget){
 
 /* Sends the deployment (constructor values already validated) on network netKey. */
 async function deployCompiled(compiled, ctorValues, netKey){
+  if(typeof window!=='undefined')window.cfTreasury?.verify(compiled,netKey,ctorValues);
   // Central Solidity-deploy guard: every deploy path funnels here. A GenVM simulator (Studionet/Studio Dev) runs
   // Python Intelligent Contracts, not an EVM, so no Solidity bytecode can be deployed there.
   if(!netSolidityDeployOk(netKey)){

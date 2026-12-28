@@ -1,0 +1,108 @@
+// Bind previews and the final signing boundary to the same in-memory build.
+const get=id=>document.getElementById(id);
+const historyKey='cf:treasury:history:2';
+const hash=x=>ethers.utils.id(typeof x==='string'?x:JSON.stringify(x));
+const isTreasury=s=>s?.template==='treasury'||s?.template?.startsWith('treasury-')||/ContractForge T[12] \| maturity: experimental/.test(s?.code||'');
+const advanced=s=>isTreasury(s)&&s.template!=='treasury';
+let selected, last, archive=[];
+try{const rows=JSON.parse(localStorage.getItem(historyKey)||'[]');if(Array.isArray(rows))archive=rows;}catch{}
+function remember(s){
+  if(!s?.code||!isTreasury(s))return;
+  const id=hash(s.code);
+  if(archive[0]?.id===id)return;
+  archive.unshift({id,name:s.name,chain:s.chain,code:s.code,when:new Date().toISOString()});
+  archive.length=Math.min(archive.length,12);
+  try{localStorage.setItem(historyKey,JSON.stringify(archive));}catch{}
+}
+function clearCache(){
+  window.__lastCompiledABI=undefined;
+  window.__lastCompiledBytecode=undefined;
+  selected=null;
+}
+export function invalidate(){
+  if(!isTreasury(pendingSource))return;
+  remember(pendingSource);
+  clearCache();
+  pendingSource={name:'',code:''};
+  pendingCtorArgs=[];
+  const store=uiStoreRead();
+  if(isTreasury(store.contract)){delete store.contract;uiStoreWrite(store);}
+  get('pendingContractLabel').value='Treasury draft · regenerate and compile';
+  get('auditContractLabel').value='';
+  get('treasuryCode').replaceChildren();
+  get('treasuryCode').style.display='none';
+  renderCtorArgs();
+  if(typeof renderMultiDeployPanel==='function')renderMultiDeployPanel();
+}
+export function onSelection(){
+  if(last===pendingSource)return;
+  if(isTreasury(last)||isTreasury(pendingSource)){
+    if(pendingSource?.code)remember(last);
+    clearCache();
+  }
+  last=pendingSource;
+}
+export function archivePanel(p){
+  const details=document.createElement('details');
+  const header=document.createElement('summary');header.textContent='Previous Treasury sources · read only';
+  details.append(header);p.append(details);
+  details.ontoggle=()=>{
+    if(!details.open)return;
+    details.replaceChildren(header);
+    for(const item of archive){
+      if(typeof item?.code!=='string'||hash(item.code)!==item.id)continue;
+      const button=document.createElement('button');button.type='button';button.className='btn btn-ghost';
+      button.textContent=item.name+' · '+item.id.slice(0,12)+' · Download';
+      button.onclick=()=>{
+        const a=document.createElement('a');
+        a.download='Archived-'+item.id.slice(2,14)+'.sol';
+        a.href=URL.createObjectURL(new Blob([item.code]));a.click();
+        setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+      };
+      details.append(button);
+    }
+    if(details.childElementCount===1)details.append('No previous source in this browser.');
+  };
+}
+export function recordBuild(s,result,display){
+  if(pendingSource!==s||s.chain!==NETWORKS[activeNetwork].chainIdDec||result.target!==s.name)throw Error('Treasury selection changed');
+  const b={chain:s.chain,template:s.template,target:s.name,source:hash(s.code),abi:hash(result.abi),bytecode:ethers.utils.keccak256(result.bytecode),
+    compiler:result.compilerVersion,compilerSHA256:result.compilerSha256,optimizerRuns:200,initBytes:(result.bytecode.length-2)/2,runtimeBytes:result.runtimeBytes};
+  if(b.initBytes+32>49152||b.runtimeBytes>24576)throw Error('Contract exceeds EVM size limits.');
+  if(!b.runtimeBytes||!b.initBytes||!b.compilerSHA256)throw Error('Incomplete compiler result.');
+  const artifact=hash(b);
+  selected={s,b,artifact,display,version:get('solcVersion').value,code:result.bytecode,abi:result.abi};
+  s.facts=[['Source hash',b.source],['Bytecode hash',b.bytecode],['Artifact hash',artifact]];
+  window.__lastCompiledABI=result.abi;window.__lastCompiledBytecode=result.bytecode;
+  display.textContent='Compiled · Solidity '+b.compiler+' · '+b.runtimeBytes+' runtime bytes · '+b.initBytes+' creation bytes\nArtifact '+artifact+'\nSource '+b.source+'\nBytecode '+b.bytecode;
+  renderCurrentContract();
+  return {...b,artifact,compilerWarnings:(result.warnings||[]).map(w=>w.message),experimental:true,
+    status:{generated:true,compiled:true,locallyTested:'unverified',forkTested:'unverified',securityReviewed:'unverified',independentlyAudited:'unverified',deploymentReady:false}};
+
+}
+export function reason(s){
+  if(!advanced(s))return '';
+  if(typeof multichainMode!=='undefined' && multichainMode!=='single')return 'Use a single network for this Treasury build.';
+  if(!selected||selected.s!==s||selected.b.source!==hash(s.code)||selected.b.target!==s.name||selected.version!==get('solcVersion').value)
+    return 'Generate and compile this Treasury configuration locally before publishing.';
+  if(selected.b.chain!==NETWORKS[activeNetwork].chainIdDec)return 'Treasury chain changed.';
+  return '';
+}
+export function publish(){
+  if(!advanced(pendingSource))return true;
+  if(reason(pendingSource))return false;
+  const {b,artifact}=selected;
+  return confirm('Review '+b.target+' · chain '+b.chain+' · experimental\nSource '+b.source+'\nCreation bytecode '+b.bytecode+'\nArtifact '+artifact+'\nConstructor arguments are reviewed separately in Compile & Deploy. Continue?');
+}
+export function verify(compiled,key,values){
+  if(!compiled.treasuryBinding&&!advanced(pendingSource))return;
+  if(reason(pendingSource)||!selected||compiled.treasuryBinding!==selected||selected.b.chain!==NETWORKS[key]?.chainIdDec||
+    compiled.target!==selected.b.target||selected.code!==compiled.bytecode||hash(compiled.abi)!==selected.b.abi||
+    compiled.compilerSha256!==selected.b.compilerSHA256)throw Error('Treasury build changed. Regenerate and recompile.');
+  if(values){
+    const args=new ethers.utils.Interface(compiled.abi).encodeDeploy(values);
+    if(args!==compiled.confirmedArgs||JSON.stringify(ctorSummary())!==compiled.confirmedFields)throw Error('Treasury constructor changed.');
+  }
+}
+window.cfTreasury={onSelection,reason,publish,verify,bind:()=>advanced(pendingSource)?selected:null,
+  archivePanel,guarded:isTreasury};

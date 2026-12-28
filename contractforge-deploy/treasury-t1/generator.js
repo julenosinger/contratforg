@@ -1,3 +1,5 @@
+import {allowed} from './methods.js';
+import {routes} from './routes.js';
 import {governance} from './governance.js';
 import {vault} from './vault.js';
 
@@ -42,7 +44,7 @@ function address(x){
 function unique(items,label){check(items.length===new Set(items).size,'Duplicate '+label);return items;}
 function lines(input){return String(input||'').trim().split(/\n/).map(s=>s.trim()).filter(Boolean);}
 function dependencies(oz){
-  const paths=['token/ERC20/IERC20','utils/introspection/IERC165','interfaces/IERC1363','token/ERC20/utils/SafeERC20','utils/ReentrancyGuard'];
+  const paths=['token/ERC20/IERC20','utils/introspection/IERC165','interfaces/IERC1363','token/ERC20/utils/SafeERC20','utils/ReentrancyGuard','utils/cryptography/ECDSA'];
   return paths.map(p=>oz['@openzeppelin/contracts/'+p+'.sol'].replace(/^(\/\/ SPDX-License-Identifier:|pragma solidity |import ).*$/gm,'').trim()).join('\n\n');
 }
 function policy(a,c){
@@ -74,14 +76,15 @@ export function generate(input,oz){
   const c={name:input.name,chain:Number(number(input.chain,'Chain ID',Number.MAX_SAFE_INTEGER,1))};
   c.arc=!!arc[c.chain];
   check(input.confirmed===true,'Review and confirm all public addresses');
-  check(/^[A-Z][A-Za-z0-9_]{0,62}$/.test(c.name)&&!['IERC20','IERC165','IERC1363','SafeERC20','ReentrancyGuard','IMetadata','ITransmitter','Policy','Intent','Book','State','Role','Action','Proposal'].includes(c.name),'Use a unique Solidity name starting with a capital letter');
+  check(/^[A-Z][A-Za-z0-9_]{0,62}$/.test(c.name)&&!['IAuthority','ITreasuryTarget','Order','TreasuryEvidence','ECDSA','Receipt','Domain','Resolution','Reconciliation','IERC20','IERC165','IERC1363','SafeERC20','ReentrancyGuard','IMetadata','ITransmitter','Policy','Intent','Book','State','Role','Action','Proposal'].includes(c.name),'Use a unique Solidity name starting with a capital letter');
   let body;
   if(input.kind==='governance'){
     c.signers=unique(lines(input.signers).map(address),'signer');
     check(c.signers.length<=32,'At most 32 signers');
     c.threshold=number(input.threshold,'Threshold',c.signers.length,2);
     c.guardian=address(input.guardian);
-    c.delay=number(input.delay,'Timelock',2592000);
+    check(!c.signers.includes(c.guardian),'Use a separate guardian');
+    c.delay=number(input.delay,'Timelock',2592000,60);
     c.ttl=number(input.ttl,'Lifetime',31536000,c.delay+1n);
     c.max=units(input.max,18);
     check(c.max>0n,'Enter a native transaction limit');
@@ -96,7 +99,7 @@ export function generate(input,oz){
     unique(c.tokens.map(t=>t[0]),'token');
     c.routes=lines(input.routes).map(line=>{
       const [t,k,...extra]=line.split(/\s+/), v=address(t);
-      check(!extra.length && /^0x[a-fA-F0-9]{8}$/.test(k) && !['0x00000000','0x095ea7b3','0xa9059cbb','0x23b872dd'].includes(k.toLowerCase()) &&
+      check(!extra.length && /^0x[a-fA-F0-9]{8}$/.test(k) && allowed(k) &&
         !c.tokens.some(([a])=>v===a) && !(c.arc&&v===usdc),'Invalid route or reserved selector');
       return [v,k.toLowerCase()];
     });
@@ -120,14 +123,18 @@ export function generate(input,oz){
     c.assets=input.assets.map(a=>policy(a,c));
     unique(c.assets.map(a=>a.token),'asset');
     unique(c.assets.map(a=>a.symbol.toUpperCase()),'symbol');
+    c.policyDelay=number(input.policyDelay??86400,'Policy delay',2592000,3600);
     c.cctp=input.cctp===true;
     if(c.cctp){
       check(c.arc && c.assets.some(a=>a.token===usdc&&a.values[3]),'CCTP requires Arc USDC with fulfillment enabled');
-      [c.transmitter,c.messenger,c.burn]=arc[c.chain].slice(2).map(address);
+      [c.transmitter,c.messenger]=arc[c.chain].slice(2,4).map(address);
+      const selected=unique(input.domains??[0],'CCTP domain');
+      c.sources=routes(c.chain).filter(r=>selected.includes(r.domain));
+      check(c.sources.length>0 && c.sources.length===selected.length,'Choose confirmed CCTP routes');
     }
     body=vault(c);
   }
-  const code='// SPDX-License-Identifier: MIT\n// ContractForge T1 | maturity: experimental | NOT AUDITED\npragma solidity ^0.8.24;\n\n// OpenZeppelin Contracts 5.4.0 (MIT)\n'+dependencies(oz)+'\n'+body+'\n';
+  const code='// SPDX-License-Identifier: MIT\n// ContractForge T2 | maturity: experimental | NOT AUDITED\npragma solidity ^0.8.24;\n\n// OpenZeppelin Contracts 5.4.0 (MIT)\n'+dependencies(oz)+'\n'+body+'\n';
   const labTokens=c.assets?.filter(a=>!a.native).map(a=>[a.token,a.values[0]])||[];
   const labEndpoints=c.cctp?[c.messenger,c.transmitter]:[];
   return {name:c.name,code,labTokens,labEndpoints,template:'treasury-'+input.kind,problems:[],chain:c.chain};

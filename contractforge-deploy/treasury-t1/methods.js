@@ -1,0 +1,9 @@
+export const methods={
+ 'addOperator(address)':1,'removeOperator(address)':1,'addAuthorizedDepositor(address)':1,'removeAuthorizedDepositor(address)':1,
+ 'setTurboFeeBps(uint256)':1,'setFee(address,bytes32,uint256)':3,'pause()':0,'unpause()':0,'setStop(uint8,bool)':2,
+ 'transferOwnership(address)':1,'acceptOwnership()':0,'cancelOwnershipTransfer()':0,'setRole(uint8,address,bool)':3,
+ 'setDestination(address,bool)':2,'withdraw(address,uint256)':2,'withdrawUSDC(uint256)':1,'withdrawEURC(uint256)':1,
+ 'withdrawCirBTC(uint256)':1,'disburse(bytes32,uint256,bool)':3,'setRoute(uint32,bool)':2,'schedule(bytes32)':1,
+ 'updateRisk(address,uint256[10])':11,'updateGlobal(uint256,uint256)':2,'correctBinding(bytes32,bytes32,bytes32)':3,'closeAsset(address)':1,'unlockLiquidity(address,uint256,bytes32)':3
+};
+export const allowed=k=>Object.keys(methods).some(sig=>ethers.utils.id(sig).slice(0,10)===k.toLowerCase());

@@ -147,6 +147,14 @@ async function importFiles(input){
   }
   input.value='';return 'Imported as text. Review paths, pragma and settings before compiling.';
 }
+// Flattened Treasury projects contain libraries and a verifier deployed by the Vault.
+// Never preselect one of those helpers as the contract the user meant to deploy.
+function treasuryEntry(source){
+  if(!/^\/\/ ContractForge T2 \| maturity: experimental/m.test(source||''))return;
+  const target=source.match(/^contract (\w+) is ReentrancyGuard \{/m)?.[1];
+  const chain=Number(source.match(/require\(block\.chainid\s*==\s*(\d+)\s*\);/)?.[1]);
+  return {target,chain};
+}
 async function compileProject(){
   const before=serial;
   const p=project(),input=standard(p.files,p.settings,await dependencies());
@@ -161,7 +169,8 @@ async function compileProject(){
   compiled={all,meta,input,compiler,pinned,lines};
   const names=Object.values(all).filter(a=>!a.file.startsWith('@openzeppelin/'));
   options(contracts,names.map(a=>[a.id,a.id+(a.deployable?'':' · abstract / interface')]));
-  contracts.value=names.find(a=>a.deployable)?.id||names[0]?.id||'';
+  const primary=names.find(a=>a.deployable && treasuryEntry(p.files[a.file])?.target===a.name);
+  contracts.value=primary?.id||names.find(a=>a.deployable)?.id||names[0]?.id||'';
   info.textContent=compiler.version+' · SHA-256 '+compiler.sha256+'\n'+
     names.map(a=>a.name+' · '+(a.deployable?hashCode('0x'+a.evm.bytecode.object):'no deployable bytecode')).join('\n');
   formArgs();review();
@@ -338,6 +347,14 @@ window.addEventListener('cf-network',()=>{watchEpoch++;});
 setInterval(()=>watch().catch(()=>{}),15000);
 async function deploy(){
   const call=checkWallet(),current=scope(),net=active(),p=ready(),plan=parsePlan(),draft=queue.value;
+  for(const step of plan){
+    const artifact=p.all[step.contract];
+    const entry=treasuryEntry(p.input.sources[artifact?.file]?.content);
+    if(entry){
+      check(entry.target===artifact.name,'Select the generated Treasury contract. Its helpers are internal dependencies.');
+      check(entry.chain===net.chainIdDec,'Treasury project and active network differ. Review and compile on the intended network.');
+    }
+  }
   const wallet=(await call('eth_accounts'))[0];check(wallet,'Connect wallet using the header');
   check(navigator.locks,'Web Locks is required to prevent competing submissions');
   await checkChain(call,net);
@@ -687,4 +704,8 @@ window.addEventListener('cf-section',e=>openSection(e.detail));
 openSection(document.querySelector('.nav-item.active')?.dataset.section);
 if(location.pathname==='/swap' && location.hash==='#workspace'){
   host.open=true;init();requestAnimationFrame(()=>host.scrollIntoView({block:'start'}));
+}
+
+if(location.pathname==='/solidity-workspace' && new URLSearchParams(location.search).get('tab')==='security'){
+  init();show('security');
 }

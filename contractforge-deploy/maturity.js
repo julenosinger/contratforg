@@ -111,7 +111,7 @@ function matBadgeHtml(template, opts){
 }
 function matBadgeFor(template){ return (typeof escapeHtml === 'function') ? matBadgeHtml(template, { small: true }) : ''; }
 
-const MAT_SECTION_TEMPLATE = { treasury: () => 'treasury', vault: () => 'vault', multisend: () => 'multisend', crosschain: () => (typeof isPortable === 'function' && isPortable()) ? 'bridge' : 'crosschain', swap: () => matSwapTemplate() };
+const MAT_SECTION_TEMPLATE = { treasury: () => ['governance','vault'].includes(document.getElementById('treMode')?.value) ? 'treasury-'+document.getElementById('treMode').value : 'treasury', vault: () => 'vault', multisend: () => 'multisend', crosschain: () => (typeof isPortable === 'function' && isPortable()) ? 'bridge' : 'crosschain', swap: () => matSwapTemplate() };
 function matSwapTemplate(){
   const kind = (document.getElementById('swap_kind') || {}).value || 'amm';
   const multi = (document.getElementById('swap_multi') || {}).value || 'single';

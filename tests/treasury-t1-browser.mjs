@@ -39,19 +39,37 @@ try{
    console.log(name,await status.textContent());
    assert.match(await status.textContent(),/Generated/);
    assert((await page.locator('#t1-output pre').textContent()).includes('contract '+name+' '));
+   assert(await page.evaluate(()=>reqBlockReason().includes('compile') && matLevel(pendingSource.template)==='experimental'));
    await click('Compile locally');
    await page.waitForFunction(()=>!document.querySelector('#treAdvanced [role=status]').textContent.includes('Compiling'),null,{timeout:90000});
    console.log(await status.textContent());
    assert.match(await status.textContent(),/Compiled/);
-   for(const type of ['source','ABI','bytecode']){
+   assert(await page.evaluate(()=>!reqBlockReason() && window.cfTreasury.bind()?.b.runtimeBytes>0));
+   assert.match(await page.locator('#treAdvanced aside').innerText(),/Artifact 0x[0-9a-f]{64}/);
+   for(const type of ['source','ABI','bytecode','review']){
      const wait=page.waitForEvent('download');
      await click('Export '+type);
      const file=await wait;
      assert(file.suggestedFilename().startsWith(name));
+     if(type==='review'){
+       const review=JSON.parse(fs.readFileSync(await file.path()));
+       assert.equal(review.status.deploymentReady,false);
+       assert.equal(review.configuration.chain,5042);
+       assert.equal(review.target,name);
+       assert.equal(review.artifact,await page.evaluate(()=>window.cfTreasury.bind().artifact));
+     }
      assert(fs.statSync(await file.path()).size>200);
    }
  };
  for(const k of ['signers','max','daily','guardian'])await fill(k,gov[k]);
+ await build(gov.name);
+ await page.evaluate(()=>{window.oldBuild=window.cfTreasury.bind();window.oldOp=deployOpSnapshot();toggleTheme();});
+ await fill('threshold','3');
+ assert(await page.evaluate(()=>!pendingSource.code && !window.__lastCompiledABI && !window.__lastCompiledBytecode));
+ assert(await page.evaluate(()=>{
+    try{assertOpUnchanged(window.oldOp);return false;}catch(e){return e.fatal;}
+ }));
+ await fill('threshold','2');
  await build(gov.name);
  await click('B · Configure Vault');
  const vault=config();
@@ -59,6 +77,33 @@ try{
  for(const [i,a] of vault.assets.entries())for(const k of risk)await fill(i+'-'+k,a[k]);
  await build(vault.name);
  assert.equal(await page.locator('#ctor_arg_0').count(),1);
+ assert(await page.evaluate(()=>{
+   const s=window.oldBuild;
+   try{window.cfTreasury.verify({treasuryBinding:s,target:s.b.target,abi:s.abi,bytecode:s.code},activeNetwork);return false;}
+   catch(e){return e.message.includes('build changed');}
+ }));
+ assert(await page.evaluate(()=>{
+   const s=window.cfTreasury.bind();
+   const wrong=Object.keys(NETWORKS).find(k=>NETWORKS[k].chainIdDec===5042002);
+   try{window.cfTreasury.verify({treasuryBinding:s,target:s.b.target,abi:s.abi,bytecode:s.code,compilerSha256:s.b.compilerSHA256},wrong);return false;}
+   catch(e){return e.message.includes('build changed');}
+ }));
+ assert(await page.evaluate(async()=>{
+   const compiled=await compilePending();
+   const binding=window.cfTreasury.bind();
+   if(compiled.treasuryBinding!==binding)return false;
+   const arg=document.getElementById('ctor_arg_0');
+   arg.value='0x3600000000000000000000000000000000000000';
+   const values=[arg.value];
+   compiled.confirmedArgs=new ethers.utils.Interface(compiled.abi).encodeDeploy(values);
+   compiled.confirmedFields=JSON.stringify(ctorSummary());
+   const op=deployOpSnapshot();
+   window.cfTreasury.verify(compiled,activeNetwork,values);
+   arg.value='';
+   try{assertOpUnchanged(op);return false;}catch(e){if(!e.fatal)return false;}
+   try{window.cfTreasury.verify(compiled,activeNetwork,values);return false;}
+   catch(e){return e.message.includes('constructor changed');}
+ }));
  await click('Test Lab');
  const simulated=await page.evaluate(async()=>{
    await labLoadContract();
@@ -69,15 +114,35 @@ try{
  });
  assert.equal(simulated[0],vault.name,simulated[1]);
  console.log('PASS local governance and linked vault in Test Lab');
+ await click('Solidity Workspace');
+ for(const action of ['Import current builder','Compile project']){
+   await page.locator('#studio').getByRole('button',{name:action,exact:true}).click();
+   await page.waitForFunction(()=>!document.querySelector('#studio').hasAttribute('aria-busy'),null,{timeout:140000});
+   const result=await page.locator('#cf-status').textContent();
+   assert.doesNotMatch(result,/^Stopped/);
+ }
+ assert.equal(await page.locator('#cf-contracts').inputValue(),'Builder.sol:'+vault.name);
+ await page.evaluate(()=>navigateTo('treasury'));
+ console.log('PASS Workspace selects the Vault ahead of TreasuryEvidence');
  await page.setViewportSize({width:390,height:844});
  await page.waitForTimeout(350);
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await click('Deployment sequence');
  assert(await page.locator('#t1-guide').isVisible());
  await page.locator('#t1-guide button').click();
+ await page.evaluate(()=>{activeNetwork=Object.keys(NETWORKS).find(k=>NETWORKS[k].chainIdDec===5042002);updateSideNet();});
+ assert(await page.evaluate(()=>!pendingSource.code && !pendingCtorArgs.length && !window.cfTreasury.bind()));
  await page.selectOption('#treMode','basic');
  await page.evaluate(()=>{document.getElementById('treEnforce').checked=true;genTreasury();});
  assert(await page.evaluate(()=>pendingSource.code.includes('unsupported asset')));
+ await page.selectOption('#treMode','governance');
+ assert(await page.evaluate(()=>!pendingSource.code && !document.querySelector('#currentContract button') &&
+   !document.getElementById('ctor_arg_0') && !document.querySelector('#sec-treasury .mat-reviewed')));
+ await page.locator('.t1-choice details summary').click();
+ await page.locator('.t1-choice details button').nth(2).waitFor({state:'visible'});
+ await page.goto(url+'/solidity-workspace?tab=security');
+ await page.getByRole('heading',{name:'Security Center',exact:true}).waitFor({state:'visible',timeout:15000});
  assert.deepEqual(errors,[]);
+ console.log('PASS artifact binding, stale publication, theme, network, archive and mode');
  console.log('PASS builders, export, constructor, mobile, guide, Basic allowlist');
 }finally{await browser.close();server.close();}

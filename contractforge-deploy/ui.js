@@ -191,6 +191,7 @@ function initUiAccessibility(){
 
 /* ---- Current contract bar: actions for the contract in the buffer, from any section ---- */
 function renderCurrentContract(){
+  window.cfTreasury?.onSelection();
   const el = document.getElementById('currentContract');
   if(!el) return;
   const has = typeof pendingSource !== 'undefined' && pendingSource && pendingSource.code;
@@ -263,7 +264,7 @@ function ccMenuToggle(){ if(ccMenuIsOpen()) ccMenuClose(true); else ccMenuOpen()
     else if(e.key === 'Tab'){ ccMenuClose(false); }
   });
 })();
-function ccPublish(){ if(typeof reqBlockReason === 'function' && reqBlockReason()) return; deployFromBuffer(); }
+function ccPublish(){ if(window.cfTreasury && !window.cfTreasury.publish())return; if(typeof reqBlockReason === 'function' && reqBlockReason()) return; deployFromBuffer(); }
 function ccTest(){
   if(typeof reqBlockReason === 'function' && reqBlockReason()) return;
   const item = document.querySelector('.nav-item[data-section="lab"]');
