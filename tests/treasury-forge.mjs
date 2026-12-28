@@ -7,6 +7,7 @@ try{
   const c=config();
   writeFileSync(root+'/Governance.sol',source(gov));
   writeFileSync(root+'/Vault.sol',source(c));
+  writeFileSync(root+'/Funded.sol',source({...c,name:'FundedVault',cctp:false}));
   writeFileSync(root+'/foundry.toml','[profile.default]\nsrc="."\ntest="."\noptimizer=true\noptimizer_runs=200\nsolc_version="0.8.24"\n[fuzz]\nruns=256\n[invariant]\nruns=64\ndepth=64\nfail_on_revert=true\n');
   copyFileSync(new URL('./treasury/T1.t.sol',import.meta.url),root+'/T1.t.sol');
   const result=spawnSync('forge',['test','--root',root,'-vv'],{cwd:root,stdio:'inherit'});

@@ -3,6 +3,8 @@ pragma solidity ^0.8.24;
 import {ElligenttTreasury as G} from "./Governance.sol";
 import {ElligenttTreasuryVaultV2 as V} from "./Vault.sol";
 
+import {FundedVault} from "./Funded.sol";
+
 interface Vm {
     function prank(address) external;
     function warp(uint256) external;
@@ -146,6 +148,32 @@ contract T1 {
     function pay(bytes32 id,uint256 n) internal {
         vm.prank(actor(8));v.fulfillAndPayWithFee(USD,n,n/100,id,TO);
     }
+    function testGuardianAndEpoch() public {
+        uint256 stale=proposal(G.Action.Transfer,address(0),TO,1,"");
+        quorum(stale);vm.prank(actor(4));g.pause();
+        require(!g.pending(stale));
+        uint256 change=proposal(G.Action.Guardian,TO,address(0),0,"");
+        vm.expectRevert();vm.prank(actor(4));g.cancel(change);
+        quorum(change);g.execute(change);
+        uint256 id=proposal(G.Action.Resume,address(0),address(0),0,"");
+        quorum(id);g.execute(id);require(!g.paused());
+    }
+    function testDailyLimitAndAtomicFailure() public {
+        vm.deal(address(g),4 ether);
+        for(uint256 j=0;j<3;j++){
+            uint256 id=proposal(G.Action.Transfer,address(0),TO,1 ether,"");
+            quorum(id);
+            if(j==2)vm.expectRevert();
+            g.execute(id);
+        }
+        require(TO.balance==2 ether);
+        vm.prank(address(g));vm.expectRevert();v.addOperator(actor(5));
+        vm.prank(address(g));vm.expectRevert();v.transferOwnership(actor(8));
+        auth(ID,1e6);lock(ID,1e6);
+        t.set(1);vm.expectRevert();pay(ID,1e6);
+        require(v.intent(ID).locked && t.balanceOf(TO)==0);
+        t.set(0);pay(ID,1e6);
+    }
     function testCommitments() public {
         auth(ID,50e6);lock(ID,50e6);
         vm.expectRevert();lock(ID,50e6);
@@ -248,5 +276,34 @@ contract Flow {
         if(cancel){vm.prank(admin);v.unlockLiquidity(usd,i.gross,id);}
         else{vm.prank(operator);v.fulfillAndPayWithFee(usd,i.gross,i.fee,id,i.beneficiary);owed+=i.gross;}
         reserved-=i.gross;
+    }
+}
+
+contract FundedTest {
+    Vm constant vm=Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
+    function actor(uint256 i) internal pure returns(address){return address(uint160(uint256(keccak256(abi.encodePacked("local test ",vm.toString(i))))));}
+    function testExactPullAndZeroFee() public {
+        address usd=0x3600000000000000000000000000000000000000;
+        vm.chainId(5042);
+        vm.etch(usd,type(Token).runtimeCode);
+        vm.etch(0xbEf5f6d51CB62b58e6A8f77868681825C6fe21c1,type(Token).runtimeCode);
+        vm.etch(0x171A4217b86A807A64eB94757Db6849fb4bDbAA0,type(BTC).runtimeCode);
+        FundedVault v=new FundedVault(address(this));
+        v.unpause();v.setTurboFeeBps(0);
+        Token t=Token(usd);
+        bytes32 id=keccak256("funded");
+        t.mint(actor(7),40e6);
+        vm.prank(actor(7));v.depositUSDC(40e6);
+        vm.prank(actor(5));v.authorize(id,usd,address(4321),30e6,6,block.timestamp+60,id);
+        vm.prank(actor(8));v.lockLiquidity(usd,30e6,id);
+        vm.prank(actor(8));v.fulfillAndPay(usd,30e6,id,address(4321));
+        t.mint(address(v),30e6);
+        vm.expectRevert();vm.prank(actor(9));v.settleLiquidity(usd,30e6,id);
+        require(uint8(v.intentState(id))==2);
+        t.mint(actor(9),30e6);
+        vm.expectRevert();vm.prank(actor(9));v.settleLiquidity(usd,29e6,id);
+        vm.prank(actor(9));v.settleLiquidity(usd,30e6,id);
+        require(uint8(v.intentState(id))==3 && v.getVaultBalance(usd)==70e6);
+        vm.expectRevert();vm.prank(actor(9));v.settleLiquidity(usd,30e6,id);
     }
 }

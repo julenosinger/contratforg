@@ -1,6 +1,7 @@
 import {settlement} from './settlement.js';
 
 export function vault(c) {
+  const native=c.assets.some(a=>a.native);
   const legacy=c.assets.filter(a=>['USDC','EURC','cirBTC'].includes(a.symbol)&&!a.native);
   const turbo=legacy.find(a=>a.symbol==='USDC')?.token||c.assets[0].token;
   return `
@@ -181,7 +182,7 @@ ${c.cctp?'        require(TRANSMITTER.code.length>0 && MESSENGER.code.length>0);
         emit FeesCollected(a,fee);
         if(module==TURBO) emit TurboFeeCollected(id,a,fee);
     }
-    function collectFee(address a,bytes32 module,bytes32 id,uint256 gross) external payable live nonReentrant {
+    function collectFee(address a,bytes32 module,bytes32 id,uint256 gross) external ${native?"payable ":""}live nonReentrant {
         require(module!=TURBO && id!=0 && policies[a].deposit);
         bytes32 key=keccak256(abi.encode(a,module,msg.sender,id));
         require(!usedProof[key]);
@@ -191,7 +192,7 @@ ${c.cctp?'        require(TRANSMITTER.code.length>0 && MESSENGER.code.length>0);
         _earn(a,module,key,n);
     }
     function _balance(address a,address who) private view returns(uint256) {
-        return a==address(0)?who.balance:IERC20(a).balanceOf(who);
+        return ${native?"a==address(0)?who.balance:":""}IERC20(a).balanceOf(who);
     }
     function getVaultBalance(address a) public view returns(uint256){
         require(policies[a].single>0);
@@ -211,8 +212,8 @@ ${c.cctp?'        require(TRANSMITTER.code.length>0 && MESSENGER.code.length>0);
     function emergency(address a) external view returns(bool){return _free(a,0)<=policies[a].emergency;}
     function _pull(address a,uint256 n) private {
         require(n!=0 && n<=policies[a].single);
-        if(a==address(0)){require(msg.value==n);return;}
-        require(msg.value==0);
+        ${native?`if(a==address(0)){require(msg.value==n);return;}
+        require(msg.value==0);`:''}
         uint256 beforeBalance=getVaultBalance(a);
         uint256 beforeUser=_balance(a,msg.sender);
         IERC20(a).safeTransferFrom(msg.sender,address(this),n);
@@ -223,10 +224,10 @@ ${c.cctp?'        require(TRANSMITTER.code.length>0 && MESSENGER.code.length>0);
         require(to!=address(this) && to!=address(0) && n>0 && n<=p.single);
         require((dailyOut[a][block.timestamp/1 days]+=n)<=p.daily);
         uint256 beforeBalance=getVaultBalance(a);
-        if(a==address(0)){
+        ${native?`if(a==address(0)){
             (bool ok,)=to.call{value:n}("");
             require(ok);
-        }else{
+        }else`:''}{
             uint256 beforeTo=_balance(a,to);
             IERC20(a).safeTransfer(to,n);
             require(_balance(a,to)==beforeTo+n);
@@ -239,7 +240,7 @@ ${c.cctp?'        require(TRANSMITTER.code.length>0 && MESSENGER.code.length>0);
         books[a].deposits+=n;
         emit Deposited(a,msg.sender,n);
     }
-    function deposit(address a,uint256 n) external payable {_deposit(a,n);}
+    function deposit(address a,uint256 n) external ${native?"payable ":""}{_deposit(a,n);}
     function _withdraw(address a,uint256 n) private governance live nonReentrant {
         require(policies[a].withdraw && n<=getAvailableLiquidity(a));
         books[a].withdrawn+=n;

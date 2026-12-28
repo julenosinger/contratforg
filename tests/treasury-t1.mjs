@@ -42,3 +42,12 @@ for(const c of [gov,v,config(5042002),{...gov,chain:1,tokens:addr(12)+' 100 1000
   if(process.env.OUT)fs.writeFileSync(process.env.OUT+'/'+c.name+c.chain+(c.cctp?'C':'')+'.sol',source(c));
   compile(c);
 }
+// Exhaust the supported Arc preset subsets, with and without the USDC adapter.
+for(const chain of [5042,5042002]){
+  const preset=config(chain);
+  for(let mask=1;mask<=7;mask++)for(const cctp of [false,true]){
+    if(cctp&&!(mask&1))continue;
+    const assets=preset.assets.filter((_,i)=>mask&(1<<i));
+    compile({...preset,assets,cctp});
+  }
+}

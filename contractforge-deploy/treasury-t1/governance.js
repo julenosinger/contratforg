@@ -105,7 +105,7 @@ ${c.routes.map(t=>'        _route('+t.join(', ')+', true);').join('\n')}
         emit Vote(id,msg.sender,false,p.ready);
     }
     function cancel(uint256 id) external nonReentrant {
-        require(pending(id) && (msg.sender==guardian || msg.sender==proposals[id].proposer));
+        require(pending(id) && ((msg.sender==guardian && proposals[id].action<=Action.Call) || msg.sender==proposals[id].proposer));
         proposals[id].closed=true;
         emit Cancelled(id,msg.sender);
     }
