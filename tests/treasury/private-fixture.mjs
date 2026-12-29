@@ -18,7 +18,12 @@ for(const [kind,file] of [['governance','A.sol'],['vault','B.sol']]){
     assert.equal(c.fastDomains.length,0);
   }
   assert.equal(c.confirmed,false);
-  const result=source({...c,confirmed:true});
+  const cfg={...c,confirmed:true};
+  if(process.env.WIDE==='1'){
+    cfg.capacity='unlimited';
+    if(kind==='governance')cfg.tokens=c.tokens.split('\n').map(line=>line.split(/\s+/).slice(0,4).join(' ')).join('\n');
+  }
+  const result=source(cfg);
   fs.writeFileSync(path.join(OUT,c.name+'5042'+(c.cctp?'C':'')+'.sol'),result);
   if(process.env.COMPARE_T4){
     const {generate}=await import(process.env.COMPARE_T4);

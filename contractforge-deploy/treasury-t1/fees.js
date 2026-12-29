@@ -37,10 +37,10 @@ export function ledger(c){
         IReview v=IReview(vault);
         v.accounted(a);
         require(v.roles(0,msg.sender) && v.stops()&8==0);
-        require(module!=TURBO && application!=0 && gross<=type(uint128).max);
+        require(module!=TURBO && application!=0${c.unlimited?'':' && gross<=type(uint128).max'});
         key=_claim(application,operation);
         uint256 rate=v.feeBps(a,module);
-        uint256 due=gross*rate/10000;
+        uint256 due=${c.unlimited?'gross/10000*rate+(gross%10000)*rate/10000':'gross*rate/10000'};
         require(rate<=v.feeLimit() && due>0 && due<=v.depositLimit(a));
         _bill(key,Receipt(a,module,application,operation,payer,v.feeVersion(),due,0,0,0));
     }

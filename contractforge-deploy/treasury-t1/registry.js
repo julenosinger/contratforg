@@ -2,7 +2,7 @@ import {routes,service,pairs,destination} from './routes.js';
 
 export const schema='Order(bytes32 id,uint256 sourceChain,uint32 source,address sourceToken,address sourceSender,bytes32 sourceTx,uint256 logIndex,address asset,address beneficiary,uint256 gross,uint256 fee,uint256 net,uint256 deadline,bytes32 nonce,bytes32 application,uint256 burnAmount,uint256 maxFee,uint256 epoch,address emitter,address operator,bytes32 circleNonce,uint32 routeVersion,uint32 finality,bytes32 payloadHash)';
 export const orderType='struct Order {\n    '+schema.slice(6,-1).split(',').join(';\n    ')+';\n}';
-export const registryInterface=`
+export const registryInterface=c=>`
 interface IRouteAuthority { function directory() external view returns(address); }
 interface IRouteBook {
     function governor() external view returns(address);
@@ -10,7 +10,7 @@ interface IRouteBook {
     function destinationChain() external view returns(uint256);
     function verifyQuorum(bytes32 d,bytes calldata sig) external view returns(address);
     function seed(uint256 selected,uint256 fast,uint256 cap) external;
-    function change(uint32 d,address a,uint32 version,uint128 cap,uint8 action,bool fast) external;
+    function change(uint32 d,address a,uint32 version,${c.amountType} cap,uint8 action,bool fast) external;
     function legacy(uint32 d) external view returns(uint256,address,address,bool);
     function status(uint32 d,address a) external view returns(uint32,uint8);
     function reserve(bytes32 id) external;
@@ -50,7 +50,7 @@ contract TreasuryRouteRegistry {
     address private constant SERVICE=${check(service(c.chain))};
     struct Network {uint256 chain;address token;address messenger;address transmitter;bool fast;}
     struct Pair {address token;bytes32 tokenId;uint8 decimals;}
-    struct Revision {uint128 cap;uint64 activated;bool fast;bytes32 identity;}
+    struct Revision {${c.amountType} cap;uint64 activated;bool fast;bytes32 identity;}
     struct Lane {uint32 version;uint8 state;bool isolated;uint256 gross;mapping(uint32=>Revision) revisions;}
     mapping(uint32=>Network) public networks;
     mapping(uint256=>bool) private chainUsed;
@@ -156,22 +156,22 @@ ${pairs(c.chain).map(p=>'        _pair('+[p.domain,check(p.token),check(p.source
         return(r.chain,r.token,r.messenger,lanes[msg.sender][d][USD].state==1);
     }
     function seed(uint256 selected,uint256 fast,uint256 cap) external {
-        require(!seeded[msg.sender] && cap<=type(uint128).max && (fast & ~selected)==0);
+        require(!seeded[msg.sender]${c.unlimited?'':' && cap<=type(uint128).max'} && (fast & ~selected)==0);
         seeded[msg.sender]=true;
         for(uint32 d=0;selected!=0;++d){
             if((selected&1)!=0){
-                _change(d,USD,0,uint128(cap),0,(fast&1)!=0);
+                _change(d,USD,0,${c.unlimited?'cap':'uint128(cap)'},0,(fast&1)!=0);
                 _change(d,USD,1,0,1,false);
             }
             selected>>=1; fast>>=1;
         }
     }
     // 0 stage new revision, 1 activate, 2 suspend starts, 3 isolate mints, 4 retire.
-    function change(uint32 d,address a,uint32 version,uint128 cap,uint8 action,bool fast) external {
+    function change(uint32 d,address a,uint32 version,${c.amountType} cap,uint8 action,bool fast) external {
         require(seeded[msg.sender]);
         _change(d,a,version,cap,action,fast);
     }
-    function _change(uint32 d,address a,uint32 version,uint128 cap,uint8 action,bool fast) private {
+    function _change(uint32 d,address a,uint32 version,${c.amountType} cap,uint8 action,bool fast) private {
         Network storage n=networks[d];
         Lane storage l=lanes[msg.sender][d][a];
         require(n.chain!=0 && version==l.version && action<=5);

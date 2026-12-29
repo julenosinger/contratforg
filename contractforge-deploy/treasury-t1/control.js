@@ -85,34 +85,34 @@ export function controls(c){
         feeLimit=cap;lifetime=life;
         ++feeVersion;
     }
-    event AssetControl(address indexed token,uint256 ceiling,bool fulfillment);
-    function addAsset(address a,uint8 decimals,uint128 ceiling,bytes32 fingerprint) external governance {
+    event AssetControl(address indexed token,${c.unlimited?'':'uint256 ceiling,'}bool fulfillment);
+    function addAsset(address a,uint8 decimals,${c.unlimited?'':'uint128 ceiling,'}bytes32 fingerprint) external governance {
         _delay();
         Policy storage p=policies[a];
-        require(a.code.length>0 && a!=address(this) && p.single==0 && ceiling>0 && a.codehash==fingerprint && decimals<=36);
+        require(a.code.length>0 && a!=address(this) && ${c.unlimited?'!p.enrolled':'p.single==0 && ceiling>0'} && a.codehash==fingerprint && decimals<=36);
         require(IMetadata(a).decimals()==decimals);
         tokenHash[a]=fingerprint;
         _balance(a,address(this));
         p.decimals=decimals;
         p.deposit=true;
         p.withdraw=true;
-        p.single=ceiling;
+        ${c.unlimited?'p.enrolled=true;':'p.single=ceiling;'}
         // Zero operating limits until the governance risk policy is executed.
-        emit AssetControl(a,ceiling,false);
+        emit AssetControl(a,${c.unlimited?'':'ceiling,'}false);
     }
     function setFulfillment(address a,bool enabled) external governance {
         _delay();
         Policy storage p=policies[a];
-        require(!closed[a] && p.single!=0 && (!enabled || p.limits[5]>0));
+        require(!closed[a] && ${c.unlimited?'p.enrolled':'p.single!=0'} && (!enabled || p.limits[5]>0));
         p.fulfill=enabled;
         ++permissionEpoch;
-        emit AssetControl(a,p.single,enabled);
+        emit AssetControl(a,${c.unlimited?'':'p.single,'}enabled);
     }
     function applyRisk(address a,uint256[10] calldata x) external {
         require(msg.sender==address(evidence));
         Policy storage p=policies[a];
         Book storage b=_books[a];
-        require(!closed[a] && x[7]<=p.single && x[8]<=p.single && x[5]<=p.single);
+        require(!closed[a] && ${c.unlimited?'p.enrolled':'x[7]<=p.single && x[8]<=p.single && x[5]<=p.single'});
         require(b.locked+b.pending<=x[3] && b.pending<=x[4]);
         if(outstanding[a]!=0){
             require(x[0]==p.limits[0] && x[4]>=p.limits[4] && x[5]>=p.limits[5] && x[6]>=p.limits[6] && x[9]>=p.limits[9]);
@@ -130,7 +130,7 @@ export function controls(c){
     }
     function closeAsset(address a) external governance {
         _delay();
-        require(!closed[a] && policies[a].single>0 && outstanding[a]==0 && _books[a].locked==0 && _books[a].pending==0);
+        require(!closed[a] && ${c.unlimited?'policies[a].enrolled':'policies[a].single>0'} && outstanding[a]==0 && _books[a].locked==0 && _books[a].pending==0);
         closed[a]=true;
         policies[a].limits[0]=0;
         policies[a].deposit=false;

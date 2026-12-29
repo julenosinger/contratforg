@@ -45,3 +45,9 @@ assert.equal(planFee({...terms,gross:'340282366920938463463374607431768211455'})
 for(const bad of [{limit:'2000'},{rate:'501'},{gross:199},{backendState:'collected'},{backendState:'unknown'},{operation:ethers.constants.HashZero}])
   assert.throws(()=>planFee({...terms,...bad}));
 console.log('PASS cross-module reservation key, fee bounds, integer precision and duplicate backend checks');
+const big=(1n<<256n)-1n;
+assert.equal(planFee({...terms,capacity:'unlimited',gross:String(big)}).fee,String(big/100n));
+assert.throws(()=>planFee({...terms,gross:big}));
+assert.throws(()=>planFee({...terms,capacity:'unlimited',gross:big+1n}));
+assert.throws(()=>planFee({...terms,capacity:'unknown'}));
+console.log('PASS full-width integer fee bounds and legacy default');

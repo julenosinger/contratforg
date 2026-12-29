@@ -3,7 +3,7 @@ import {invalidate,recordBuild,archivePanel} from './artifacts.js';
 import {catalog} from './catalog.js';
 import {routes,initialDomains,destination} from './routes.js';
 import {schema} from './evidence.js';
-import {methods} from './methods.js';
+import {controlMethods} from './methods.js';
 import {tokenRows,limitAmount,generate,arc,profile,permissions,risk,modules} from './generator.js';
 import {openzeppelin} from '../studio/project.js';
 
@@ -31,11 +31,17 @@ function custom(){
 }
 function model(kind,chain,ell){
   const name=ell?'Elligentt':'';
-  const base={chain,kind,confirmed:false};
-  if(kind==='governance')return {...base,name:name+'Treasury',signers:'',threshold:2,guardian:'',delay:86400,ttl:604800,hardMax:'',hardDaily:'',rolling:false,newCap:'1000000',tokens:'',routes:'',max:'',daily:''};
+  const base={chain,kind,confirmed:false,capacity:'fixed'};
+  if(kind==='governance')return {...base,name:name+'Treasury',signers:'',threshold:2,guardian:'',delay:86400,ttl:604800,hardMax:'',hardDaily:'',rolling:false,newCap:'1000000',tokens:'',fixedRows:'',routes:'',max:'',daily:''};
   return {...base,name:name+'TreasuryVaultV2',owner:'',linked:ell,contractOwner:false,life:86400,cap:500,absoluteFee:'',rolling:false,
     verifiers:'',quorum:2,emitters:'',policyDelay:86400,domains:[...initialDomains],fastDomains:[],routeCap:"",planning:[],cctp:ell,destinations:'',...Object.fromEntries(permissions.map(k=>[k,''])),
     assets:ell?profile(chain).map(a=>({...custom(),...a})):[custom()]};
+}
+function withoutCeilings(tokens){
+  return tokens.split(/\r?\n/).map(row=>{
+    const cols=row.trim().split(/\s+/);
+    return cols.length===6?cols.slice(0,4).join(' '):row;
+  }).join('\n');
 }
 function save(name,data){
   const url=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}));
@@ -70,7 +76,9 @@ function render(){
   const c=current=drafts.get(key);
   c.confirmed=false;
   const gov=kind==='governance';
-  const labKey=[chain,preset,byId('solcVersion').value].join('-');
+  const wide=c.capacity==='unlimited';
+  const modeTitle=wide?'Unlimited Structural Capacity':'Fixed Structural Capacity';
+  const labKey=[chain,preset,c.capacity,byId('solcVersion').value].join('-');
   const bar=actions(root);
   if(arc[chain])button(bar,preset?'Exit Elligentt preset':'Elligentt Protocol Treasury',()=>{
     preset=!preset; if(preset)mode.value='governance'; render();
@@ -91,19 +99,33 @@ function render(){
   let configuration;
   const message=add(aside,'pre','t1-review');
   const output=add(root,'div','codepanel');output.id='t1-output';output.hidden=true;
-  if(preset && chain===5042){
-    const file=add(bar,'input');file.type='file';file.accept='.sol,.md';file.hidden=true;
-    button(bar,'Import T4 reference source',()=>file.click());
+  {
+    const file=add(bar,'input');file.type='file';file.accept='.sol,.md,.json';file.hidden=true;
+    if(preset&&chain===5042)button(bar,'Import T4 reference source',()=>file.click());
+    button(bar,'Import review',()=>file.click());
     file.onchange=async()=>{
       const selected=file.files[0];file.value='';
       if(!selected)return;
       const checkpoint=revision;
       try{
-        if(selected.size>400000)throw Error('Select the original T4 reference .sol file.');
-        const migrated=await reference(kind,await selected.text());
+        if(selected.size>1000000)throw Error('Select a Treasury review or reference export up to 1 MB.');
+        const text=await selected.text();
+        let migrated;
+        if(text.trimStart().startsWith('{')){
+          const review=JSON.parse(text), draft=review.configuration;
+          if(!draft||draft.kind!==kind||draft.chain!==chain)throw Error('Choose the matching network and Treasury builder first.');
+          const original=generate({...draft,confirmed:true},await openzeppelin());
+          if(ethers.utils.id(original.code)!==review.source)throw Error('Review source hash mismatch. Draft unchanged.');
+          migrated={};
+          for(const key of Object.keys(model(kind,chain,preset)))if(key!=='fixedRows'&&Object.hasOwn(draft,key))migrated[key]=draft[key];
+        }else{
+          if(!preset||chain!==5042)throw Error('Select the Elligentt Arc Mainnet preset for T4 or T4.1 sources.');
+          migrated=await reference(kind,text);
+        }
         if(checkpoint!==revision||current!==c)return;
-        if(!confirm('Replace this '+kind+' draft with the exact Arc Mainnet T4 reference? Addresses will be stored in this browser. Review wallets, fees and windows before generating.'))return;
-        Object.assign(c,model(kind,chain,true),migrated);
+        if(!confirm('Replace this '+kind+' draft with the selected '+(migrated.capacity==='unlimited'?'Unlimited':'Fixed')+' configuration? Addresses will be stored in this browser. Review wallets, fees and windows before generating.'))return;
+        if(gov)governanceBuilds.clear();
+        Object.assign(c,model(kind,chain,preset),migrated);
         update();render();
       }catch(e){message.textContent=e.message;}
     };
@@ -122,18 +144,30 @@ function render(){
     configuration={...c,absoluteFee:gov?undefined:(c.absoluteFee||c.cap),constructorArgs:c.linked?['address initialGovernance · pending verification']:[],
       routesV2:c.cctp?routes(chain).filter(r=>c.domains.includes(r.domain)):undefined,
       domains:c.cctp?c.domains:undefined,confirmed:undefined};
-    summary.textContent=net.label+' · '+chain+'\n'+JSON.stringify(configuration,null,2);
+    delete configuration.fixedRows;
+    if(gov&&wide){
+      delete configuration.hardMax;delete configuration.hardDaily;delete configuration.newCap;
+    }
+    if(!gov && wide)configuration.contractOwner=true;
+    if(!gov)configuration.assets=c.assets.map(a=>{
+      const entry={...a};
+      if(wide){delete entry.structural;entry.withdrawal=a.withdrawal||a.single;}
+      else delete entry.withdrawal;
+      return entry;
+    });
+    summary.textContent=modeTitle+' · '+net.label+' · '+chain+'\n'+JSON.stringify(configuration,null,2);
     message.textContent='Draft · Review before generating';
     if(gov){
       try{
         const native=arc[chain]?'USDC':net.gasSymbol;
         const details=['Native '+native+' · 18 decimals'];
-        for(const [v,label] of [[c.max,'Transaction'],[c.daily,'Daily'],[c.hardMax||c.max,'Transaction ceiling'],[c.hardDaily||c.daily,'Daily ceiling']])
-          details.push(label+' · '+v+' '+native+' → '+limitAmount(v,18,'Native '+label));
+        for(const [v,label] of [[c.max,'Transaction'],[c.daily,'Daily'],[c.hardMax||c.max,'Transaction ceiling'],[c.hardDaily||c.daily,'Daily ceiling']].slice(0,wide?2:4))
+          details.push(label+' · '+v+' '+native+' → '+limitAmount(v,18,'Native '+label,wide));
         for(const [a,n,d,p,m,h] of tokenRows(c)){
           const symbol=profile(chain).find(t=>t.token===a)?.symbol||a;
           const human=x=>p===255?'Legacy base units':ethers.utils.formatUnits(x.toString(),p)+' '+symbol;
-          details.push(symbol+' · '+(p===255?'check decimals on-chain':p+' decimals'),'Transaction · '+human(n)+' → '+n,'Daily · '+human(d)+' → '+d,'Ceilings · '+m+' / '+h+' base units');
+          details.push(symbol+' · '+(p===255?'check decimals on-chain':p+' decimals'),'Transaction · '+human(n)+' → '+n,'Daily · '+human(d)+' → '+d);
+          if(!wide)details.push('Ceilings · '+m+' / '+h+' base units');
         }
         message.textContent=details.join(' · ');
       }catch(e){message.textContent=e.message;}
@@ -144,6 +178,7 @@ function render(){
     const a=gov?c:other,b=gov?other:c;
     const notes=[];
     if(a&&b){
+      if((a.capacity||'fixed')!==(b.capacity||'fixed'))notes.push('Capacity mismatch · linked Treasury and Vault must use the same mode.');
       const wallets=s=>String(s||'').toLowerCase().match(/0x[a-f0-9]{40}/g)||[];
       for(const key of ['signers','guardian']){
         for(const role of [...permissions,'verifiers']){
@@ -159,11 +194,11 @@ function render(){
       const details=['Fees · initial '+fmt(c.cap)+' · absolute '+fmt(ceiling)];
       for(const asset of c.assets){
         if(!asset.symbol)continue;
-        const keys=['single','daily','structural','exposure','maxPayment','dailyPayments'];
+        const keys=['single','daily',wide?'withdrawal':'structural','exposure','maxPayment','dailyPayments'];
         for(const k of keys){
-          const x=k==='structural'?(asset.structural||asset.single):asset[k];
+          const x=k==='structural'?(asset.structural||asset.single):k==='withdrawal'?(asset.withdrawal||asset.single):asset[k];
           if(x && /^\d{1,2}$/.test(asset.decimals)&&+asset.decimals<=36){
-            try{details.push(asset.symbol+' '+k+' · '+x+' → '+limitAmount(x,+asset.decimals,k));}catch(e){details.push(e.message);}
+            try{details.push(asset.symbol+' '+(wide&&k==='single'?'deposit':k)+' · '+x+' → '+limitAmount(x,+asset.decimals,k,wide));}catch(e){details.push(e.message);}
           }
         }
       }
@@ -194,6 +229,31 @@ function render(){
   }
   const identity=group(1,'Treasury Identity',true);
   field(identity,c,'name','Contract name');
+  const capacityField=add(identity,'div','field');
+  add(capacityField,'label','','Financial Capacity Mode').htmlFor='t1-capacity';
+  const capacity=add(capacityField,'select');capacity.id='t1-capacity';
+  for(const [value,title] of [['fixed','Fixed Structural Capacity'],['unlimited','Unlimited Structural Capacity']])
+    add(capacity,'option','',title).value=value;
+  capacity.value=c.capacity;
+  capacity.onchange=()=>{
+    if(gov){
+      if(capacity.value==='unlimited'){
+        c.fixedRows=c.tokens;
+        c.tokens=withoutCeilings(c.tokens);
+      }else if(c.fixedRows){
+        if(c.tokens!==withoutCeilings(c.fixedRows)&&!confirm('Restore the original Fixed token rows? Export the Unlimited review first to keep the edited rows.')){
+          capacity.value=c.capacity;return;
+        }
+        c.tokens=c.fixedRows;c.fixedRows='';
+      }
+    }
+    if(gov)governanceBuilds.delete(labKey);
+    c.capacity=capacity.value;
+    c.confirmed=false;
+    render();
+  };
+  if(wide)note(identity,'A compromised quorum can raise budgets up to technical limits. Separate signing keys from operational roles. No permanent commercial amount ceiling. Every payment still needs positive amounts, a governed budget and available capital. Zero reserve means no floor. Zero exposure blocks exposure. Use permissions to disable operations. Fee ceilings remain fixed. Amounts and cumulative totals must fit uint256. Network, token and Circle limits still apply.');
+  if(preset&&chain===5042)note(identity,'Import T4 reference source also accepts the matching T4.1 reference. Both open in Fixed mode. Use Import review for other exported configurations.');
   note(identity,'Deployment mode · '+(gov?'Governed signer changes · fixed chain':c.linked?'Governance address at construction':'Fixed owner and chain'));
   if(arc[chain]&&!gov)note(identity,'Use the verified asset buttons below. Limits are entered in whole tokens or fractions. The Vault never adds native USDC to the ERC-20 balance.');
   const roles=group(2,'Governance & Signers',true);
@@ -205,19 +265,20 @@ function render(){
     note(assets,'Native payments use '+net.gasSymbol+' (18 decimals). ERC-20 payments require a listed token.');
     const limits=grid(assets);
     field(limits,c,'max','Native transaction cap');field(limits,c,'daily','Native daily cap');
-    note(assets,'Enter human amounts with a decimal point. Example on Arc · 1000 USDC → 1000000000000000000000 native units. Blank ceilings freeze the upper bound at the initial cap.');
-    note(limits,'Blank ceilings lock in the starting limits. Compare these absolute limits with future Vault funding needs.');
+    if(wide)note(assets,'Enter human amounts. Multisig Configure changes both budgets after the timelock. Future tokens have their own operating limits.');
+    else note(assets,'Enter human amounts with a decimal point. Example on Arc · 1000 USDC → 1000000000000000000000 native units. Blank ceilings freeze the upper bound at the initial cap.');
+    if(!wide)note(limits,'Blank ceilings lock in the starting limits. Compare these absolute limits with future Vault funding needs.');
     if(arc[chain])note(limits,'Arc USDC funding must be an exact multiple of 10¹² native base units.');
-    field(limits,c,'hardMax','Native transaction ceiling');
-    field(limits,c,'hardDaily','Native daily ceiling');
-    field(assets,c,'newCap','Future assets · absolute daily ceiling in whole tokens');
+    if(!wide)field(limits,c,'hardMax','Native transaction ceiling');
+    if(!wide)field(limits,c,'hardDaily','Native daily ceiling');
+    if(!wide)field(assets,c,'newCap','Future assets · absolute daily ceiling in whole tokens');
     field(assets,c,'rolling','Rolling 24 hours (includes the full oldest overlapping hour). Otherwise resets at UTC midnight.','checkbox');
-    field(assets,c,'tokens','Accepted tokens · address decimals transaction daily [transactionCeiling dailyCeiling] · one row per token','area');
+    field(assets,c,'tokens',wide?'Accepted tokens · address decimals transaction daily · one row per token':'Accepted tokens · address decimals transaction daily [transactionCeiling dailyCeiling] · one row per token','area');
     note(assets,'Use human token amounts. Legacy three-column rows (address transaction daily) remain in base units. Check the converted values before generating.');
     const calls=group(4,'Operator Permissions & Ownership');
     field(calls,c,'routes','Approved calls · target and 0x selector, space separated, one pair per line','area');
     note(calls,'Authorize a deposit source by multisig proposal (action 17). Each batch pulls fresh capital from that sender. Direct balances still require separate reconciliation.');
-    note(calls,'Only approved direct T4.1 control targets and listed Vault selectors can execute. Leave blank to approve each route by proposal after deployment.');
+    note(calls,'Only approved direct control targets of this mode and listed Vault selectors can execute. Leave blank to approve each route by proposal after deployment.');
     const control=group(9,'Risk & Emergency Controls');
     field(control,c,'guardian','Emergency guardian');
     field(control,c,'delay','Timelock after quorum · seconds');
@@ -226,8 +287,9 @@ function render(){
     field(roles,c,'linked','Supply governance contract at deployment','checkbox','linked',true);
     if(!c.linked){
       field(roles,c,'owner','Owner / governance');
-      field(roles,c,'contractOwner','Require owner contract code','checkbox');
-    }else note(roles,'Constructor requires initialGovernance with deployed T4.1 code. Confirm that public address in the constructor panel.');
+      if(wide)note(roles,'Only a verified Unlimited Governance Treasury contract can own this Vault. Review runtime, quorum and signers separately.');
+      else field(roles,c,'contractOwner','Require owner contract code','checkbox');
+    }else note(roles,'Constructor requires initialGovernance with matching capacity mode and verified deployed code. Confirm that public address in the constructor panel.');
     const assets=group(3,'Assets & Networks',true);
     if(arc[chain])note(assets,'Arc USDC shares its native balance. Only the 6-decimal ERC-20 interface is used. Gas is separate.');
     const access=group(4,'Operator Permissions');
@@ -249,7 +311,7 @@ function render(){
     if(arc[chain]&&c.assets.some(a=>a.symbol==='USDC')){
       field(settle,c,'cctp','Require CCTP V2 for USDC → Arc','checkbox','cctp',true);
       if(c.cctp){
-        note(settle,'Requires T4.1 governance and its registry. Fulfillment can be enabled later under a separate risk policy. Selected USDC lanes are seeded at construction. Exposure starts paused. Review every lane before activation.');
+        note(settle,'Requires matching governance and its registry. Fulfillment can be enabled later under a separate risk policy. Selected USDC lanes are seeded at construction. Exposure starts paused. Review every lane before activation.');
         field(settle,c,'routeCap','USDC per source · blank uses USDC exposure');
         catalog(settle,c,{note,add,button,actions,save,update});
         note(settle,'Use the Vault as USDC destination caller and mint recipient. Hook = 32-byte intent ID. Bind the nonce before mint. Standard 2000 by default. Fast 1000 adds finality risk.');
@@ -280,8 +342,9 @@ function render(){
       for(const key of ['deposit','withdraw','fulfill'])item(flags,key,{deposit:'Deposit',withdraw:'Withdrawal',fulfill:'Fulfillment'}[key],'checkbox',key==='fulfill');
       button(actions(assets),'Remove '+title,()=>{c.assets.splice(i,1);render();});
       const limits=grid(liquidity);
-      risk.forEach((k,j)=>item(limits,k,labels[j]));
-      item(limits,'structural','Transaction ceiling · blank uses maximum transaction');
+      risk.forEach((k,j)=>item(limits,k,wide&&k==='single'?'Deposit limit':labels[j]));
+      if(wide)item(limits,'withdrawal','Withdrawal limit · blank uses deposit limit');
+      else item(limits,'structural','Transaction ceiling · blank uses maximum transaction');
       const rates=grid(fees);
       for(const k of Object.keys(a.fees))field(rates,a.fees,k,k+' · bps','text',i+'-fee-'+k.replaceAll(' ','-'));
       const extra=add(fees,'input');extra.placeholder='Custom module name';extra.setAttribute('aria-label',title+' custom module name');
@@ -314,7 +377,7 @@ function render(){
       status.textContent='Checking OpenZeppelin 5.4.0…';
       const oz=await openzeppelin();
       if(serial!==revision)return;
-      const src=generate(c,oz);
+      const src=generate({...configuration,confirmed:c.confirmed},oz);
       if(c.linked)src.labGovernance=governanceBuilds.get(labKey);
       pendingSource=src;pendingCtorArgs=[];
       renderCtorArgs();byId('pendingContractLabel').value=src.name+'.sol ('+net.label+')';
@@ -323,7 +386,7 @@ function render(){
       exportRow.replaceChildren();
       note(exportRow,'Workspace: choose Import current builder. Save any existing edits first.');
       const valid=()=>serial===revision && pendingSource===src;
-      if(!src.code.startsWith('// SPDX-License-Identifier: MIT\n// ContractForge T4.1') ||
+      if(!src.code.startsWith('// SPDX-License-Identifier: MIT\n// ContractForge '+(wide?'T4.2':'T4.1')) ||
         !src.code.includes('pragma solidity ^0.8.24;') || !src.code.includes('contract '+src.name+' is ReentrancyGuard') ||
         !src.code.trimEnd().endsWith('}'))throw Error('Incomplete Treasury source. Regenerate before export.');
       const digest=ethers.utils.id(src.code);
@@ -372,11 +435,12 @@ function render(){
 }
 function showGuide(){
   const host=byId('mount-installation');
-  if(!host||byId('t1-guide'))return;
+  if(!host)return;
+  byId('t1-guide')?.remove();
   const card=document.createElement('section');card.className='form-panel';card.id='t1-guide';host.prepend(card);
   add(card,'h3','','Treasury deployment sequence · Read only');
   for(const s of [
-    '1. Verify chain, signer quorum, guardian, units, ceilings and period.',
+    '1. Match both capacity modes. Verify chain, signer quorum, guardian, units, fee ceiling, budgets and period.',
     '2. Generate A and B separately. B deploys its own TreasuryEvidence.',
     '3. Compile both locally with the same pinned Solidity version.',
     '4. Export complete sources, Registry and both Vault ABIs, bytecode and review manifests.',
@@ -389,7 +453,7 @@ function showGuide(){
     '11. Reconcile legacy obligations. Vote on each domain before lifting the broad pause. The Balança controls below are unrelated.'
   ])note(card,s);
   const selectors=add(card,'details');add(selectors,'summary','','Vault selector reference');
-  for(const fn of Object.keys(methods))
+  for(const fn of Object.keys(controlMethods(current?.capacity==='unlimited')))
     note(selectors,ethers.utils.id(fn).slice(0,10)+' · '+fn);
   button(actions(card),'Back to Treasury',()=>navigateTo('treasury'));
 }

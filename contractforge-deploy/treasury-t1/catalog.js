@@ -20,7 +20,7 @@ export function catalog(root,c,{add,note,button,actions,save,update}){
   button(bar,'Clear USDC',()=>select([]));
   button(bar,'Export routes',()=>save('Arc-'+c.chain+'.routes.json',JSON.stringify({
     version:4,destination:destination(c.chain),qualification:'Pending',selected:rows.filter(r=>c.domains.includes(r.domain)),
-    fast:c.fastDomains,capUSDC:c.routeCap||c.assets.find(a=>a.symbol==='USDC')?.exposure,
+    capacity:c.capacity,fast:c.fastDomains,capUSDC:c.routeCap||c.assets.find(a=>a.symbol==='USDC')?.exposure,
     inactiveCCTPx:extras,planningOnly:candidates(c.chain).filter(r=>c.planning.includes(r.domain))
   },null,2)));
   note(root,'No financially qualified routes yet. EVM selection seeds USDC for local review. CCTPx pairs require separate governance. Non-EVM selections are planning notes only.');
@@ -65,7 +65,7 @@ export function catalog(root,c,{add,note,button,actions,save,update}){
 function editor(root,c,{add,note,button,actions,save}){
   const panel=add(root,'details','bld-block');
   add(panel,'summary','','Prepare a route change');
-  note(panel,'Read-only proposal helper for an existing T4.1 Vault. This does not edit the constructor. Read the version from directory.route(evidence, domain, token, version). Use 0 only for a new pair.');
+  note(panel,'Read-only proposal helper for a Vault with the selected capacity mode. This does not edit the constructor. Read the version from directory.route(evidence, domain, token, version). Use 0 only for a new pair.');
   function field(label,type='input'){
     const wrap=add(panel,'div','field');
     const title=add(wrap,'label','',label);
@@ -91,7 +91,7 @@ function editor(root,c,{add,note,button,actions,save}){
   pair.onchange=action.onchange=refresh;
   button(actions(panel),'Export proposal data',()=>{
     try{
-      const plan=planChange(c.chain,pair.selectedIndex,version.value,action.selectedIndex,limit.value,fast.checked);
+      const plan=planChange(c.chain,pair.selectedIndex,version.value,action.selectedIndex,limit.value,fast.checked,c.capacity==='unlimited');
       save('Arc-'+c.chain+'-domain-'+plan.lane.domain+'.proposal.json',JSON.stringify(plan,null,2));
       message.textContent='Draft only · '+plan.steps.length+' step(s) · '+plan.hash;
     }catch(err){message.textContent=err.message;}

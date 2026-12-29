@@ -5,6 +5,10 @@ import {spawnSync} from 'node:child_process';
 const root=mkdtempSync(tmpdir()+'/forge-t1-');
 try{
   const c=config();
+  writeFileSync(root+'/WideA.sol',source({...gov,name:'WideTreasury',capacity:'unlimited',rolling:true}));
+  writeFileSync(root+'/WideB.sol',source({...c,name:'WideVault',capacity:'unlimited',rolling:true,
+    assets:c.assets.map(a=>({...a,minimum:'0',target:'0',emergency:'0'}))}));
+  copyFileSync(new URL('./treasury/T42.t.sol',import.meta.url),root+'/T42.t.sol');
   writeFileSync(root+'/RV.sol',source({...c,rolling:true,absoluteFee:800,cctp:false,name:'RollingVault',
     assets:c.assets.map(a=>({...a,daily:'80',single:'80',minimum:'0',target:'0',emergency:'0'}))}));
   writeFileSync(root+'/Real.sol',source(real));

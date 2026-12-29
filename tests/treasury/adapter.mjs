@@ -50,11 +50,13 @@ export function relayPlan(prepared,admin,verifiers,threshold,signatures){
 // Before reserving an idempotency key in the application database. Unknown payment
 // state fails closed. The caller must authenticate the backend and read a finalized
 // fee policy at a pinned block. This adapter never charges the customer.
-export function planFee({application,operation,module,gross,rate,limit,ceiling,feeVersion,backendState}){
+export function planFee({application,operation,module,gross,rate,limit,ceiling,feeVersion,backendState,capacity='fixed'}){
+  if(!['fixed','unlimited'].includes(capacity))throw Error('Invalid capacity');
+  const width=capacity==='unlimited'?256n:128n;
   const amount=x=>{
-    if(typeof x!=='bigint' && !(typeof x==='string'&&/^(0|[1-9][0-9]{0,38})$/.test(x)))throw Error('Use integer base units');
+    if(typeof x!=='bigint' && !(typeof x==='string'&&/^(0|[1-9][0-9]{0,77})$/.test(x)))throw Error('Use integer base units');
     const n=BigInt(x);
-    if(n<0n||n>=1n<<128n)throw Error('Amount out of range');
+    if(n<0n||n>=1n<<width)throw Error('Amount out of range');
     return n;
   };
   const [total,bps,operating,absolute,version]=[gross,rate,limit,ceiling,feeVersion].map(amount);

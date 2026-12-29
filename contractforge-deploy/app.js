@@ -4014,7 +4014,8 @@ async function finishDeploy(compiled, op){
     compiled.confirmedFields=JSON.stringify(ctorSummary());
     if(ctorValues.length){
       const authority=new ethers.Contract(ctorValues[0],['function treasuryAuthority() view returns(bytes32)'],signer.provider);
-      if(await authority.treasuryAuthority()!==ethers.utils.id('ContractForge Governance V4.1'))throw Error('Incompatible Treasury governance');
+      const expected=pendingSource.capacity==='unlimited'?'ContractForge Governance V4.2 Unlimited':'ContractForge Governance V4.1';
+      if(await authority.treasuryAuthority()!==ethers.utils.id(expected))throw Error('Incompatible Treasury governance');
     }
     assertOpUnchanged(op);
     pendingSource.facts=pendingSource.facts.slice(0,3).concat([['Init code hash',ethers.utils.keccak256(ethers.utils.hexConcat([compiled.bytecode,compiled.confirmedArgs]))]]);

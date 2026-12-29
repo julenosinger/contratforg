@@ -27,10 +27,11 @@ function number(n,label,max=2n**128n-1n,min=0){
     BigInt(n)>=min && BigInt(n)<=max,label+' must be an integer between '+min+' and '+max);
   return BigInt(n);
 }
-export function units(value,decimals){
+const UINT256=(1n<<256n)-1n;
+export function units(value,decimals,wide=false){
   const [whole,frac='']=String(value).split('.');
   check(typeof value==='string' && /^(0|[1-9][0-9]*)(\.[0-9]+)?$/.test(value) && frac.length<=decimals,'Enter a positive decimal amount with at most '+decimals+' decimal places, or 0');
-  return number(BigInt(whole+frac.padEnd(decimals,'0')),'Token amount');
+  return number(BigInt(whole+frac.padEnd(decimals,'0')),'Token amount',wide?UINT256:undefined);
 }
 export function arcUnits(native){
   const wei=number(native,'Native units',2n**256n-1n);
@@ -62,25 +63,26 @@ function policy(a,c){
   }
   const flags=[a.deposit,a.withdraw,a.fulfill];
   check(flags.every(v=>typeof v==='boolean') && (a.withdraw||a.fulfill),'Enable an exit for '+s);
-  const limits=risk.map(k=>limitAmount(a[k],decimals,s+' '+k));
-  const structural=limitAmount(a.structural||a.single,decimals,s+' structural transaction ceiling');
-  check(structural>=limits[4],s+': structural ceiling must cover the operating single limit');
+  const limits=risk.map(k=>limitAmount(a[k],decimals,s+' '+k,c.unlimited));
+  const withdrawal=c.unlimited?limitAmount(a.withdrawal||a.single,decimals,s+' withdrawal',true):limits[4];
+  const structural=c.unlimited?undefined:limitAmount(a.structural||a.single,decimals,s+' structural transaction ceiling');
+  check(c.unlimited||structural>=limits[4],s+': structural ceiling must cover the operating single limit');
   const [min,target,emergency,exposure,single,daily,pending,payment,cap]=limits;
-  check(emergency<=min && min<=target && single>0n && daily>=single && pending<=exposure &&
-    payment<=pending && payment<=single && cap>=payment && (!a.fulfill||payment>0n),s+': check reserve order, exposure, per-operation and daily caps');
+  check(emergency<=min && min<=target && single>0n && withdrawal>0n && daily>=withdrawal && (!c.unlimited||daily>=payment) && pending<=exposure &&
+    payment<=pending && (c.unlimited||payment<=single) && cap>=payment && (!a.fulfill||payment>0n),s+': check reserve order, exposure, per-operation and daily caps');
   const fees=Object.entries(a.fees).sort(([a],[b])=>a<b?-1:a>b?1:0).map(([k,v])=>{
     check(/^[A-Za-z][A-Za-z0-9 _-]{0,31}$/.test(k),'Invalid fee module');
     return [k,number(v,k,c.cap)];
   });
   check(fees.length<=16,'At most 16 fee modules per asset');
-  return {symbol:s,token,native,structural,values:[decimals,...flags,...limits],fees};
+  return {symbol:s,token,native,withdrawal,structural,values:[decimals,...flags,...limits],fees};
 }
-export function limitAmount(value,decimals,label){
-  try{return units(value,decimals);}
+export function limitAmount(value,decimals,label,wide=false){
+  try{return units(value,decimals,wide);}
   catch{throw Error(label+': enter a non-negative token amount with at most '+decimals+' decimal places. Do not enter scaled units.');}
 }
 export function tokenRows(input){
-  const known=profile(Number(input.chain));
+  const known=profile(Number(input.chain)),wide=input.capacity==='unlimited';
   return lines(input.tokens).map((line,i)=>{
     const label='Accepted Tokens row '+(i+1);
     const [a,...cols]=line.split(/\s+/);
@@ -89,17 +91,21 @@ export function tokenRows(input){
     const token=known.find(t=>t.token===v);
     check(!known.length||v!==usdc,label+': Arc USDC uses the native limits only');
     const legacy=cols.length===2;
+    check(!wide||cols.length!==5,label+': remove both fixed ceilings in Unlimited mode');
     check(legacy||cols.length===3||cols.length===5,label+': use address decimals single daily [hardSingle hardDaily]');
     const dec=legacy?(token?.decimals??255):Number(number(cols.shift(),label+' decimals',36));
     check(!token||dec===token.decimals,label+': '+token?.symbol+' requires '+token?.decimals+' decimals');
-    const [one,day,upper=one,total=day]=cols.map((x,j)=>legacy?number(x,label+' legacy base units'):limitAmount(x,dec,label+' '+['transaction','daily','hard transaction','hard daily'][j]));
+    const [one,day,upper=one,total=day]=cols.map((x,j)=>legacy?number(x,label+' legacy base units',wide?UINT256:undefined):limitAmount(x,dec,label+' '+['transaction','daily','hard transaction','hard daily'][j],wide));
     check(one>0n&&day>=one&&upper>=one&&total>=day&&total>=upper,label+': check transaction, daily and safety ceilings');
     return [v,one,day,dec,upper,total];
   });
 }
 export function generate(input,oz){
-  const c={name:input.name,chain:Number(number(input.chain,'Chain ID',Number.MAX_SAFE_INTEGER,1))};
+  check(input.capacity===undefined || ['fixed','unlimited'].includes(input.capacity),'Choose a valid financial capacity mode');
+  const c={unlimited:input.capacity==='unlimited',name:input.name,chain:Number(number(input.chain,'Chain ID',Number.MAX_SAFE_INTEGER,1))};
   c.arc=!!arc[c.chain];
+  c.authority=c.unlimited?'ContractForge Governance V4.2 Unlimited':'ContractForge Governance V4.1';
+  c.amountType=c.unlimited?'uint256':'uint128';
   check(input.confirmed===true,'Review and confirm all public addresses');
   check(/^[A-Z][A-Za-z0-9_]{0,62}$/.test(c.name)&&!['IGovernanceProfile','IVaultLink','IEvidenceLink','ICircleTokens','IRouteBook','IRouteAuthority','TreasuryRouteRegistry','ISignedOrigin','Brake','IReview','ITokenDecimals','IAuthority','ITreasuryTarget','Order','TreasuryEvidence','ECDSA','Receipt','Domain','Resolution','Reconciliation','IERC20','IERC165','IERC1363','SafeERC20','ReentrancyGuard','IMetadata','ITransmitter','Policy','Intent','Book','State','Role','Action','Proposal'].includes(c.name),'Use a unique Solidity name starting with a capital letter');
   let body;
@@ -111,19 +117,21 @@ export function generate(input,oz){
     check(!c.signers.includes(c.guardian),'Use a separate guardian');
     c.delay=number(input.delay,'Timelock',2592000,60);
     c.ttl=number(input.ttl,'Lifetime',31536000,c.delay+1n);
-    c.max=limitAmount(input.max,18,'Native transaction cap');
-    c.daily=limitAmount(input.daily,18,'Native daily cap');
-    c.hardMax=limitAmount(input.hardMax||input.max,18,'Native transaction ceiling');
-    c.hardDaily=limitAmount(input.hardDaily||input.daily,18,'Native daily ceiling');
-    c.newCap=number(input.newCap||'1000000','Future token daily ceiling in whole tokens',10n**30n,1);
+    c.max=limitAmount(input.max,18,'Native transaction cap',c.unlimited);
+    c.daily=limitAmount(input.daily,18,'Native daily cap',c.unlimited);
+    if(!c.unlimited){
+      c.hardMax=limitAmount(input.hardMax||input.max,18,'Native transaction ceiling');
+      c.hardDaily=limitAmount(input.hardDaily||input.daily,18,'Native daily ceiling');
+      c.newCap=number(input.newCap||'1000000','Future token daily ceiling in whole tokens',10n**30n,1);
+    }
     c.rolling=input.rolling===true;
     check(c.max>0n && c.daily>=c.max,'Native daily cap must cover the positive transaction cap');
-    check(c.hardMax>=c.max && c.hardDaily>=c.daily && c.hardDaily>=c.hardMax,'Native safety ceilings must cover both limits');
+    check(c.unlimited||(c.hardMax>=c.max && c.hardDaily>=c.daily && c.hardDaily>=c.hardMax),'Native safety ceilings must cover both limits');
     c.tokens=tokenRows(input);
     unique(c.tokens.map(t=>t[0]),'token');
     c.routes=lines(input.routes).map(line=>{
       const [t,k,...extra]=line.split(/\s+/), v=address(t);
-      check(!extra.length && /^0x[a-fA-F0-9]{8}$/.test(k) && allowed(k) &&
+      check(!extra.length && /^0x[a-fA-F0-9]{8}$/.test(k) && allowed(k,c.unlimited) &&
         !c.tokens.some(([a])=>v===a) && !(c.arc&&v===usdc),'Invalid route or reserved selector');
       return [v,k.toLowerCase()];
     });
@@ -133,7 +141,7 @@ export function generate(input,oz){
   }else{
     check(input.kind==='vault','Unknown treasury mode');
     c.linked=input.linked===true;
-    c.contractOwner=c.linked||input.contractOwner===true;
+    c.contractOwner=c.unlimited||c.linked||input.contractOwner===true;
     c.owner=c.linked?'initialGovernance':address(input.owner);
     c.roles=permissions.flatMap(k=>lines(input[k]).map(v=>[k,address(v)]));
     for(const key of permissions.slice(0,5))check(c.roles.some(([k])=>k===key),'Enter '+key+' address');
@@ -169,7 +177,7 @@ export function generate(input,oz){
       c.sources=routes(c.chain).filter(r=>selected.includes(r.domain));
       c.fast=unique(input.fastDomains??[],'Fast domain');
       check(c.fast.every(d=>c.sources.some(r=>r.domain===d&&r.fast)),'Fast requires an eligible selected source');
-      c.routeCap=limitAmount(input.routeCap||input.assets.find(a=>a.symbol==='USDC').exposure,6,'USDC route exposure');
+      c.routeCap=limitAmount(input.routeCap||input.assets.find(a=>a.symbol==='USDC').exposure,6,'USDC route exposure',c.unlimited);
       check(c.routeCap>0n,'USDC route exposure must be positive');
       c.mask=c.sources.reduce((mask,r)=>mask|(1n<<BigInt(r.domain)),0n);
       c.fastMask=c.fast.reduce((mask,d)=>mask|(1n<<BigInt(d)),0n);
@@ -178,8 +186,8 @@ export function generate(input,oz){
     check(!c.assets.some(a=>a.values[3]&&(!c.cctp||(a.token!==usdc&&!pairs(c.chain).some(p=>p.token===a.token))))||c.emitters.length,'Enter an approved event emitter for non-CCTP fulfillment');
     body=vault(c);
   }
-  const code='// SPDX-License-Identifier: MIT\n// ContractForge T4.1 | maturity: experimental | NOT AUDITED\npragma solidity ^0.8.24;\n\n// OpenZeppelin Contracts 5.4.0 (MIT)\n'+dependencies(oz)+'\n'+body+'\n';
+  const code='// SPDX-License-Identifier: MIT\n// ContractForge '+(c.unlimited?'T4.2':'T4.1')+' | maturity: experimental | NOT AUDITED\npragma solidity ^0.8.24;\n\n// OpenZeppelin Contracts 5.4.0 (MIT)\n'+dependencies(oz)+'\n'+body+'\n';
   const labTokens=c.tokens?.map(([a,,,d])=>[a,d])||c.assets?.filter(a=>!a.native).map(a=>[a.token,a.values[0]])||[];
   const labEndpoints=c.cctp?[c.messenger,c.transmitter]:[];
-  return {name:c.name,code,labTokens,labEndpoints,template:'treasury-'+input.kind,problems:[],chain:c.chain};
+  return {name:c.name,capacity:c.unlimited?'unlimited':'fixed',code,labTokens,labEndpoints,template:'treasury-'+input.kind,problems:[],chain:c.chain};
 }

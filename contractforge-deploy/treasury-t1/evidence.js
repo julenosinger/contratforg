@@ -6,7 +6,7 @@ export {schema};
 export function evidence(c){
  return `
 ${orderType}
-${c.cctp?registryInterface:''}
+${c.cctp?registryInterface(c):''}
 interface IReview {
     function applyRisk(address a,uint256[10] calldata x) external;
     function owner() external view returns(address);
@@ -68,7 +68,7 @@ ${c.cctp?`        address directory=IRouteAuthority(initialOwner).directory();
         configureRoute(d,0x3600000000000000000000000000000000000000,version,0,enabled?1:2,false);
         emit RouteStatus(d,enabled);
     }
-    function configureRoute(uint32 d,address asset,uint32 version,uint128 cap,uint8 action,bool fast) public {
+    function configureRoute(uint32 d,address asset,uint32 version,${c.amountType} cap,uint8 action,bool fast) public {
         IReview v=IReview(vault);
         require(address(registry).codehash==registryCode);
         v.accounted(asset);

@@ -11,7 +11,8 @@ export function vault(c) {
     const key=a.fees.map(([module,bps])=>module+'='+bps).join('|');
     if(!rates.has(key))rates.set(key,{index:rates.size,entries:a.fees});
     const limits=[5,6,7,10,11,12,8,8,9].map(i=>a.values[i]);
-    return `        _register(${a.token},"${a.symbol}",Policy(${a.values.slice(0,4).join(',')},${a.structural},[uint256(${a.values[4]}),${limits.join(',')}]));
+    if(c.unlimited)limits[7]=a.withdrawal;
+    return `        _register(${a.token},"${a.symbol}",Policy(${a.values.slice(0,4).join(',')},${c.unlimited?'true':a.structural},[uint256(${a.values[4]}),${limits.join(',')}]));
         _fees${rates.get(key).index}(${a.token});`;
   });
   const native=c.assets.some(a=>a.native);
@@ -30,7 +31,7 @@ contract ${c.name} is ReentrancyGuard {
         bool deposit;
         bool withdraw;
         bool fulfill;
-        uint256 single;
+        ${c.unlimited?'bool enrolled;':'uint256 single;'}
         uint256[10] limits;
     }
     struct Book {
@@ -81,7 +82,7 @@ ${legacy.map(a=>'    address public constant '+a.symbol.toUpperCase()+' = '+a.to
     mapping(address=>Book) private _books;
     mapping(address=>mapping(uint256=>uint256)) public dailyOut;
     mapping(address=>mapping(uint256=>uint256)) public dailyPaid;
-    bool public constant ROLLING=${c.rolling};
+${c.unlimited?'    bool public constant UNLIMITED_STRUCTURAL_CAPACITY=true;\n':''}    bool public constant ROLLING=${c.rolling};
     // Both ledgers use the same immutable clock. A policy change never erases buckets.
     function _consume(mapping(uint256=>uint256) storage ledger,uint256 n,uint256 cap) private {
         ${c.rolling?`uint256 h=block.timestamp/1 hours;
@@ -140,7 +141,7 @@ ${legacy.map(a=>'    address public constant '+a.symbol.toUpperCase()+' = '+a.to
         ${c.linked?'require(initialGovernance!=address(0));':''}
         evidence=new TreasuryEvidence(${c.cctp?c.owner:''});
         owner=${c.owner};
-        ${c.linked||c.cctp?'require(IAuthority(owner).treasuryAuthority()==keccak256("ContractForge Governance V4.1"));':''}
+        ${c.linked||c.cctp||c.unlimited?'require(IAuthority(owner).treasuryAuthority()==keccak256("'+c.authority+'"));':''}
         require(!evidence.verifier(owner) && owner!=address(this) ${c.contractOwner?'&& owner.code.length>0':''});
         emit Ownership(owner,address(0));
 ${c.roles.map(([k,v])=>'        _role(Role.'+k+','+v+',true);').join('\n')}
@@ -152,7 +153,7 @@ ${Array.from(rates.values(),({index,entries})=>`    function _fees${index}(addre
 ${entries.map(([k,v])=>'        _rate(asset,keccak256("'+k+'"),'+v+');').join('\n')}
     }`).join('\n')}
     function _register(address a,string memory symbol,Policy memory p) private {
-        require(policies[a].single==0 && p.single>0);
+        require(${c.unlimited?'!policies[a].enrolled && p.enrolled':'policies[a].single==0 && p.single>0'});
         if(a!=address(0)) {
             require(a.code.length>0 && IMetadata(a).decimals()==p.decimals);
             IERC20(a).balanceOf(address(this));
@@ -167,11 +168,14 @@ ${entries.map(([k,v])=>'        _rate(asset,keccak256("'+k+'"),'+v+');').join('\
         assembly ("memory-safe") {
             let out:=mload(0x40)
             let flags:=sload(p.slot)
-            // decimals, deposit, withdraw and fulfill occupy one byte each.
+${c.unlimited?`            // Five packed bytes including enrollment, followed by ten full limit slots.
+            for {let j:=0} lt(j,5) {j:=add(j,1)} {mstore(add(out,mul(j,32)),byte(sub(31,j),flags))}
+            for {let j:=1} lt(j,11) {j:=add(j,1)} {mstore(add(out,mul(add(j,4),32)),sload(add(p.slot,j)))}
+`:`            // decimals, deposit, withdraw and fulfill occupy one byte each.
             for {let j:=0} lt(j,4) {j:=add(j,1)} {mstore(add(out,mul(j,32)),byte(sub(31,j),flags))}
             // structural single and ten uint256 limits
             for {let j:=1} lt(j,12) {j:=add(j,1)} {mstore(add(out,mul(add(j,3),32)),sload(add(p.slot,j)))}
-            return(out,480)
+`}            return(out,480)
         }
     }
     function _eligible(address a) private view {
@@ -180,7 +184,7 @@ ${entries.map(([k,v])=>'        _rate(asset,keccak256("'+k+'"),'+v+');').join('\
     function transferOwnership(address next) external governance {
         _eligible(next);
         ${c.contractOwner?"require(next.code.length>0);":""}
-        ${c.cctp?'evidence.checkSuccessor(next);':c.linked?'require(next.codehash==owner.codehash);':'if(next.code.length>0)require(IAuthority(next).treasuryAuthority()==keccak256("ContractForge Governance V4.1"));'}
+        ${c.cctp?'evidence.checkSuccessor(next);':c.linked||c.unlimited?'require(next.codehash==owner.codehash);':'if(next.code.length>0)require(IAuthority(next).treasuryAuthority()==keccak256("'+c.authority+'"));'}
         successorHash=next.codehash;
         pendingOwner=next;
         emit Ownership(owner,next);
@@ -227,7 +231,7 @@ ${entries.map(([k,v])=>'        _rate(asset,keccak256("'+k+'"),'+v+');').join('\
     }
     function setDestination(address to,bool yes) external governance {_destination(to,yes);}
     function _rate(address a,bytes32 module,uint256 bps) private {
-        require(policies[a].single!=0 && bps<=feeLimit && module!=0);
+        require(${c.unlimited?'policies[a].enrolled':'policies[a].single!=0'} && bps<=feeLimit && module!=0);
         if(a==PRIMARY && module==TURBO) emit TurboFeeUpdated(feeBps[a][module],bps);
         ++feeVersion;
         feeBps[a][module]=bps;
@@ -238,7 +242,7 @@ ${entries.map(([k,v])=>'        _rate(asset,keccak256("'+k+'"),'+v+');').join('\
     function turboFeeBps() external view returns(uint256){return feeBps[PRIMARY][TURBO];}
     function _earn(address a,bytes32 module,bytes32 id,uint256 fee) private {
         if(fee==0) return;
-        _books[a].earned+=fee;
+        _books[a].earned+=fee;${c.unlimited?'\n        require(_books[a].retained<=type(uint256).max-_books[a].earned);':''}
         _books[a].revenue+=fee;
 
         emit Revenue(a,module,id,fee);
@@ -250,16 +254,19 @@ ${entries.map(([k,v])=>'        _rate(asset,keccak256("'+k+'"),'+v+');').join('\
         return ${native?"a==address(0)?who.balance:":""}IERC20(a).balanceOf(who);
     }
     function getVaultBalance(address a) public view stable returns(uint256){
-        require(policies[a].single>0);
+        require(${c.unlimited?'policies[a].enrolled':'policies[a].single>0'});
         return _balance(a,address(this));
     }
     function _coverage(address a,uint256 floor) private view returns(bool,uint256){
         Book storage b=_books[a];
         uint256 held=_capital[a];
-        uint256 committed=b.locked+b.retained+b.revenue+floor+escrowed[a]+surplus[a];
+${c.unlimited?`        uint256 committed=b.locked+b.retained+b.revenue+escrowed[a]+surplus[a];
+        if(_balance(a,address(this))<held || held<committed || held-committed<floor)return(false,0);
+        return(true,held-committed-floor);
+`:`        uint256 committed=b.locked+b.retained+b.revenue+floor+escrowed[a]+surplus[a];
         if(_balance(a,address(this))<held || held<committed)return(false,0);
         return(true,held-committed);
-    }
+`}    }
     function _free(address a,uint256 floor) private view returns(uint256 free){
         (,free)=_coverage(a,floor);
     }
@@ -270,7 +277,7 @@ ${entries.map(([k,v])=>'        _rate(asset,keccak256("'+k+'"),'+v+');').join('\
     }
     function emergency(address a) external view stable returns(bool){return _free(a,0)<=policies[a].limits[2];}
     function _pull(address a,uint256 n) private {
-        require(n!=0 && n<=policies[a].single);
+        require(n!=0${c.unlimited?'':' && n<=policies[a].single'});
         _capital[a]+=n;
         ${native?`if(a==address(0)){require(msg.value==n);return;}
         require(msg.value==0);`:''}
@@ -281,7 +288,7 @@ ${entries.map(([k,v])=>'        _rate(asset,keccak256("'+k+'"),'+v+');').join('\
     }
     function _push(address a,address to,uint256 n) private {
         Policy storage p=policies[a];
-        require(to!=address(this) && to!=address(0) && n>0 && n<=p.single);
+        require(to!=address(this) && to!=address(0) && n>0${c.unlimited?'':' && n<=p.single'});
         _consume(dailyOut[a],n,p.limits[9]);
         uint256 beforeBalance=_balance(a,address(this));
         require(beforeBalance>=_capital[a]);
@@ -322,7 +329,7 @@ ${entries.map(([k,v])=>'        _rate(asset,keccak256("'+k+'"),'+v+');').join('\
     }
     function recoverToken(address a,uint256 n) external governance open(272) nonReentrant {
         _delay();
-        require(a.code.length>0 && policies[a].single==0 && n>0${c.arc?' && a!=0x3600000000000000000000000000000000000000':''});
+        require(a.code.length>0 && ${c.unlimited?'!policies[a].enrolled':'policies[a].single==0'} && n>0${c.arc?' && a!=0x3600000000000000000000000000000000000000':''});
         _tokenOut(a,owner,n);
         emit Withdrawn(a,owner,n);
     }
@@ -362,7 +369,7 @@ ${legacy.map(a=>['deposit','withdraw'].map(k=>'    function '+k+(a.symbol==='cir
         Policy storage p=policies[asset];
         require(p.fulfill && gross<=p.limits[5] && deadline<=block.timestamp+lifetime);
         uint256 rate=feeBps[asset][TURBO];
-        require(rate<=feeLimit && fee==gross*rate/10000);
+        require(rate<=feeLimit && fee==${c.unlimited?'gross/10000*rate+(gross%10000)*rate/10000':'gross*rate/10000'});
         outstanding[asset]++;
         Intent storage i=intents[id];
         i.asset=asset;i.beneficiary=to;i.gross=gross;i.fee=fee;
@@ -416,7 +423,9 @@ ${legacy.map(a=>['deposit','withdraw'].map(k=>'    function '+k+(a.symbol==='cir
         require((b.pending+=gross)<=p.limits[4]);
         b.locked-=gross;
         b.payments+=i.net;
-        b.retained+=fee;
+        b.retained+=fee;${c.unlimited?`
+        // Reserve counter headroom for every pending reimbursement and fee.
+        require(b.pending<=type(uint256).max-b.reimbursed && b.retained<=type(uint256).max-b.earned);`:''}
         _progress[id].paidAt=block.timestamp;
         _progress[id].status=Resolution.Due;
         evidence.charge(id);

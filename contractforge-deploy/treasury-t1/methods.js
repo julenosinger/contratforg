@@ -12,4 +12,11 @@ export const methods={
  'withdrawCirBTC(uint256)':1,'disburse(bytes32,uint256,bool)':3,'setRoute(uint32,bool)':2,'schedule(bytes32)':1,
  'updateRisk(address,uint256[10])':11,'updateGlobal(uint256,uint256)':2,'correctBinding(bytes32,bytes32,bytes32)':3,'closeAsset(address)':1,'unlockLiquidity(address,uint256,bytes32)':3
 };
-export const allowed=k=>Object.keys(methods).some(sig=>ethers.utils.id(sig).slice(0,10)===k.toLowerCase());
+// Only the administrative selectors that differ with the amount representation change.
+const wideMethods={...methods};
+delete wideMethods['configureRoute(uint32,address,uint32,uint128,uint8,bool)'];
+delete wideMethods['addAsset(address,uint8,uint128,bytes32)'];
+wideMethods['configureRoute(uint32,address,uint32,uint256,uint8,bool)']=6;
+wideMethods['addAsset(address,uint8,bytes32)']=3;
+export const controlMethods=wide=>wide?wideMethods:methods;
+export const allowed=(k,wide=false)=>Object.keys(controlMethods(wide)).some(sig=>ethers.utils.id(sig).slice(0,10)===k.toLowerCase());

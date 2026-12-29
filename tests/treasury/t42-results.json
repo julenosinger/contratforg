@@ -1,0 +1,3029 @@
+{
+  "base": "61c19f89de2a2bbb52e8f63182a473c7d93ff8ba",
+  "baseline": {
+    "node": {
+      "ai-catalog-pricing.mjs": 0,
+      "ai-proxy.mjs": 0,
+      "ai-agent-tools.mjs": 0,
+      "ai-agent-intent.mjs": 0,
+      "flags.mjs": 0,
+      "maturity.mjs": 0,
+      "auth-wallet.mjs": 0,
+      "auth-hardening.mjs": 0,
+      "agent-exec.mjs": 0,
+      "golden.mjs": 0,
+      "ai-chat-ui.mjs": 0,
+      "ai-workspace-ui.mjs": 0,
+      "ai-chat-startup.mjs": 0,
+      "multichain.mjs": 0,
+      "ui.mjs": 1,
+      "deploy-mode-ui.mjs": 0,
+      "swap-builder-ui.mjs": 0,
+      "builder-core.mjs": 0,
+      "treasury-builder-ui.mjs": 0,
+      "vault-builder-ui.mjs": 0,
+      "creation-tabs-audit.mjs": 0,
+      "multisend-builder-ui.mjs": 0,
+      "crosschain-builder-ui.mjs": 0,
+      "history-ui.mjs": 0,
+      "deploy-overview-ui.mjs": 0,
+      "wizard-builder-ui.mjs": 0,
+      "verify-ui.mjs": 0,
+      "share-ui.mjs": 0,
+      "theme-toggle-ui.mjs": 0,
+      "header-home-ui.mjs": 0,
+      "mainnet-default-network.mjs": 0,
+      "genlayer-networks.mjs": 0,
+      "sidebar-ui.mjs": 0,
+      "tests-tab-ui.mjs": 0,
+      "overview-views-snapshot.mjs": 0,
+      "auditor-tab-ui.mjs": 0,
+      "analysis-tabs-audit.mjs": 0,
+      "simple-builder-ui.mjs": 0,
+      "gas-tab-ui.mjs": 0,
+      "playground-tab-ui.mjs": 0,
+      "innerhtml-lint.mjs": 0,
+      "csp.mjs": 0,
+      "xss.mjs": 0,
+      "playground.mjs": 0,
+      "analytics-tab-ui.mjs": 0,
+      "vendor.mjs": 0,
+      "solc-loader.mjs": 0,
+      "compile-generators.mjs": 0,
+      "contract-resolution.mjs": 0,
+      "deploy-integrity.mjs": 0,
+      "compile-foundry-tests.mjs": 0,
+      "deploy-concurrency.mjs": 0,
+      "deploy-batch.mjs": 0,
+      "lab-tab-ui.mjs": 0,
+      "deploy-final.mjs": 0,
+      "native-solc-oracle.mjs": 0,
+      "headers.mjs": 0,
+      "vault-decimals.mjs": 0,
+      "docs-links.mjs": 0,
+      "run-all-coverage.mjs": 0,
+      "zip.mjs": 0,
+      "lab.mjs": 0,
+      "native-solc-bytecode.mjs": 0,
+      "reproducible-bytecode.mjs": 0
+    },
+    "browser": {
+      "auditor-tab-browser.mjs": 0,
+      "analytics-tab-browser.mjs": 0,
+      "ai-chat-browser.mjs": 0,
+      "crosschain-builder-browser.mjs": 0,
+      "csp-browser.mjs": 0,
+      "deploy-overview-browser.mjs": 0,
+      "gas-tab-browser.mjs": 0,
+      "deploy-mode-browser.mjs": 0,
+      "header-home-browser.mjs": 0,
+      "creation-browser.mjs": 1,
+      "multisend-builder-browser.mjs": 0,
+      "lab-tab-browser.mjs": 0,
+      "playground-tab-browser.mjs": 0,
+      "history-browser.mjs": 0,
+      "share-browser.mjs": 0,
+      "swap-builder-browser.mjs": 0,
+      "simple-builder-browser.mjs": 0,
+      "tests-tab-browser.mjs": 0,
+      "treasury-builder-browser.mjs": 0,
+      "theme-toggle-browser.mjs": 0,
+      "vault-builder-browser.mjs": 0,
+      "verify-browser.mjs": 0,
+      "wizard-builder-browser.mjs": 0,
+      "sidebar-browser.mjs": 1,
+      "treasury-t1-browser.mjs": 0,
+      "header-layout-stability.mjs": 0,
+      "network-selector-stability.mjs": 0,
+      "cloudflare-routing-recovery.mjs": 0,
+      "app-routing-stability.mjs": 0,
+      "light-contrast-browser.mjs": 0
+    },
+    "tasks": {
+      "forge": 0,
+      "tf": 0,
+      "swap": 0,
+      "compile": 0,
+      "fork": 0,
+      "size": 0,
+      "adapter": 0,
+      "history": 0,
+      "studio": 0,
+      "finality": 0,
+      "routes": 0,
+      "expand": 0,
+      "expand30": 0,
+      "x5042": 0,
+      "x5042002": 0,
+      "tn": 0
+    },
+    "retries": {
+      "ui.mjs": {
+        "initial": 1,
+        "retry": 0,
+        "output": [
+          "388 passed, 0 failed"
+        ]
+      },
+      "creation-browser.mjs": {
+        "initial": 1,
+        "retry": 0,
+        "output": [
+          "",
+          "WHYPE / USDC ",
+          "PASS signature-free Wizard recovery and return to configuration replay"
+        ]
+      },
+      "sidebar-browser.mjs": {
+        "initial": 1,
+        "retry": 0,
+        "output": [
+          "327 passed, 0 failed"
+        ]
+      }
+    },
+    "forge": [
+      "npm notice To update run: npm install -g npm@12.2.3",
+      "npm notice"
+    ],
+    "swap": [
+      "",
+      "Ran 37 test suites in 66.31s (326.30s CPU time): 376 tests passed, 0 failed, 0 skipped (376 total tests)"
+    ],
+    "golden.mjs": [
+      "72 outputs identical to golden"
+    ],
+    "native-solc-bytecode.mjs": [
+      "70 passed, 0 failed",
+      "(bytecode-identical contracts: 144, metadata-differing: 0)"
+    ],
+    "reproducible-bytecode.mjs": [
+      "70 passed, 0 failed"
+    ],
+    "studio": [
+      "PASS direct route contract-registry",
+      "PASS workspace Chromium"
+    ],
+    "finality": [
+      "PASS 23 network policies \u00b7 delayed, unavailable and conflicting heads (synthetic)",
+      "PASS interrupted create, incomplete and inconsistent RPC, restart, safe, reorg, finality and no resend",
+      "PASS restored registry skips AMM and reviews only missing mandate"
+    ],
+    "treasury-t1-browser.mjs": [
+      "ElligenttTreasury Generated \u00b7 Experimental \u00b7 Not audited",
+      "Compiled \u00b7 0.8.24 \u00b7 67 ABI entries",
+      "ElligenttTreasury Generated \u00b7 Experimental \u00b7 Not audited",
+      "Compiled \u00b7 0.8.24 \u00b7 67 ABI entries",
+      "ElligenttTreasuryVaultV2 Generated \u00b7 Experimental \u00b7 Not audited",
+      "Compiled \u00b7 0.8.24 \u00b7 132 ABI entries",
+      "PASS local governance and linked vault in Test Lab",
+      "PASS Workspace selects the Vault ahead of TreasuryEvidence",
+      "PASS artifact binding, stale publication, theme, network, archive and mode",
+      "PASS builders, export, constructor, mobile, guide, Basic allowlist"
+    ],
+    "history": [
+      "PASS historical transmitter only. No hook for this Vault."
+    ],
+    "fork": [
+      "ElligenttTreasury 21881 runtime bytes 12924714 estimated creation gas on local Anvil",
+      "ElligenttTreasuryVaultV2 23858 runtime bytes 11998516 estimated creation gas on local Anvil"
+    ],
+    "tn": [
+      "ElligenttTreasury 21875 runtime bytes 12492964 estimated creation gas on local Anvil",
+      "ElligenttTreasuryVaultV2 23858 runtime bytes 12001410 estimated creation gas on local Anvil"
+    ],
+    "x5042": [
+      "ElligenttTreasury 21875 runtime bytes 12427138 estimated creation gas on local Anvil",
+      "ElligenttTreasuryVaultV2 23858 runtime bytes 14193527 estimated creation gas on local Anvil"
+    ],
+    "x5042002": [
+      "ElligenttTreasury 21875 runtime bytes 12492952 estimated creation gas on local Anvil",
+      "ElligenttTreasuryVaultV2 23858 runtime bytes 14196397 estimated creation gas on local Anvil"
+    ],
+    "compile": [
+      "ElligenttTreasury 5042 40826 21875",
+      "ElligenttTreasury 5042 40908 21881",
+      "Rolling 5042 41018 22067",
+      "ElligenttTreasuryVaultV2 5042 47389 23858",
+      "43 compatible signatures",
+      "ElligenttTreasuryVaultV2 5042002 47391 23858",
+      "43 compatible signatures",
+      "ElligenttTreasury 1 26255 21665",
+      "ElligenttTreasuryVaultV2 5042 40669 22079",
+      "43 compatible signatures",
+      "ElligenttTreasuryVaultV2 1 40161 21527",
+      "ElligenttTreasuryVaultV2 5042 39893 21585",
+      "ElligenttTreasuryVaultV2 5042 46459 23470",
+      "ElligenttTreasuryVaultV2 5042 40020 21665",
+      "ElligenttTreasuryVaultV2 5042 40352 21779",
+      "ElligenttTreasuryVaultV2 5042 46918 23664",
+      "ElligenttTreasuryVaultV2 5042 40032 21665",
+      "ElligenttTreasuryVaultV2 5042 40364 21779",
+      "ElligenttTreasuryVaultV2 5042 46930 23664",
+      "ElligenttTreasuryVaultV2 5042 40491 21859",
+      "ElligenttTreasuryVaultV2 5042 40823 21973",
+      "43 compatible signatures",
+      "ElligenttTreasuryVaultV2 5042 47389 23858",
+      "43 compatible signatures",
+      "ElligenttTreasuryVaultV2 5042002 39895 21585",
+      "ElligenttTreasuryVaultV2 5042002 46461 23470",
+      "ElligenttTreasuryVaultV2 5042002 40022 21665",
+      "ElligenttTreasuryVaultV2 5042002 40354 21779",
+      "ElligenttTreasuryVaultV2 5042002 46920 23664",
+      "ElligenttTreasuryVaultV2 5042002 40034 21665",
+      "ElligenttTreasuryVaultV2 5042002 40366 21779",
+      "ElligenttTreasuryVaultV2 5042002 46932 23664",
+      "ElligenttTreasuryVaultV2 5042002 40493 21859",
+      "ElligenttTreasuryVaultV2 5042002 40825 21973",
+      "43 compatible signatures",
+      "ElligenttTreasuryVaultV2 5042002 47391 23858",
+      "43 compatible signatures",
+      "ElligenttTreasuryVaultV2 5042 47389 23858",
+      "43 compatible signatures",
+      "ElligenttTreasuryVaultV2 5042 47389 23858",
+      "43 compatible signatures",
+      "Reproducible creation hash 5042 0xe2b39bd1ee4292ff077a6977ebcbf18d61d6a18fb3fbd2eb27d6629338ddd638",
+      "ElligenttTreasuryVaultV2 5042002 47391 23858",
+      "43 compatible signatures",
+      "ElligenttTreasuryVaultV2 5042002 47391 23858",
+      "43 compatible signatures",
+      "Reproducible creation hash 5042002 0xe2bafdf1f6b1b9101455e8a186ed28d243519cfb755dbf8aa76c6419da4b6a2d"
+    ],
+    "size": [
+      "{",
+      "  chain: 5042,",
+      "  n: 3,",
+      "  routes: 1,",
+      "  init: 47423,",
+      "  runtime: 23858,",
+      "  withinLimits: true",
+      "}",
+      "{",
+      "  chain: 5042,",
+      "  n: 3,",
+      "  routes: 6,",
+      "  init: 47421,",
+      "  runtime: 23858,",
+      "  withinLimits: true",
+      "}",
+      "{",
+      "  chain: 5042,",
+      "  n: 3,",
+      "  routes: 24,",
+      "  init: 47430,",
+      "  runtime: 23858,",
+      "  withinLimits: true",
+      "}",
+      "{",
+      "  chain: 5042,",
+      "  n: 8,",
+      "  routes: 1,",
+      "  init: 48758,",
+      "  runtime: 23858,",
+      "  withinLimits: true",
+      "}",
+      "{",
+      "  chain: 5042,",
+      "  n: 8,",
+      "  routes: 6,",
+      "  init: 48756,",
+      "  runtime: 23858,",
+      "  withinLimits: true",
+      "}",
+      "{",
+      "  chain: 5042,",
+      "  n: 8,",
+      "  routes: 24,",
+      "  init: 48765,",
+      "  runtime: 23858,",
+      "  withinLimits: true",
+      "}",
+      "{",
+      "  chain: 5042002,",
+      "  n: 3,",
+      "  routes: 1,",
+      "  init: 47425,",
+      "  runtime: 23858,",
+      "  withinLimits: true",
+      "}",
+      "{",
+      "  chain: 5042002,",
+      "  n: 3,",
+      "  routes: 6,",
+      "  init: 47423,",
+      "  runtime: 23858,",
+      "  withinLimits: true",
+      "}",
+      "{",
+      "  chain: 5042002,",
+      "  n: 3,",
+      "  routes: 24,",
+      "  init: 47432,",
+      "  runtime: 23858,",
+      "  withinLimits: true",
+      "}",
+      "{",
+      "  chain: 5042002,",
+      "  n: 8,",
+      "  routes: 1,",
+      "  init: 48760,",
+      "  runtime: 23858,",
+      "  withinLimits: true",
+      "}",
+      "{",
+      "  chain: 5042002,",
+      "  n: 8,",
+      "  routes: 6,",
+      "  init: 48758,",
+      "  runtime: 23858,",
+      "  withinLimits: true",
+      "}",
+      "{",
+      "  chain: 5042002,",
+      "  n: 8,",
+      "  routes: 24,",
+      "  init: 48767,",
+      "  runtime: 23858,",
+      "  withinLimits: true",
+      "}"
+    ],
+    "expand": [
+      "5042 ElligenttTreasury 40826 21875",
+      "5042 TreasuryRouteRegistry 16890 13182",
+      "5042 ElligenttTreasuryVaultV2 47750 23858",
+      "5042 TreasuryEvidence 19076 17838",
+      "5042002 ElligenttTreasury 40709 21875",
+      "5042002 TreasuryRouteRegistry 16772 13187",
+      "5042002 ElligenttTreasuryVaultV2 47752 23858",
+      "5042002 TreasuryEvidence 19077 17839"
+    ],
+    "expand30": [
+      "5042 ElligenttTreasury 40677 21865",
+      "5042 TreasuryRouteRegistry 16825 13172",
+      "5042 ElligenttTreasuryVaultV2 47638 23870",
+      "5042 TreasuryEvidence 19135 17920",
+      "5042002 ElligenttTreasury 40558 21865",
+      "5042002 TreasuryRouteRegistry 16705 13177",
+      "5042002 ElligenttTreasuryVaultV2 47640 23870",
+      "5042002 TreasuryEvidence 19136 17921"
+    ],
+    "tf": [
+      "Compiling 8 files with Solc 0.8.24",
+      "Solc 0.8.24 finished in 77.64s",
+      "Compiler run successful!",
+      "2026-12-29T19:20:43.311277Z  WARN evm::traces: failed to read cache file path=\"/home/agent/.foundry/cache/signatures\" err=Read { source: Os { code: 2, kind: NotFound, message: \"No such file or directory\" }, path: \"/home/agent/.foundry/cache/signatures\" }",
+      "",
+      "Ran 1 test for T1.t.sol:NativeTest",
+      "[PASS] testNativeReentryAndRollback() (gas: 8552494)",
+      "Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 16.41ms (11.94ms CPU time)",
+      "",
+      "Ran 1 test for T1.t.sol:FundedTest",
+      "[PASS] testExactPullAndZeroFee() (gas: 10682544)",
+      "Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 108.56ms (48.95ms CPU time)",
+      "",
+      "Ran 53 tests for T1.t.sol:T1",
+      "[PASS] invariantSolvency() (runs: 128, calls: 8192, reverts: 0)",
+      "",
+      "\u256d----------+----------+-------+---------+----------\u256e",
+      "| Contract | Selector | Calls | Reverts | Discards |",
+      "+==================================================+",
+      "| Flow     | complete | 4113  | 0       | 0        |",
+      "|----------+----------+-------+---------+----------|",
+      "| Flow     | reserve  | 4079  | 0       | 0        |",
+      "\u2570----------+----------+-------+---------+----------\u256f",
+      "",
+      "[PASS] testAdmitChecksEnvironmentAndNativeIds() (gas: 130239)",
+      "[PASS] testAdmitNewNetworkByMultisig() (gas: 5820182)",
+      "[PASS] testAllConfiguredDomainsOutOfOrder() (gas: 8245190)",
+      "[PASS] testAllMessageFieldsAndExpiry() (gas: 2698202)",
+      "[PASS] testArcFundingDustAndRealConstructor() (gas: 31093219)",
+      "[PASS] testAssetsLimitsHistoryAndUnknownRecovery() (gas: 4765527)",
+      "[PASS] testBatchBoundAndEmergency() (gas: 2164013)",
+      "[PASS] testBatchCreditRequiresFreshBalance() (gas: 1595451)",
+      "[PASS] testCCTPxCallbackMock() (gas: 2730989)",
+      "[PASS] testCctpAndAccounting() (gas: 3522417)",
+      "[PASS] testCodePinValueAndSelector() (gas: 6996282)",
+      "[PASS] testCommitments() (gas: 1550343)",
+      "[PASS] testCorrectionRetiresNonceAndRequiresDelay() (gas: 1707508)",
+      "[PASS] testDailyLimitAndAtomicFailure() (gas: 2923873)",
+      "[PASS] testDeficitAndDonation() (gas: 89453)",
+      "[PASS] testDigestReplayEpochAndDestination() (gas: 12352033)",
+      "[PASS] testDirectDonationAndGovernedReconciliation() (gas: 130574)",
+      "[PASS] testEightVerifiersDoNotRequireEightSignatures() (gas: 1730235)",
+      "[PASS] testExcessAndMaliciousDependencies() (gas: 2042209)",
+      "[PASS] testExternalControlAndRetry() (gas: 8192804)",
+      "[PASS] testFastOnlyByOptIn() (gas: 2448660)",
+      "[PASS] testFeeLifecycle() (gas: 582796)",
+      "[PASS] testFundingRoundTripAndAllowance() (gas: 15220613)",
+      "[PASS] testFuzzConcurrent(uint32,uint32) (runs: 512, \u03bc: 2386413, ~: 2434160)",
+      "[PASS] testFuzzFreshBatchAndDonation(uint128,uint128) (runs: 512, \u03bc: 374175, ~: 374179)",
+      "[PASS] testGovernedRouteAndEnvironment() (gas: 3586683)",
+      "[PASS] testGovernedScopeAndOperatorRevocation() (gas: 15248768)",
+      "[PASS] testGuardianAndEpoch() (gas: 731470)",
+      "[PASS] testIncidentPersistsAndGuardianRevocationCannotBeVetoed() (gas: 7203354)",
+      "[PASS] testIsolatedRecoveryAndRestart() (gas: 1882837)",
+      "[PASS] testMetadataIsNotExecutableAndRealDelegatecallStillBlocked() (gas: 685726)",
+      "[PASS] testMigrateGovernanceWithUnsettledOrder() (gas: 37820688)",
+      "[PASS] testNoCodeAndRoles() (gas: 17919932)",
+      "[PASS] testPairRequiresServiceIdentity() (gas: 336949)",
+      "[PASS] testPartialRequiresFundedRecovery() (gas: 2405970)",
+      "[PASS] testPostDeploymentAssetRiskAndPrecision() (gas: 708040)",
+      "[PASS] testPublicBaseMessageRejected() (gas: 1474509)",
+      "[PASS] testQuorumRevokeCancelAndExpiry() (gas: 509806)",
+      "[PASS] testRestoreWithoutMintAndLateCircle() (gas: 1847435)",
+      "[PASS] testRetirementPreservesIsolation() (gas: 1995626)",
+      "[PASS] testRevisionsShareExposureAndNonces() (gas: 4288260)",
+      "[PASS] testRollingMidnight() (gas: 13359946)",
+      "[PASS] testRollingVaultAndStructuralHeadroom() (gas: 9647967)",
+      "[PASS] testRotationAndThresholdInvalidate() (gas: 1182805)",
+      "[PASS] testSignedNonceCannotBeReassigned() (gas: 1494240)",
+      "[PASS] testStaleAndFakeAdministrativeSuccess() (gas: 8041851)",
+      "[PASS] testStaticTupleEncoding() (gas: 1417063)",
+      "[PASS] testStopDomainsHoldAndRelease() (gas: 1727226)",
+      "[PASS] testStructuralFeeAndServiceCollision() (gas: 1861166)",
+      "[PASS] testTimelockRiskCloseAndGlobal() (gas: 1126011)",
+      "[PASS] testTokenBehaviorAndFees() (gas: 619160)",
+      "[PASS] testVerifierQuorumRotationAndPaidRecovery() (gas: 2668983)",
+      "Suite result: ok. 53 passed; 0 failed; 0 skipped; finished in 58.03s (75.67s CPU time)",
+      "",
+      "Ran 3 test suites in 58.04s (58.15s CPU time): 55 tests passed, 0 failed, 0 skipped (55 total tests)"
+    ],
+    "adapter": [
+      "PASS offline relay plan, domain binding, quorum and receipt correlation",
+      "PASS cross-module reservation key, fee bounds, integer precision and duplicate backend checks"
+    ],
+    "sidebarInitial": [
+      "FAIL desktop-1920: Space collapses it and the label says Expand sidebar ",
+      "FAIL desktop-1440: Space collapses it and the label says Expand sidebar ",
+      "FAIL desktop-1280: Space collapses it and the label says Expand sidebar ",
+      "FAIL tablet-768 dark: Escape closes it, frees the page and returns focus to the menu button ",
+      "FAIL tablet-768 light: open: a modal drawer with a backdrop, an inert page and no background scroll {\"vis\":\"visible\",\"left\":-2.701258659362793,\"w\":300,\"maxw\":300,\"bd\":\"visible\",\"inert\":true,\"lock\":\"hidden\",\"role\":\"dialog\",\"modal\":\"true\",\"exp\":\"true\",\"label\":\"Close\",\"focusIn\":true,\"focusCur\":\"simple\"}",
+      "FAIL mobile-390 dark: Escape closes it, frees the page and returns focus to the menu button ",
+      "",
+      "321 passed, 6 failed"
+    ]
+  },
+  "post": {
+    "node": {
+      "ai-catalog-pricing.mjs": 0,
+      "ai-proxy.mjs": 0,
+      "ai-agent-tools.mjs": 0,
+      "ai-agent-intent.mjs": 0,
+      "flags.mjs": 0,
+      "maturity.mjs": 0,
+      "auth-wallet.mjs": 0,
+      "auth-hardening.mjs": 0,
+      "agent-exec.mjs": 0,
+      "golden.mjs": 0,
+      "ai-chat-ui.mjs": 0,
+      "ai-workspace-ui.mjs": 0,
+      "ai-chat-startup.mjs": 0,
+      "multichain.mjs": 0,
+      "deploy-mode-ui.mjs": 0,
+      "ui.mjs": 0,
+      "swap-builder-ui.mjs": 0,
+      "builder-core.mjs": 0,
+      "treasury-builder-ui.mjs": 0,
+      "vault-builder-ui.mjs": 0,
+      "creation-tabs-audit.mjs": 0,
+      "multisend-builder-ui.mjs": 0,
+      "crosschain-builder-ui.mjs": 0,
+      "deploy-overview-ui.mjs": 0,
+      "history-ui.mjs": 0,
+      "wizard-builder-ui.mjs": 0,
+      "verify-ui.mjs": 0,
+      "share-ui.mjs": 0,
+      "theme-toggle-ui.mjs": 0,
+      "mainnet-default-network.mjs": 0,
+      "genlayer-networks.mjs": 0,
+      "sidebar-ui.mjs": 0,
+      "header-home-ui.mjs": 0,
+      "tests-tab-ui.mjs": 0,
+      "overview-views-snapshot.mjs": 0,
+      "auditor-tab-ui.mjs": 0,
+      "simple-builder-ui.mjs": 0,
+      "analysis-tabs-audit.mjs": 0,
+      "playground-tab-ui.mjs": 0,
+      "gas-tab-ui.mjs": 0,
+      "innerhtml-lint.mjs": 0,
+      "compile-generators.mjs": 0,
+      "csp.mjs": 0,
+      "xss.mjs": 0,
+      "solc-loader.mjs": 0,
+      "analytics-tab-ui.mjs": 0,
+      "vendor.mjs": 0,
+      "playground.mjs": 0,
+      "contract-resolution.mjs": 0,
+      "deploy-integrity.mjs": 0,
+      "compile-foundry-tests.mjs": 0,
+      "deploy-concurrency.mjs": 0,
+      "deploy-batch.mjs": 0,
+      "deploy-final.mjs": 0,
+      "lab-tab-ui.mjs": 0,
+      "vault-decimals.mjs": 0,
+      "headers.mjs": 0,
+      "native-solc-oracle.mjs": 0,
+      "docs-links.mjs": 0,
+      "run-all-coverage.mjs": 0,
+      "zip.mjs": 0,
+      "lab.mjs": 0,
+      "native-solc-bytecode.mjs": 0,
+      "reproducible-bytecode.mjs": 0
+    },
+    "browser": {
+      "analytics-tab-browser.mjs": 0,
+      "auditor-tab-browser.mjs": 0,
+      "ai-chat-browser.mjs": 0,
+      "crosschain-builder-browser.mjs": 0,
+      "csp-browser.mjs": 0,
+      "deploy-overview-browser.mjs": 0,
+      "deploy-mode-browser.mjs": 1,
+      "gas-tab-browser.mjs": 0,
+      "header-home-browser.mjs": 0,
+      "creation-browser.mjs": 1,
+      "multisend-builder-browser.mjs": 0,
+      "lab-tab-browser.mjs": 0,
+      "playground-tab-browser.mjs": 0,
+      "share-browser.mjs": 0,
+      "history-browser.mjs": 0,
+      "swap-builder-browser.mjs": 0,
+      "simple-builder-browser.mjs": 0,
+      "tests-tab-browser.mjs": 0,
+      "treasury-builder-browser.mjs": 0,
+      "theme-toggle-browser.mjs": 0,
+      "vault-builder-browser.mjs": 0,
+      "verify-browser.mjs": 0,
+      "wizard-builder-browser.mjs": 0,
+      "sidebar-browser.mjs": 1,
+      "treasury-t1-browser.mjs": 0,
+      "header-layout-stability.mjs": 0,
+      "network-selector-stability.mjs": 0,
+      "cloudflare-routing-recovery.mjs": 0,
+      "app-routing-stability.mjs": 0,
+      "light-contrast-browser.mjs": 0
+    },
+    "tasks": {
+      "forge": 0,
+      "tf": 0,
+      "swap": 0,
+      "compile": 0,
+      "fork": 0,
+      "size": 0,
+      "adapter": 0,
+      "history": 0,
+      "studio": 0,
+      "finality": 0,
+      "routes": 0,
+      "expand": 0,
+      "expand30": 0,
+      "x5042": 0,
+      "x5042002": 0,
+      "tn": 0
+    },
+    "retries": {
+      "deploy-mode-browser.mjs": {
+        "initial": 1,
+        "retry": 0,
+        "output": [
+          "88 passed, 0 failed"
+        ]
+      },
+      "creation-browser.mjs": {
+        "initial": 1,
+        "retry": 0,
+        "output": [
+          "",
+          "WHYPE / USDC ",
+          "PASS signature-free Wizard recovery and return to configuration replay"
+        ]
+      },
+      "sidebar-browser.mjs": {
+        "initial": 1,
+        "retry": 0,
+        "output": [
+          "327 passed, 0 failed"
+        ]
+      }
+    },
+    "forge": [
+      "",
+      "Ran 37 test suites in 65.58s (330.05s CPU time): 376 tests passed, 0 failed, 0 skipped (376 total tests)"
+    ],
+    "swap": [
+      "",
+      "Ran 37 test suites in 62.82s (341.18s CPU time): 376 tests passed, 0 failed, 0 skipped (376 total tests)"
+    ],
+    "golden.mjs": [
+      "72 outputs identical to golden"
+    ],
+    "native-solc-bytecode.mjs": [
+      "70 passed, 0 failed",
+      "(bytecode-identical contracts: 144, metadata-differing: 0)"
+    ],
+    "reproducible-bytecode.mjs": [
+      "70 passed, 0 failed"
+    ],
+    "studio": [
+      "PASS direct route contract-registry",
+      "PASS workspace Chromium"
+    ],
+    "finality": [
+      "PASS 23 network policies \u00b7 delayed, unavailable and conflicting heads (synthetic)",
+      "PASS interrupted create, incomplete and inconsistent RPC, restart, safe, reorg, finality and no resend",
+      "PASS restored registry skips AMM and reviews only missing mandate"
+    ],
+    "treasury-t1-browser.mjs": [
+      "ElligenttTreasury Generated \u00b7 Experimental \u00b7 Not audited",
+      "Compiled \u00b7 0.8.24 \u00b7 67 ABI entries",
+      "ElligenttTreasury Generated \u00b7 Experimental \u00b7 Not audited",
+      "Compiled \u00b7 0.8.24 \u00b7 67 ABI entries",
+      "ElligenttTreasuryVaultV2 Generated \u00b7 Experimental \u00b7 Not audited",
+      "Compiled \u00b7 0.8.24 \u00b7 132 ABI entries",
+      "PASS local governance and linked vault in Test Lab",
+      "PASS Workspace selects the Vault ahead of TreasuryEvidence",
+      "PASS artifact binding, stale publication, theme, network, archive and mode",
+      "PASS builders, export, constructor, mobile, guide, Basic allowlist"
+    ],
+    "history": [
+      "PASS historical transmitter only. No hook for this Vault."
+    ],
+    "fork": [
+      "ElligenttTreasury 21881 runtime bytes 12924714 estimated creation gas on local Anvil",
+      "ElligenttTreasuryVaultV2 23858 runtime bytes 11998528 estimated creation gas on local Anvil"
+    ],
+    "tn": [
+      "ElligenttTreasury 21875 runtime bytes 12492964 estimated creation gas on local Anvil",
+      "ElligenttTreasuryVaultV2 23858 runtime bytes 12001398 estimated creation gas on local Anvil"
+    ],
+    "x5042": [
+      "ElligenttTreasury 21875 runtime bytes 12427138 estimated creation gas on local Anvil",
+      "ElligenttTreasuryVaultV2 23858 runtime bytes 14193515 estimated creation gas on local Anvil"
+    ],
+    "x5042002": [
+      "ElligenttTreasury 21875 runtime bytes 12492964 estimated creation gas on local Anvil",
+      "ElligenttTreasuryVaultV2 23858 runtime bytes 14196409 estimated creation gas on local Anvil"
+    ],
+    "compile": [
+      "ElligenttTreasury 5042 40826 21875",
+      "ElligenttTreasury 5042 40908 21881",
+      "Rolling 5042 41018 22067",
+      "ElligenttTreasuryVaultV2 5042 47389 23858",
+      "43 compatible signatures",
+      "ElligenttTreasuryVaultV2 5042002 47391 23858",
+      "43 compatible signatures",
+      "ElligenttTreasury 1 26255 21665",
+      "ElligenttTreasuryVaultV2 5042 40669 22079",
+      "43 compatible signatures",
+      "ElligenttTreasuryVaultV2 1 40161 21527",
+      "ElligenttTreasuryVaultV2 5042 39893 21585",
+      "ElligenttTreasuryVaultV2 5042 46459 23470",
+      "ElligenttTreasuryVaultV2 5042 40020 21665",
+      "ElligenttTreasuryVaultV2 5042 40352 21779",
+      "ElligenttTreasuryVaultV2 5042 46918 23664",
+      "ElligenttTreasuryVaultV2 5042 40032 21665",
+      "ElligenttTreasuryVaultV2 5042 40364 21779",
+      "ElligenttTreasuryVaultV2 5042 46930 23664",
+      "ElligenttTreasuryVaultV2 5042 40491 21859",
+      "ElligenttTreasuryVaultV2 5042 40823 21973",
+      "43 compatible signatures",
+      "ElligenttTreasuryVaultV2 5042 47389 23858",
+      "43 compatible signatures",
+      "ElligenttTreasuryVaultV2 5042002 39895 21585",
+      "ElligenttTreasuryVaultV2 5042002 46461 23470",
+      "ElligenttTreasuryVaultV2 5042002 40022 21665",
+      "ElligenttTreasuryVaultV2 5042002 40354 21779",
+      "ElligenttTreasuryVaultV2 5042002 46920 23664",
+      "ElligenttTreasuryVaultV2 5042002 40034 21665",
+      "ElligenttTreasuryVaultV2 5042002 40366 21779",
+      "ElligenttTreasuryVaultV2 5042002 46932 23664",
+      "ElligenttTreasuryVaultV2 5042002 40493 21859",
+      "ElligenttTreasuryVaultV2 5042002 40825 21973",
+      "43 compatible signatures",
+      "ElligenttTreasuryVaultV2 5042002 47391 23858",
+      "43 compatible signatures",
+      "ElligenttTreasuryVaultV2 5042 47389 23858",
+      "43 compatible signatures",
+      "ElligenttTreasuryVaultV2 5042 47389 23858",
+      "43 compatible signatures",
+      "Reproducible creation hash 5042 0xe2b39bd1ee4292ff077a6977ebcbf18d61d6a18fb3fbd2eb27d6629338ddd638",
+      "ElligenttTreasuryVaultV2 5042002 47391 23858",
+      "43 compatible signatures",
+      "ElligenttTreasuryVaultV2 5042002 47391 23858",
+      "43 compatible signatures",
+      "Reproducible creation hash 5042002 0xe2bafdf1f6b1b9101455e8a186ed28d243519cfb755dbf8aa76c6419da4b6a2d"
+    ],
+    "size": [
+      "{",
+      "  chain: 5042,",
+      "  n: 3,",
+      "  routes: 1,",
+      "  init: 47423,",
+      "  runtime: 23858,",
+      "  withinLimits: true",
+      "}",
+      "{",
+      "  chain: 5042,",
+      "  n: 3,",
+      "  routes: 6,",
+      "  init: 47421,",
+      "  runtime: 23858,",
+      "  withinLimits: true",
+      "}",
+      "{",
+      "  chain: 5042,",
+      "  n: 3,",
+      "  routes: 24,",
+      "  init: 47430,",
+      "  runtime: 23858,",
+      "  withinLimits: true",
+      "}",
+      "{",
+      "  chain: 5042,",
+      "  n: 8,",
+      "  routes: 1,",
+      "  init: 48758,",
+      "  runtime: 23858,",
+      "  withinLimits: true",
+      "}",
+      "{",
+      "  chain: 5042,",
+      "  n: 8,",
+      "  routes: 6,",
+      "  init: 48756,",
+      "  runtime: 23858,",
+      "  withinLimits: true",
+      "}",
+      "{",
+      "  chain: 5042,",
+      "  n: 8,",
+      "  routes: 24,",
+      "  init: 48765,",
+      "  runtime: 23858,",
+      "  withinLimits: true",
+      "}",
+      "{",
+      "  chain: 5042002,",
+      "  n: 3,",
+      "  routes: 1,",
+      "  init: 47425,",
+      "  runtime: 23858,",
+      "  withinLimits: true",
+      "}",
+      "{",
+      "  chain: 5042002,",
+      "  n: 3,",
+      "  routes: 6,",
+      "  init: 47423,",
+      "  runtime: 23858,",
+      "  withinLimits: true",
+      "}",
+      "{",
+      "  chain: 5042002,",
+      "  n: 3,",
+      "  routes: 24,",
+      "  init: 47432,",
+      "  runtime: 23858,",
+      "  withinLimits: true",
+      "}",
+      "{",
+      "  chain: 5042002,",
+      "  n: 8,",
+      "  routes: 1,",
+      "  init: 48760,",
+      "  runtime: 23858,",
+      "  withinLimits: true",
+      "}",
+      "{",
+      "  chain: 5042002,",
+      "  n: 8,",
+      "  routes: 6,",
+      "  init: 48758,",
+      "  runtime: 23858,",
+      "  withinLimits: true",
+      "}",
+      "{",
+      "  chain: 5042002,",
+      "  n: 8,",
+      "  routes: 24,",
+      "  init: 48767,",
+      "  runtime: 23858,",
+      "  withinLimits: true",
+      "}"
+    ],
+    "expand": [
+      "5042 ElligenttTreasury 40826 21875",
+      "5042 TreasuryRouteRegistry 16890 13182",
+      "5042 ElligenttTreasuryVaultV2 47750 23858",
+      "5042 TreasuryEvidence 19076 17838",
+      "5042002 ElligenttTreasury 40709 21875",
+      "5042002 TreasuryRouteRegistry 16772 13187",
+      "5042002 ElligenttTreasuryVaultV2 47752 23858",
+      "5042002 TreasuryEvidence 19077 17839"
+    ],
+    "expand30": [
+      "5042 ElligenttTreasury 40677 21865",
+      "5042 TreasuryRouteRegistry 16825 13172",
+      "5042 ElligenttTreasuryVaultV2 47638 23870",
+      "5042 TreasuryEvidence 19135 17920",
+      "5042002 ElligenttTreasury 40558 21865",
+      "5042002 TreasuryRouteRegistry 16705 13177",
+      "5042002 ElligenttTreasuryVaultV2 47640 23870",
+      "5042002 TreasuryEvidence 19136 17921"
+    ],
+    "tf": [
+      "Compiling 11 files with Solc 0.8.24",
+      "Solc 0.8.24 finished in 109.84s",
+      "Compiler run successful!",
+      "",
+      "Ran 1 test for T1.t.sol:FundedTest",
+      "[PASS] testExactPullAndZeroFee() (gas: 10682544)",
+      "Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 21.03ms (20.33ms CPU time)",
+      "",
+      "Ran 1 test for T1.t.sol:NativeTest",
+      "[PASS] testNativeReentryAndRollback() (gas: 8552494)",
+      "Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 32.23ms (31.21ms CPU time)",
+      "",
+      "Ran 12 tests for T42.t.sol:CapacityTests",
+      "[PASS] invariantGovernedCapital() (runs: 128, calls: 8192, reverts: 0)",
+      "",
+      "\u256d----------+----------+-------+---------+----------\u256e",
+      "| Contract | Selector | Calls | Reverts | Discards |",
+      "+==================================================+",
+      "| Ledger   | change   | 2779  | 0       | 0        |",
+      "|----------+----------+-------+---------+----------|",
+      "| Ledger   | supply   | 2672  | 0       | 0        |",
+      "|----------+----------+-------+---------+----------|",
+      "| Ledger   | withdraw | 2741  | 0       | 0        |",
+      "\u2570----------+----------+-------+---------+----------\u256f",
+      "",
+      "[PASS] testArcScaleAndDust() (gas: 18918398)",
+      "[PASS] testConcurrentMulticurrencyAndCCTPx() (gas: 4479987)",
+      "[PASS] testFeeMaxAndImmutableCeiling() (gas: 574387)",
+      "[PASS] testFuzzGrowth(uint256) (runs: 512, \u03bc: 345811, ~: 350645)",
+      "[PASS] testGrowthAndMidnight() (gas: 3205620)",
+      "[PASS] testKnownCancelledCircleReceiptGap() (gas: 1040134)",
+      "[PASS] testKnownClosedAssetSurplusGap() (gas: 2000492)",
+      "[PASS] testMaxScopeRouteAndSettlement() (gas: 3120785)",
+      "[PASS] testNewAssetAndGovernedGrowth() (gas: 14861533)",
+      "[PASS] testNoRetroactivePaymentOrSilentReset() (gas: 1795965)",
+      "[PASS] testRotationAndNetworkGrowth() (gas: 5573692)",
+      "Suite result: ok. 12 passed; 0 failed; 0 skipped; finished in 14.84s (20.38s CPU time)",
+      "",
+      "Ran 53 tests for T1.t.sol:T1",
+      "[PASS] invariantSolvency() (runs: 128, calls: 8192, reverts: 0)",
+      "",
+      "\u256d----------+----------+-------+---------+----------\u256e",
+      "| Contract | Selector | Calls | Reverts | Discards |",
+      "+==================================================+",
+      "| Flow     | complete | 4133  | 0       | 0        |",
+      "|----------+----------+-------+---------+----------|",
+      "| Flow     | reserve  | 4059  | 0       | 0        |",
+      "\u2570----------+----------+-------+---------+----------\u256f",
+      "",
+      "[PASS] testAdmitChecksEnvironmentAndNativeIds() (gas: 130239)",
+      "[PASS] testAdmitNewNetworkByMultisig() (gas: 5820182)",
+      "[PASS] testAllConfiguredDomainsOutOfOrder() (gas: 8245190)",
+      "[PASS] testAllMessageFieldsAndExpiry() (gas: 2698202)",
+      "[PASS] testArcFundingDustAndRealConstructor() (gas: 31093219)",
+      "[PASS] testAssetsLimitsHistoryAndUnknownRecovery() (gas: 4765527)",
+      "[PASS] testBatchBoundAndEmergency() (gas: 2164013)",
+      "[PASS] testBatchCreditRequiresFreshBalance() (gas: 1595451)",
+      "[PASS] testCCTPxCallbackMock() (gas: 2730989)",
+      "[PASS] testCctpAndAccounting() (gas: 3522417)",
+      "[PASS] testCodePinValueAndSelector() (gas: 6996282)",
+      "[PASS] testCommitments() (gas: 1550343)",
+      "[PASS] testCorrectionRetiresNonceAndRequiresDelay() (gas: 1707508)",
+      "[PASS] testDailyLimitAndAtomicFailure() (gas: 2923873)",
+      "[PASS] testDeficitAndDonation() (gas: 89453)",
+      "[PASS] testDigestReplayEpochAndDestination() (gas: 12352033)",
+      "[PASS] testDirectDonationAndGovernedReconciliation() (gas: 130574)",
+      "[PASS] testEightVerifiersDoNotRequireEightSignatures() (gas: 1730235)",
+      "[PASS] testExcessAndMaliciousDependencies() (gas: 2042209)",
+      "[PASS] testExternalControlAndRetry() (gas: 8192804)",
+      "[PASS] testFastOnlyByOptIn() (gas: 2448660)",
+      "[PASS] testFeeLifecycle() (gas: 582796)",
+      "[PASS] testFundingRoundTripAndAllowance() (gas: 15220613)",
+      "[PASS] testFuzzConcurrent(uint32,uint32) (runs: 512, \u03bc: 2386471, ~: 2434160)",
+      "[PASS] testFuzzFreshBatchAndDonation(uint128,uint128) (runs: 512, \u03bc: 374177, ~: 374179)",
+      "[PASS] testGovernedRouteAndEnvironment() (gas: 3586683)",
+      "[PASS] testGovernedScopeAndOperatorRevocation() (gas: 15248768)",
+      "[PASS] testGuardianAndEpoch() (gas: 731470)",
+      "[PASS] testIncidentPersistsAndGuardianRevocationCannotBeVetoed() (gas: 7203354)",
+      "[PASS] testIsolatedRecoveryAndRestart() (gas: 1882837)",
+      "[PASS] testMetadataIsNotExecutableAndRealDelegatecallStillBlocked() (gas: 685726)",
+      "[PASS] testMigrateGovernanceWithUnsettledOrder() (gas: 37820688)",
+      "[PASS] testNoCodeAndRoles() (gas: 17919932)",
+      "[PASS] testPairRequiresServiceIdentity() (gas: 336949)",
+      "[PASS] testPartialRequiresFundedRecovery() (gas: 2405970)",
+      "[PASS] testPostDeploymentAssetRiskAndPrecision() (gas: 708040)",
+      "[PASS] testPublicBaseMessageRejected() (gas: 1474509)",
+      "[PASS] testQuorumRevokeCancelAndExpiry() (gas: 509806)",
+      "[PASS] testRestoreWithoutMintAndLateCircle() (gas: 1847435)",
+      "[PASS] testRetirementPreservesIsolation() (gas: 1995626)",
+      "[PASS] testRevisionsShareExposureAndNonces() (gas: 4288260)",
+      "[PASS] testRollingMidnight() (gas: 13359946)",
+      "[PASS] testRollingVaultAndStructuralHeadroom() (gas: 9647967)",
+      "[PASS] testRotationAndThresholdInvalidate() (gas: 1182805)",
+      "[PASS] testSignedNonceCannotBeReassigned() (gas: 1494240)",
+      "[PASS] testStaleAndFakeAdministrativeSuccess() (gas: 8041851)",
+      "[PASS] testStaticTupleEncoding() (gas: 1417063)",
+      "[PASS] testStopDomainsHoldAndRelease() (gas: 1727226)",
+      "[PASS] testStructuralFeeAndServiceCollision() (gas: 1861166)",
+      "[PASS] testTimelockRiskCloseAndGlobal() (gas: 1126011)",
+      "[PASS] testTokenBehaviorAndFees() (gas: 619160)",
+      "[PASS] testVerifierQuorumRotationAndPaidRecovery() (gas: 2668983)",
+      "Suite result: ok. 53 passed; 0 failed; 0 skipped; finished in 77.70s (96.40s CPU time)",
+      "",
+      "Ran 4 test suites in 77.82s (92.60s CPU time): 67 tests passed, 0 failed, 0 skipped (67 total tests)"
+    ],
+    "adapter": [
+      "PASS offline relay plan, domain binding, quorum and receipt correlation",
+      "PASS cross-module reservation key, fee bounds, integer precision and duplicate backend checks",
+      "PASS full-width integer fee bounds and legacy default"
+    ],
+    "sidebarIntermediate": [
+      "FAIL desktop-1280: Space collapses it and the label says Expand sidebar ",
+      "FAIL desktop-1024: collapsed sidebar is 68px 248",
+      "",
+      "325 passed, 2 failed"
+    ],
+    "sidebarInitial": [
+      "FAIL desktop-1920: Enter on the collapse button expands it ",
+      "FAIL desktop-1920: Space collapses it and the label says Expand sidebar ",
+      "FAIL desktop-1280: Space collapses it and the label says Expand sidebar ",
+      "FAIL mobile-320 light: Escape closes it, frees the page and returns focus to the menu button ",
+      "",
+      "323 passed, 4 failed"
+    ],
+    "deployInitial": [
+      "FAIL desktop: scrolling closes the popover ",
+      "",
+      "87 passed, 1 failed"
+    ]
+  },
+  "reference": [
+    "fixed solc",
+    "ElligenttTreasury 41141 22073",
+    "TreasuryRouteRegistry 16890 13182",
+    "ElligenttTreasuryVaultV2 47032 23858",
+    "TreasuryEvidence 18982 17838",
+    "ElligenttTreasury 22073 runtime bytes 12966752 estimated creation gas on local Anvil",
+    "ElligenttTreasuryVaultV2 23858 runtime bytes 13232837 estimated creation gas on local Anvil",
+    "fixed solc30",
+    "ElligenttTreasury 40984 22059",
+    "TreasuryRouteRegistry 16825 13172",
+    "ElligenttTreasuryVaultV2 46930 23870",
+    "TreasuryEvidence 19041 17920",
+    "ElligenttTreasury 22059 runtime bytes 12960992 estimated creation gas on local Anvil",
+    "ElligenttTreasuryVaultV2 23870 runtime bytes 13251199 estimated creation gas on local Anvil",
+    "wide solc",
+    "ElligenttTreasury 39672 20968",
+    "TreasuryRouteRegistry 16755 13047",
+    "ElligenttTreasuryVaultV2 47128 23965",
+    "TreasuryEvidence 18948 17804",
+    "ElligenttTreasury 20968 runtime bytes 12424777 estimated creation gas on local Anvil",
+    "ElligenttTreasuryVaultV2 23965 runtime bytes 13714371 estimated creation gas on local Anvil",
+    "wide solc30",
+    "ElligenttTreasury 39516 20951",
+    "TreasuryRouteRegistry 16690 13037",
+    "ElligenttTreasuryVaultV2 47026 23977",
+    "TreasuryEvidence 19007 17886",
+    "ElligenttTreasury 20951 runtime bytes 12418340 estimated creation gas on local Anvil",
+    "ElligenttTreasuryVaultV2 23977 runtime bytes 13732834 estimated creation gas on local Anvil"
+  ],
+  "referenceSHA256": {
+    "fixed": {
+      "ElligenttTreasuryVaultV25042C.sol": "d5529bec61249443421992d9af4c8fde348e680d7737388aa197d4c0d94f6d43",
+      "ElligenttTreasury5042.sol": "36d707c2654216826340fdafcc455aaacdacbad05588a2b740fcda59ef30d3cd"
+    },
+    "wide": {
+      "ElligenttTreasuryVaultV25042C.sol": "9bbbaf36d3e7edb06bdb86559b06202900a357b610ab1a106aa65581d7d1bb63",
+      "ElligenttTreasury5042.sol": "14a52eb22362eff4b1f42055cd2d9095e7c6f6f74b8a947593c4ce7e443979ca"
+    }
+  },
+  "slitherFixed": {
+    "A": [
+      {
+        "severity": "High",
+        "check": "reentrancy-balance",
+        "heading": "Reentrancy in ElligenttTreasury._fund(ElligenttTreasury.Proposal) (baselineScans42/A.sol#1215-1240):"
+      },
+      {
+        "severity": "High",
+        "check": "reentrancy-balance",
+        "heading": "Reentrancy in ElligenttTreasury._fund(ElligenttTreasury.Proposal) (baselineScans42/A.sol#1215-1240):"
+      },
+      {
+        "severity": "Medium",
+        "check": "incorrect-equality",
+        "heading": "ElligenttTreasury._fund(ElligenttTreasury.Proposal) (baselineScans42/A.sol#1215-1240) uses a dangerous strict equality:"
+      },
+      {
+        "severity": "Medium",
+        "check": "incorrect-equality",
+        "heading": "ElligenttTreasury.creditDeposits(address,uint256[],bytes32[]) (baselineScans42/A.sol#1147-1168) uses a dangerous strict equality:"
+      },
+      {
+        "severity": "Medium",
+        "check": "incorrect-equality",
+        "heading": "ElligenttTreasury.cancel(uint256) (baselineScans42/A.sol#1359-1363) uses a dangerous strict equality:"
+      },
+      {
+        "severity": "Medium",
+        "check": "incorrect-equality",
+        "heading": "ElligenttTreasury._transfer(address,address,uint256) (baselineScans42/A.sol#1375-1388) uses a dangerous strict equality:"
+      },
+      {
+        "severity": "Medium",
+        "check": "reentrancy-no-eth",
+        "heading": "Reentrancy in ElligenttTreasury.execute(uint256) (baselineScans42/A.sol#1413-1469):"
+      },
+      {
+        "severity": "Medium",
+        "check": "uninitialized-local",
+        "heading": "ElligenttTreasury.creditDeposits(address,uint256[],bytes32[]).total (baselineScans42/A.sol#1150) is a local variable never initialized"
+      },
+      {
+        "severity": "Medium",
+        "check": "unused-return",
+        "heading": "ElligenttTreasury._route(address,bytes4,bool) (baselineScans42/A.sol#1312-1324) ignores return value by ITreasuryTarget(a).controlReceipt() (baselineScans42/A.sol#1318)"
+      },
+      {
+        "severity": "Low",
+        "check": "calls-loop",
+        "heading": "TreasuryRouteRegistry.verifyQuorum(bytes32,bytes) (baselineScans42/A.sol#969-978) has external calls inside a loop: require(bool)(current > previous && current != admin && ISignedOrigin(msg.sender).verifier(current)) (baselineScans42/A.sol#975)"
+      },
+      {
+        "severity": "Low",
+        "check": "calls-loop",
+        "heading": "TreasuryRouteRegistry._resolve(address,TreasuryRouteRegistry.Pair) (baselineScans42/A.sol#793-797) has external calls inside a loop: require(bool)(ICircleTokens(SERVICE).resolveTokenManager(p.tokenId).code.length > 0) (baselineScans42/A.sol#795)"
+      },
+      {
+        "severity": "Low",
+        "check": "calls-loop",
+        "heading": "TreasuryRouteRegistry._resolve(address,TreasuryRouteRegistry.Pair) (baselineScans42/A.sol#793-797) has external calls inside a loop: require(bool)(ICircleTokens(SERVICE).resolveTokenAddress(p.tokenId) == asset) (baselineScans42/A.sol#794)"
+      },
+      {
+        "severity": "Low",
+        "check": "calls-loop",
+        "heading": "TreasuryRouteRegistry._resolve(address,TreasuryRouteRegistry.Pair) (baselineScans42/A.sol#793-797) has external calls inside a loop: require(bool)(ITokenDecimals(asset).decimals() == p.decimals) (baselineScans42/A.sol#796)"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasury.restrict(address,uint128,uint128,uint256,bytes32) (baselineScans42/A.sol#1129-1135) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasury.pending(uint256) (baselineScans42/A.sol#1326-1329) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasury.effective(address) (baselineScans42/A.sol#1120-1128) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasury._charge(address,uint256) (baselineScans42/A.sol#1137-1142) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasury.approve(uint256) (baselineScans42/A.sol#1345-1351) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasury.execute(uint256) (baselineScans42/A.sol#1413-1469) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasury.cancel(uint256) (baselineScans42/A.sol#1359-1363) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasury.revoke(uint256) (baselineScans42/A.sol#1352-1358) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ECDSA.tryRecover(bytes32,bytes) (baselineScans42/A.sol#549-568) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "SafeERC20._callOptionalReturn(IERC20,bytes) (baselineScans42/A.sol#367-385) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ElligenttTreasury.execute(uint256) (baselineScans42/A.sol#1413-1469) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ElligenttTreasury._trailer(bytes,uint256) (baselineScans42/A.sol#1244-1261) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "SafeERC20._callOptionalReturnBool(IERC20,bytes) (baselineScans42/A.sol#395-405) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ElligenttTreasury._checkedCall(ElligenttTreasury.Proposal) (baselineScans42/A.sol#1389-1412) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "cyclomatic-complexity",
+        "heading": "ElligenttTreasury.execute(uint256) (baselineScans42/A.sol#1413-1469) has a high cyclomatic complexity (16)."
+      },
+      {
+        "severity": "Informational",
+        "check": "dead-code",
+        "heading": "ReentrancyGuard._reentrancyGuardEntered() (baselineScans42/A.sol#490-492) is never used and should be removed"
+      },
+      {
+        "severity": "Informational",
+        "check": "low-level-calls",
+        "heading": "Low level call in ElligenttTreasury._transfer(address,address,uint256) (baselineScans42/A.sol#1375-1388):"
+      },
+      {
+        "severity": "Informational",
+        "check": "low-level-calls",
+        "heading": "Low level call in ElligenttTreasury._checkedCall(ElligenttTreasury.Proposal) (baselineScans42/A.sol#1389-1412):"
+      },
+      {
+        "severity": "Informational",
+        "check": "too-many-digits",
+        "heading": "ElligenttTreasury.constructor() (baselineScans42/A.sol#1050-1062) uses literals with too many digits:"
+      },
+      {
+        "severity": "Informational",
+        "check": "too-many-digits",
+        "heading": "ElligenttTreasury._policy(ElligenttTreasury.Proposal) (baselineScans42/A.sol#1169-1206) uses literals with too many digits:"
+      },
+      {
+        "severity": "Informational",
+        "check": "too-many-digits",
+        "heading": "ElligenttTreasury.constructor() (baselineScans42/A.sol#1050-1062) uses literals with too many digits:"
+      },
+      {
+        "severity": "Informational",
+        "check": "too-many-digits",
+        "heading": "ElligenttTreasury.constructor() (baselineScans42/A.sol#1050-1062) uses literals with too many digits:"
+      },
+      {
+        "severity": "Optimization",
+        "check": "immutable-states",
+        "heading": "ElligenttTreasury.directory (baselineScans42/A.sol#1049) should be immutable "
+      }
+    ],
+    "V": [
+      {
+        "severity": "High",
+        "check": "reentrancy-balance",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2.receiveCctp(bytes32,bytes,bytes) (baselineScans42/V.sol#1662-1676):"
+      },
+      {
+        "severity": "Medium",
+        "check": "incorrect-equality",
+        "heading": "ElligenttTreasuryVaultV2.receiveCctp(bytes32,bytes,bytes) (baselineScans42/V.sol#1662-1676) uses a dangerous strict equality:"
+      },
+      {
+        "severity": "Medium",
+        "check": "incorrect-equality",
+        "heading": "ElligenttTreasuryVaultV2._pull(address,uint256) (baselineScans42/V.sol#1414-1422) uses a dangerous strict equality:"
+      },
+      {
+        "severity": "Medium",
+        "check": "incorrect-equality",
+        "heading": "ElligenttTreasuryVaultV2._push(address,address,uint256) (baselineScans42/V.sol#1423-1434) uses a dangerous strict equality:"
+      },
+      {
+        "severity": "Medium",
+        "check": "incorrect-equality",
+        "heading": "ElligenttTreasuryVaultV2._tokenOut(address,address,uint256) (baselineScans42/V.sol#1435-1441) uses a dangerous strict equality:"
+      },
+      {
+        "severity": "Medium",
+        "check": "locked-ether",
+        "heading": "Contract locking ether found:"
+      },
+      {
+        "severity": "Medium",
+        "check": "reentrancy-no-eth",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2._pay(address,uint256,uint256,bytes32,address) (baselineScans42/V.sol#1549-1570):"
+      },
+      {
+        "severity": "Medium",
+        "check": "reentrancy-no-eth",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2.receiveCctp(bytes32,bytes,bytes) (baselineScans42/V.sol#1662-1676):"
+      },
+      {
+        "severity": "Medium",
+        "check": "reentrancy-no-eth",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2.unlockLiquidity(address,uint256,bytes32) (baselineScans42/V.sol#1528-1542):"
+      },
+      {
+        "severity": "Medium",
+        "check": "unused-return",
+        "heading": "TreasuryEvidence.configureRoute(uint32,address,uint32,uint128,uint8,bool) (baselineScans42/V.sol#922-935) ignores return value by v.accounted(asset) (baselineScans42/V.sol#925)"
+      },
+      {
+        "severity": "Medium",
+        "check": "unused-return",
+        "heading": "TreasuryEvidence.setRoute(uint32,bool) (baselineScans42/V.sol#917-921) ignores return value by (version,None) = registry.status(d,0x3600000000000000000000000000000000000000) (baselineScans42/V.sol#918)"
+      },
+      {
+        "severity": "Medium",
+        "check": "unused-return",
+        "heading": "TreasuryEvidence.charge(bytes32) (baselineScans42/V.sol#853-860) ignores return value by (None,state) = registry.status(o.source,o.asset) (baselineScans42/V.sol#856)"
+      },
+      {
+        "severity": "Medium",
+        "check": "unused-return",
+        "heading": "TreasuryEvidence.receipt(bytes32) (baselineScans42/V.sol#835) ignores return value by IReview(vault).accounted(address(0)) (baselineScans42/V.sol#835)"
+      },
+      {
+        "severity": "Medium",
+        "check": "unused-return",
+        "heading": "TreasuryEvidence.bill(address,bytes32,bytes32,bytes32,address,uint256) (baselineScans42/V.sol#841-852) ignores return value by v.accounted(a) (baselineScans42/V.sol#844)"
+      },
+      {
+        "severity": "Medium",
+        "check": "unused-return",
+        "heading": "ElligenttTreasuryVaultV2._register(address,string,ElligenttTreasuryVaultV2.Policy) (baselineScans42/V.sol#1296-1306) ignores return value by IERC20(a).balanceOf(address(this)) (baselineScans42/V.sol#1300)"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.correctBinding(bytes32,bytes32,bytes32) (baselineScans42/V.sol#982-989):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.setScope(address,uint8,bytes32,uint256) (baselineScans42/V.sol#773-778):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2.disburse(bytes32,uint256,bool) (baselineScans42/V.sol#1193-1199):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.configureRoute(uint32,address,uint32,uint128,uint8,bool) (baselineScans42/V.sol#922-935):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2.collectFee(address,bytes32,bytes32,uint256) (baselineScans42/V.sol#1187-1192):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.approveRecovery(bytes32,address,uint256,bytes32) (baselineScans42/V.sol#779-783):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.authorize(Order,bytes) (baselineScans42/V.sol#941-965):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.policy() (baselineScans42/V.sol#750-754):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2.receiveCctp(bytes32,bytes,bytes) (baselineScans42/V.sol#1662-1676):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence._register(Order) (baselineScans42/V.sol#966-970):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.rotate(address,address,uint256) (baselineScans42/V.sol#762-772):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.authorize(Order,bytes) (baselineScans42/V.sol#941-965):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.release(bytes32,bool) (baselineScans42/V.sol#798-806):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2._settle(bytes32) (baselineScans42/V.sol#1603-1621):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2.receiveCctp(bytes32,bytes,bytes) (baselineScans42/V.sol#1662-1676):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2.unlockLiquidity(address,uint256,bytes32) (baselineScans42/V.sol#1528-1542):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-events",
+        "heading": "Reentrancy in TreasuryEvidence.authorize(Order,bytes) (baselineScans42/V.sol#941-965):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-events",
+        "heading": "Reentrancy in TreasuryEvidence.rotate(address,address,uint256) (baselineScans42/V.sol#762-772):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-events",
+        "heading": "Reentrancy in TreasuryEvidence.correctBinding(bytes32,bytes32,bytes32) (baselineScans42/V.sol#982-989):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-events",
+        "heading": "Reentrancy in TreasuryEvidence.setRoute(uint32,bool) (baselineScans42/V.sol#917-921):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-events",
+        "heading": "Reentrancy in TreasuryEvidence.approveRecovery(bytes32,address,uint256,bytes32) (baselineScans42/V.sol#779-783):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-events",
+        "heading": "Reentrancy in TreasuryEvidence.setScope(address,uint8,bytes32,uint256) (baselineScans42/V.sol#773-778):"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2.lockLiquidity(address,uint256,bytes32) (baselineScans42/V.sol#1517-1527) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2._consume(mapping(uint256 => uint256),uint256,uint256) (baselineScans42/V.sol#1216-1218) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2.unlockLiquidity(address,uint256,bytes32) (baselineScans42/V.sol#1528-1542) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2._wait(bytes32) (baselineScans42/V.sol#1119-1124) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2.register(bytes32,address,address,address,uint256,uint256,uint256) (baselineScans42/V.sol#1502-1516) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2._pay(address,uint256,uint256,bytes32,address) (baselineScans42/V.sol#1549-1570) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "TreasuryEvidence.authorize(Order,bytes) (baselineScans42/V.sol#941-965) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ElligenttTreasuryVaultV2.books(address) (baselineScans42/V.sol#1255-1262) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "SafeERC20._callOptionalReturn(IERC20,bytes) (baselineScans42/V.sol#367-385) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ElligenttTreasuryVaultV2.policy(address) (baselineScans42/V.sol#1307-1318) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ElligenttTreasuryVaultV2.progress(bytes32) (baselineScans42/V.sol#1578-1585) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ECDSA.tryRecover(bytes32,bytes) (baselineScans42/V.sol#549-568) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "SafeERC20._callOptionalReturnBool(IERC20,bytes) (baselineScans42/V.sol#395-405) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ElligenttTreasuryVaultV2.intent(bytes32) (baselineScans42/V.sol#1489-1501) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "too-many-digits",
+        "heading": "ElligenttTreasuryVaultV2.constructor(address) (baselineScans42/V.sol#1264-1286) uses literals with too many digits:"
+      },
+      {
+        "severity": "Informational",
+        "check": "too-many-digits",
+        "heading": "ElligenttTreasuryVaultV2.constructor(address) (baselineScans42/V.sol#1264-1286) uses literals with too many digits:"
+      },
+      {
+        "severity": "Informational",
+        "check": "too-many-digits",
+        "heading": "ElligenttTreasuryVaultV2.constructor(address) (baselineScans42/V.sol#1264-1286) uses literals with too many digits:"
+      },
+      {
+        "severity": "Informational",
+        "check": "too-many-digits",
+        "heading": "TreasuryEvidence.constructor(address) (baselineScans42/V.sol#894-909) uses literals with too many digits:"
+      },
+      {
+        "severity": "Optimization",
+        "check": "immutable-states",
+        "heading": "ElligenttTreasuryVaultV2.dependencies (baselineScans42/V.sol#1648) should be immutable "
+      },
+      {
+        "severity": "Optimization",
+        "check": "immutable-states",
+        "heading": "TreasuryEvidence.registry (baselineScans42/V.sol#886) should be immutable "
+      },
+      {
+        "severity": "Optimization",
+        "check": "immutable-states",
+        "heading": "ElligenttTreasuryVaultV2.evidence (baselineScans42/V.sol#1042) should be immutable "
+      },
+      {
+        "severity": "Optimization",
+        "check": "immutable-states",
+        "heading": "TreasuryEvidence.registryCode (baselineScans42/V.sol#886) should be immutable "
+      }
+    ],
+    "W": [
+      {
+        "severity": "Medium",
+        "check": "incorrect-equality",
+        "heading": "ElligenttTreasuryVaultV2._tokenOut(address,address,uint256) (baselineScans42/W.sol#1369-1375) uses a dangerous strict equality:"
+      },
+      {
+        "severity": "Medium",
+        "check": "incorrect-equality",
+        "heading": "ElligenttTreasuryVaultV2._push(address,address,uint256) (baselineScans42/W.sol#1357-1368) uses a dangerous strict equality:"
+      },
+      {
+        "severity": "Medium",
+        "check": "incorrect-equality",
+        "heading": "ElligenttTreasuryVaultV2._pull(address,uint256) (baselineScans42/W.sol#1348-1356) uses a dangerous strict equality:"
+      },
+      {
+        "severity": "Medium",
+        "check": "locked-ether",
+        "heading": "Contract locking ether found:"
+      },
+      {
+        "severity": "Medium",
+        "check": "reentrancy-no-eth",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2.unlockLiquidity(address,uint256,bytes32) (baselineScans42/W.sol#1462-1476):"
+      },
+      {
+        "severity": "Medium",
+        "check": "reentrancy-no-eth",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2._pay(address,uint256,uint256,bytes32,address) (baselineScans42/W.sol#1483-1504):"
+      },
+      {
+        "severity": "Medium",
+        "check": "uninitialized-local",
+        "heading": "TreasuryEvidence._verifyQuorum(bytes32,bytes).previous (baselineScans42/W.sol#796) is a local variable never initialized"
+      },
+      {
+        "severity": "Medium",
+        "check": "unused-return",
+        "heading": "TreasuryEvidence.bill(address,bytes32,bytes32,bytes32,address,uint256) (baselineScans42/W.sol#836-847) ignores return value by v.accounted(a) (baselineScans42/W.sol#839)"
+      },
+      {
+        "severity": "Medium",
+        "check": "unused-return",
+        "heading": "TreasuryEvidence.receipt(bytes32) (baselineScans42/W.sol#830) ignores return value by IReview(vault).accounted(address(0)) (baselineScans42/W.sol#830)"
+      },
+      {
+        "severity": "Medium",
+        "check": "unused-return",
+        "heading": "ElligenttTreasuryVaultV2._register(address,string,ElligenttTreasuryVaultV2.Policy) (baselineScans42/W.sol#1230-1240) ignores return value by IERC20(a).balanceOf(address(this)) (baselineScans42/W.sol#1234)"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2._settle(bytes32) (baselineScans42/W.sol#1537-1555):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2.unlockLiquidity(address,uint256,bytes32) (baselineScans42/W.sol#1462-1476):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2.collectFee(address,bytes32,bytes32,uint256) (baselineScans42/W.sol#1121-1126):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.setScope(address,uint8,bytes32,uint256) (baselineScans42/W.sol#759-764):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.rotate(address,address,uint256) (baselineScans42/W.sol#748-758):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.approveRecovery(bytes32,address,uint256,bytes32) (baselineScans42/W.sol#765-769):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.policy() (baselineScans42/W.sol#736-740):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence._register(Order) (baselineScans42/W.sol#925-929):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2.disburse(bytes32,uint256,bool) (baselineScans42/W.sol#1127-1133):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-events",
+        "heading": "Reentrancy in TreasuryEvidence.authorize(Order,bytes) (baselineScans42/W.sol#902-924):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-events",
+        "heading": "Reentrancy in TreasuryEvidence.rotate(address,address,uint256) (baselineScans42/W.sol#748-758):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-events",
+        "heading": "Reentrancy in TreasuryEvidence.setScope(address,uint8,bytes32,uint256) (baselineScans42/W.sol#759-764):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-events",
+        "heading": "Reentrancy in TreasuryEvidence.approveRecovery(bytes32,address,uint256,bytes32) (baselineScans42/W.sol#765-769):"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2._consume(mapping(uint256 => uint256),uint256,uint256) (baselineScans42/W.sol#1150-1152) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2.unlockLiquidity(address,uint256,bytes32) (baselineScans42/W.sol#1462-1476) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2._wait(bytes32) (baselineScans42/W.sol#1053-1058) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2.lockLiquidity(address,uint256,bytes32) (baselineScans42/W.sol#1451-1461) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "TreasuryEvidence.authorize(Order,bytes) (baselineScans42/W.sol#902-924) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2.register(bytes32,address,address,address,uint256,uint256,uint256) (baselineScans42/W.sol#1436-1450) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2._pay(address,uint256,uint256,bytes32,address) (baselineScans42/W.sol#1483-1504) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ElligenttTreasuryVaultV2.intent(bytes32) (baselineScans42/W.sol#1423-1435) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ElligenttTreasuryVaultV2.policy(address) (baselineScans42/W.sol#1241-1252) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ElligenttTreasuryVaultV2.books(address) (baselineScans42/W.sol#1189-1196) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ECDSA.tryRecover(bytes32,bytes) (baselineScans42/W.sol#549-568) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "SafeERC20._callOptionalReturnBool(IERC20,bytes) (baselineScans42/W.sol#395-405) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "SafeERC20._callOptionalReturn(IERC20,bytes) (baselineScans42/W.sol#367-385) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ElligenttTreasuryVaultV2.progress(bytes32) (baselineScans42/W.sol#1512-1519) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "too-many-digits",
+        "heading": "ElligenttTreasuryVaultV2.constructor(address) (baselineScans42/W.sol#1198-1220) uses literals with too many digits:"
+      },
+      {
+        "severity": "Informational",
+        "check": "too-many-digits",
+        "heading": "ElligenttTreasuryVaultV2.constructor(address) (baselineScans42/W.sol#1198-1220) uses literals with too many digits:"
+      },
+      {
+        "severity": "Informational",
+        "check": "too-many-digits",
+        "heading": "ElligenttTreasuryVaultV2.constructor(address) (baselineScans42/W.sol#1198-1220) uses literals with too many digits:"
+      },
+      {
+        "severity": "Optimization",
+        "check": "immutable-states",
+        "heading": "ElligenttTreasuryVaultV2.evidence (baselineScans42/W.sol#976) should be immutable "
+      }
+    ],
+    "N": [
+      {
+        "severity": "High",
+        "check": "arbitrary-send-eth",
+        "heading": "ElligenttTreasuryVaultV2._push(address,address,uint256) (baselineScans42/N.sol#1352-1366) sends eth to arbitrary user"
+      },
+      {
+        "severity": "High",
+        "check": "reentrancy-balance",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2._push(address,address,uint256) (baselineScans42/N.sol#1352-1366):"
+      },
+      {
+        "severity": "Medium",
+        "check": "incorrect-equality",
+        "heading": "ElligenttTreasuryVaultV2._pull(address,uint256) (baselineScans42/N.sol#1342-1351) uses a dangerous strict equality:"
+      },
+      {
+        "severity": "Medium",
+        "check": "incorrect-equality",
+        "heading": "ElligenttTreasuryVaultV2._tokenOut(address,address,uint256) (baselineScans42/N.sol#1367-1373) uses a dangerous strict equality:"
+      },
+      {
+        "severity": "Medium",
+        "check": "incorrect-equality",
+        "heading": "ElligenttTreasuryVaultV2._push(address,address,uint256) (baselineScans42/N.sol#1352-1366) uses a dangerous strict equality:"
+      },
+      {
+        "severity": "Medium",
+        "check": "reentrancy-no-eth",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2._pay(address,uint256,uint256,bytes32,address) (baselineScans42/N.sol#1473-1494):"
+      },
+      {
+        "severity": "Medium",
+        "check": "reentrancy-no-eth",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2.unlockLiquidity(address,uint256,bytes32) (baselineScans42/N.sol#1452-1466):"
+      },
+      {
+        "severity": "Medium",
+        "check": "uninitialized-local",
+        "heading": "TreasuryEvidence._verifyQuorum(bytes32,bytes).previous (baselineScans42/N.sol#796) is a local variable never initialized"
+      },
+      {
+        "severity": "Medium",
+        "check": "unused-return",
+        "heading": "TreasuryEvidence.bill(address,bytes32,bytes32,bytes32,address,uint256) (baselineScans42/N.sol#836-847) ignores return value by v.accounted(a) (baselineScans42/N.sol#839)"
+      },
+      {
+        "severity": "Medium",
+        "check": "unused-return",
+        "heading": "ElligenttTreasuryVaultV2._register(address,string,ElligenttTreasuryVaultV2.Policy) (baselineScans42/N.sol#1224-1234) ignores return value by IERC20(a).balanceOf(address(this)) (baselineScans42/N.sol#1228)"
+      },
+      {
+        "severity": "Medium",
+        "check": "unused-return",
+        "heading": "TreasuryEvidence.receipt(bytes32) (baselineScans42/N.sol#830) ignores return value by IReview(vault).accounted(address(0)) (baselineScans42/N.sol#830)"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.setScope(address,uint8,bytes32,uint256) (baselineScans42/N.sol#759-764):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.policy() (baselineScans42/N.sol#736-740):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence._register(Order) (baselineScans42/N.sol#925-929):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2.collectFee(address,bytes32,bytes32,uint256) (baselineScans42/N.sol#1121-1126):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2.unlockLiquidity(address,uint256,bytes32) (baselineScans42/N.sol#1452-1466):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2._settle(bytes32) (baselineScans42/N.sol#1527-1545):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.rotate(address,address,uint256) (baselineScans42/N.sol#748-758):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2.disburse(bytes32,uint256,bool) (baselineScans42/N.sol#1127-1133):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.approveRecovery(bytes32,address,uint256,bytes32) (baselineScans42/N.sol#765-769):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-events",
+        "heading": "Reentrancy in TreasuryEvidence.approveRecovery(bytes32,address,uint256,bytes32) (baselineScans42/N.sol#765-769):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-events",
+        "heading": "Reentrancy in TreasuryEvidence.authorize(Order,bytes) (baselineScans42/N.sol#902-924):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-events",
+        "heading": "Reentrancy in TreasuryEvidence.rotate(address,address,uint256) (baselineScans42/N.sol#748-758):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-events",
+        "heading": "Reentrancy in TreasuryEvidence.setScope(address,uint8,bytes32,uint256) (baselineScans42/N.sol#759-764):"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2.register(bytes32,address,address,address,uint256,uint256,uint256) (baselineScans42/N.sol#1426-1440) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2._pay(address,uint256,uint256,bytes32,address) (baselineScans42/N.sol#1473-1494) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2.unlockLiquidity(address,uint256,bytes32) (baselineScans42/N.sol#1452-1466) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2._consume(mapping(uint256 => uint256),uint256,uint256) (baselineScans42/N.sol#1148-1150) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2._wait(bytes32) (baselineScans42/N.sol#1053-1058) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "TreasuryEvidence.authorize(Order,bytes) (baselineScans42/N.sol#902-924) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2.lockLiquidity(address,uint256,bytes32) (baselineScans42/N.sol#1441-1451) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ElligenttTreasuryVaultV2.intent(bytes32) (baselineScans42/N.sol#1413-1425) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ElligenttTreasuryVaultV2.books(address) (baselineScans42/N.sol#1187-1194) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "SafeERC20._callOptionalReturn(IERC20,bytes) (baselineScans42/N.sol#367-385) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ElligenttTreasuryVaultV2.progress(bytes32) (baselineScans42/N.sol#1502-1509) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ECDSA.tryRecover(bytes32,bytes) (baselineScans42/N.sol#549-568) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "SafeERC20._callOptionalReturnBool(IERC20,bytes) (baselineScans42/N.sol#395-405) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ElligenttTreasuryVaultV2.policy(address) (baselineScans42/N.sol#1235-1246) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "low-level-calls",
+        "heading": "Low level call in ElligenttTreasuryVaultV2._push(address,address,uint256) (baselineScans42/N.sol#1352-1366):"
+      },
+      {
+        "severity": "Informational",
+        "check": "too-many-digits",
+        "heading": "ElligenttTreasuryVaultV2.constructor(address) (baselineScans42/N.sol#1196-1214) uses literals with too many digits:"
+      },
+      {
+        "severity": "Optimization",
+        "check": "immutable-states",
+        "heading": "ElligenttTreasuryVaultV2.evidence (baselineScans42/N.sol#976) should be immutable "
+      }
+    ]
+  },
+  "slitherUnlimited": {
+    "A": [
+      {
+        "severity": "High",
+        "check": "reentrancy-balance",
+        "heading": "Reentrancy in ElligenttTreasury._fund(ElligenttTreasury.Proposal) (scans42/A.sol#1205-1230):"
+      },
+      {
+        "severity": "High",
+        "check": "reentrancy-balance",
+        "heading": "Reentrancy in ElligenttTreasury._fund(ElligenttTreasury.Proposal) (scans42/A.sol#1205-1230):"
+      },
+      {
+        "severity": "Medium",
+        "check": "incorrect-equality",
+        "heading": "ElligenttTreasury.cancel(uint256) (scans42/A.sol#1349-1353) uses a dangerous strict equality:"
+      },
+      {
+        "severity": "Medium",
+        "check": "incorrect-equality",
+        "heading": "ElligenttTreasury.creditDeposits(address,uint256[],bytes32[]) (scans42/A.sol#1141-1162) uses a dangerous strict equality:"
+      },
+      {
+        "severity": "Medium",
+        "check": "incorrect-equality",
+        "heading": "ElligenttTreasury._fund(ElligenttTreasury.Proposal) (scans42/A.sol#1205-1230) uses a dangerous strict equality:"
+      },
+      {
+        "severity": "Medium",
+        "check": "incorrect-equality",
+        "heading": "ElligenttTreasury._transfer(address,address,uint256) (scans42/A.sol#1365-1378) uses a dangerous strict equality:"
+      },
+      {
+        "severity": "Medium",
+        "check": "reentrancy-no-eth",
+        "heading": "Reentrancy in ElligenttTreasury.execute(uint256) (scans42/A.sol#1403-1459):"
+      },
+      {
+        "severity": "Medium",
+        "check": "uninitialized-local",
+        "heading": "ElligenttTreasury.creditDeposits(address,uint256[],bytes32[]).total (scans42/A.sol#1144) is a local variable never initialized"
+      },
+      {
+        "severity": "Medium",
+        "check": "unused-return",
+        "heading": "ElligenttTreasury._route(address,bytes4,bool) (scans42/A.sol#1302-1314) ignores return value by ITreasuryTarget(a).controlReceipt() (scans42/A.sol#1308)"
+      },
+      {
+        "severity": "Low",
+        "check": "calls-loop",
+        "heading": "TreasuryRouteRegistry.verifyQuorum(bytes32,bytes) (scans42/A.sol#969-978) has external calls inside a loop: require(bool)(current > previous && current != admin && ISignedOrigin(msg.sender).verifier(current)) (scans42/A.sol#975)"
+      },
+      {
+        "severity": "Low",
+        "check": "calls-loop",
+        "heading": "TreasuryRouteRegistry._resolve(address,TreasuryRouteRegistry.Pair) (scans42/A.sol#793-797) has external calls inside a loop: require(bool)(ICircleTokens(SERVICE).resolveTokenManager(p.tokenId).code.length > 0) (scans42/A.sol#795)"
+      },
+      {
+        "severity": "Low",
+        "check": "calls-loop",
+        "heading": "TreasuryRouteRegistry._resolve(address,TreasuryRouteRegistry.Pair) (scans42/A.sol#793-797) has external calls inside a loop: require(bool)(ITokenDecimals(asset).decimals() == p.decimals) (scans42/A.sol#796)"
+      },
+      {
+        "severity": "Low",
+        "check": "calls-loop",
+        "heading": "TreasuryRouteRegistry._resolve(address,TreasuryRouteRegistry.Pair) (scans42/A.sol#793-797) has external calls inside a loop: require(bool)(ICircleTokens(SERVICE).resolveTokenAddress(p.tokenId) == asset) (scans42/A.sol#794)"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasury.cancel(uint256) (scans42/A.sol#1349-1353) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasury.restrict(address,uint256,uint256,uint256,bytes32) (scans42/A.sol#1123-1129) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasury.effective(address) (scans42/A.sol#1114-1122) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasury.revoke(uint256) (scans42/A.sol#1342-1348) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasury.execute(uint256) (scans42/A.sol#1403-1459) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasury._charge(address,uint256) (scans42/A.sol#1131-1136) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasury.approve(uint256) (scans42/A.sol#1335-1341) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasury.pending(uint256) (scans42/A.sol#1316-1319) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ElligenttTreasury._trailer(bytes,uint256) (scans42/A.sol#1234-1251) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ECDSA.tryRecover(bytes32,bytes) (scans42/A.sol#549-568) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ElligenttTreasury._checkedCall(ElligenttTreasury.Proposal) (scans42/A.sol#1379-1402) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "SafeERC20._callOptionalReturnBool(IERC20,bytes) (scans42/A.sol#395-405) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ElligenttTreasury.execute(uint256) (scans42/A.sol#1403-1459) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "SafeERC20._callOptionalReturn(IERC20,bytes) (scans42/A.sol#367-385) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "cyclomatic-complexity",
+        "heading": "ElligenttTreasury.execute(uint256) (scans42/A.sol#1403-1459) has a high cyclomatic complexity (16)."
+      },
+      {
+        "severity": "Informational",
+        "check": "dead-code",
+        "heading": "ReentrancyGuard._reentrancyGuardEntered() (scans42/A.sol#490-492) is never used and should be removed"
+      },
+      {
+        "severity": "Informational",
+        "check": "low-level-calls",
+        "heading": "Low level call in ElligenttTreasury._checkedCall(ElligenttTreasury.Proposal) (scans42/A.sol#1379-1402):"
+      },
+      {
+        "severity": "Informational",
+        "check": "low-level-calls",
+        "heading": "Low level call in ElligenttTreasury._transfer(address,address,uint256) (scans42/A.sol#1365-1378):"
+      },
+      {
+        "severity": "Informational",
+        "check": "too-many-digits",
+        "heading": "ElligenttTreasury.constructor() (scans42/A.sol#1051-1063) uses literals with too many digits:"
+      },
+      {
+        "severity": "Informational",
+        "check": "too-many-digits",
+        "heading": "ElligenttTreasury.constructor() (scans42/A.sol#1051-1063) uses literals with too many digits:"
+      },
+      {
+        "severity": "Informational",
+        "check": "too-many-digits",
+        "heading": "ElligenttTreasury.constructor() (scans42/A.sol#1051-1063) uses literals with too many digits:"
+      },
+      {
+        "severity": "Optimization",
+        "check": "immutable-states",
+        "heading": "ElligenttTreasury.directory (scans42/A.sol#1050) should be immutable "
+      }
+    ],
+    "V": [
+      {
+        "severity": "High",
+        "check": "reentrancy-balance",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2.receiveCctp(bytes32,bytes,bytes) (scans42/V.sol#1667-1681):"
+      },
+      {
+        "severity": "Medium",
+        "check": "divide-before-multiply",
+        "heading": "TreasuryEvidence.bill(address,bytes32,bytes32,bytes32,address,uint256) (scans42/V.sol#843-854) performs a multiplication on the result of a division:"
+      },
+      {
+        "severity": "Medium",
+        "check": "incorrect-equality",
+        "heading": "ElligenttTreasuryVaultV2.receiveCctp(bytes32,bytes,bytes) (scans42/V.sol#1667-1681) uses a dangerous strict equality:"
+      },
+      {
+        "severity": "Medium",
+        "check": "incorrect-equality",
+        "heading": "ElligenttTreasuryVaultV2._push(address,address,uint256) (scans42/V.sol#1426-1437) uses a dangerous strict equality:"
+      },
+      {
+        "severity": "Medium",
+        "check": "incorrect-equality",
+        "heading": "ElligenttTreasuryVaultV2._pull(address,uint256) (scans42/V.sol#1417-1425) uses a dangerous strict equality:"
+      },
+      {
+        "severity": "Medium",
+        "check": "incorrect-equality",
+        "heading": "ElligenttTreasuryVaultV2._tokenOut(address,address,uint256) (scans42/V.sol#1438-1444) uses a dangerous strict equality:"
+      },
+      {
+        "severity": "Medium",
+        "check": "locked-ether",
+        "heading": "Contract locking ether found:"
+      },
+      {
+        "severity": "Medium",
+        "check": "reentrancy-no-eth",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2.receiveCctp(bytes32,bytes,bytes) (scans42/V.sol#1667-1681):"
+      },
+      {
+        "severity": "Medium",
+        "check": "reentrancy-no-eth",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2.unlockLiquidity(address,uint256,bytes32) (scans42/V.sol#1531-1545):"
+      },
+      {
+        "severity": "Medium",
+        "check": "reentrancy-no-eth",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2._pay(address,uint256,uint256,bytes32,address) (scans42/V.sol#1552-1575):"
+      },
+      {
+        "severity": "Medium",
+        "check": "unused-return",
+        "heading": "TreasuryEvidence.bill(address,bytes32,bytes32,bytes32,address,uint256) (scans42/V.sol#843-854) ignores return value by v.accounted(a) (scans42/V.sol#846)"
+      },
+      {
+        "severity": "Medium",
+        "check": "unused-return",
+        "heading": "TreasuryEvidence.receipt(bytes32) (scans42/V.sol#837) ignores return value by IReview(vault).accounted(address(0)) (scans42/V.sol#837)"
+      },
+      {
+        "severity": "Medium",
+        "check": "unused-return",
+        "heading": "TreasuryEvidence.configureRoute(uint32,address,uint32,uint256,uint8,bool) (scans42/V.sol#924-937) ignores return value by v.accounted(asset) (scans42/V.sol#927)"
+      },
+      {
+        "severity": "Medium",
+        "check": "unused-return",
+        "heading": "TreasuryEvidence.setRoute(uint32,bool) (scans42/V.sol#919-923) ignores return value by (version,None) = registry.status(d,0x3600000000000000000000000000000000000000) (scans42/V.sol#920)"
+      },
+      {
+        "severity": "Medium",
+        "check": "unused-return",
+        "heading": "ElligenttTreasuryVaultV2._register(address,string,ElligenttTreasuryVaultV2.Policy) (scans42/V.sol#1299-1309) ignores return value by IERC20(a).balanceOf(address(this)) (scans42/V.sol#1303)"
+      },
+      {
+        "severity": "Medium",
+        "check": "unused-return",
+        "heading": "TreasuryEvidence.charge(bytes32) (scans42/V.sol#855-862) ignores return value by (None,state) = registry.status(o.source,o.asset) (scans42/V.sol#858)"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.authorize(Order,bytes) (scans42/V.sol#943-967):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2._settle(bytes32) (scans42/V.sol#1608-1626):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.configureRoute(uint32,address,uint32,uint256,uint8,bool) (scans42/V.sol#924-937):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.policy() (scans42/V.sol#751-755):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2.receiveCctp(bytes32,bytes,bytes) (scans42/V.sol#1667-1681):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.rotate(address,address,uint256) (scans42/V.sol#763-773):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.authorize(Order,bytes) (scans42/V.sol#943-967):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2.collectFee(address,bytes32,bytes32,uint256) (scans42/V.sol#1189-1194):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.setScope(address,uint8,bytes32,uint256) (scans42/V.sol#774-780):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.correctBinding(bytes32,bytes32,bytes32) (scans42/V.sol#984-991):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2.receiveCctp(bytes32,bytes,bytes) (scans42/V.sol#1667-1681):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2.unlockLiquidity(address,uint256,bytes32) (scans42/V.sol#1531-1545):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence._register(Order) (scans42/V.sol#968-972):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.release(bytes32,bool) (scans42/V.sol#800-808):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2.disburse(bytes32,uint256,bool) (scans42/V.sol#1195-1201):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.approveRecovery(bytes32,address,uint256,bytes32) (scans42/V.sol#781-785):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-events",
+        "heading": "Reentrancy in TreasuryEvidence.rotate(address,address,uint256) (scans42/V.sol#763-773):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-events",
+        "heading": "Reentrancy in TreasuryEvidence.setRoute(uint32,bool) (scans42/V.sol#919-923):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-events",
+        "heading": "Reentrancy in TreasuryEvidence.setScope(address,uint8,bytes32,uint256) (scans42/V.sol#774-780):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-events",
+        "heading": "Reentrancy in TreasuryEvidence.correctBinding(bytes32,bytes32,bytes32) (scans42/V.sol#984-991):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-events",
+        "heading": "Reentrancy in TreasuryEvidence.authorize(Order,bytes) (scans42/V.sol#943-967):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-events",
+        "heading": "Reentrancy in TreasuryEvidence.approveRecovery(bytes32,address,uint256,bytes32) (scans42/V.sol#781-785):"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2._consume(mapping(uint256 => uint256),uint256,uint256) (scans42/V.sol#1219-1221) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2.register(bytes32,address,address,address,uint256,uint256,uint256) (scans42/V.sol#1505-1519) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "TreasuryEvidence.authorize(Order,bytes) (scans42/V.sol#943-967) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2.unlockLiquidity(address,uint256,bytes32) (scans42/V.sol#1531-1545) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2.lockLiquidity(address,uint256,bytes32) (scans42/V.sol#1520-1530) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2._wait(bytes32) (scans42/V.sol#1121-1126) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2._pay(address,uint256,uint256,bytes32,address) (scans42/V.sol#1552-1575) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ElligenttTreasuryVaultV2.books(address) (scans42/V.sol#1258-1265) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "SafeERC20._callOptionalReturnBool(IERC20,bytes) (scans42/V.sol#395-405) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ElligenttTreasuryVaultV2.policy(address) (scans42/V.sol#1310-1320) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ECDSA.tryRecover(bytes32,bytes) (scans42/V.sol#549-568) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ElligenttTreasuryVaultV2.progress(bytes32) (scans42/V.sol#1583-1590) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ElligenttTreasuryVaultV2.intent(bytes32) (scans42/V.sol#1492-1504) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "SafeERC20._callOptionalReturn(IERC20,bytes) (scans42/V.sol#367-385) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "too-many-digits",
+        "heading": "TreasuryEvidence.constructor(address) (scans42/V.sol#896-911) uses literals with too many digits:"
+      },
+      {
+        "severity": "Informational",
+        "check": "too-many-digits",
+        "heading": "ElligenttTreasuryVaultV2.constructor(address) (scans42/V.sol#1267-1289) uses literals with too many digits:"
+      },
+      {
+        "severity": "Informational",
+        "check": "too-many-digits",
+        "heading": "ElligenttTreasuryVaultV2.constructor(address) (scans42/V.sol#1267-1289) uses literals with too many digits:"
+      },
+      {
+        "severity": "Informational",
+        "check": "too-many-digits",
+        "heading": "ElligenttTreasuryVaultV2.constructor(address) (scans42/V.sol#1267-1289) uses literals with too many digits:"
+      },
+      {
+        "severity": "Optimization",
+        "check": "immutable-states",
+        "heading": "ElligenttTreasuryVaultV2.dependencies (scans42/V.sol#1653) should be immutable "
+      },
+      {
+        "severity": "Optimization",
+        "check": "immutable-states",
+        "heading": "TreasuryEvidence.registry (scans42/V.sol#888) should be immutable "
+      },
+      {
+        "severity": "Optimization",
+        "check": "immutable-states",
+        "heading": "ElligenttTreasuryVaultV2.evidence (scans42/V.sol#1044) should be immutable "
+      },
+      {
+        "severity": "Optimization",
+        "check": "immutable-states",
+        "heading": "TreasuryEvidence.registryCode (scans42/V.sol#888) should be immutable "
+      }
+    ],
+    "W": [
+      {
+        "severity": "Medium",
+        "check": "divide-before-multiply",
+        "heading": "TreasuryEvidence.bill(address,bytes32,bytes32,bytes32,address,uint256) (scans42/W.sol#838-849) performs a multiplication on the result of a division:"
+      },
+      {
+        "severity": "Medium",
+        "check": "incorrect-equality",
+        "heading": "ElligenttTreasuryVaultV2._pull(address,uint256) (scans42/W.sol#1351-1359) uses a dangerous strict equality:"
+      },
+      {
+        "severity": "Medium",
+        "check": "incorrect-equality",
+        "heading": "ElligenttTreasuryVaultV2._tokenOut(address,address,uint256) (scans42/W.sol#1372-1378) uses a dangerous strict equality:"
+      },
+      {
+        "severity": "Medium",
+        "check": "incorrect-equality",
+        "heading": "ElligenttTreasuryVaultV2._push(address,address,uint256) (scans42/W.sol#1360-1371) uses a dangerous strict equality:"
+      },
+      {
+        "severity": "Medium",
+        "check": "locked-ether",
+        "heading": "Contract locking ether found:"
+      },
+      {
+        "severity": "Medium",
+        "check": "reentrancy-no-eth",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2.unlockLiquidity(address,uint256,bytes32) (scans42/W.sol#1465-1479):"
+      },
+      {
+        "severity": "Medium",
+        "check": "reentrancy-no-eth",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2._pay(address,uint256,uint256,bytes32,address) (scans42/W.sol#1486-1509):"
+      },
+      {
+        "severity": "Medium",
+        "check": "uninitialized-local",
+        "heading": "TreasuryEvidence._verifyQuorum(bytes32,bytes).previous (scans42/W.sol#798) is a local variable never initialized"
+      },
+      {
+        "severity": "Medium",
+        "check": "unused-return",
+        "heading": "TreasuryEvidence.receipt(bytes32) (scans42/W.sol#832) ignores return value by IReview(vault).accounted(address(0)) (scans42/W.sol#832)"
+      },
+      {
+        "severity": "Medium",
+        "check": "unused-return",
+        "heading": "ElligenttTreasuryVaultV2._register(address,string,ElligenttTreasuryVaultV2.Policy) (scans42/W.sol#1233-1243) ignores return value by IERC20(a).balanceOf(address(this)) (scans42/W.sol#1237)"
+      },
+      {
+        "severity": "Medium",
+        "check": "unused-return",
+        "heading": "TreasuryEvidence.bill(address,bytes32,bytes32,bytes32,address,uint256) (scans42/W.sol#838-849) ignores return value by v.accounted(a) (scans42/W.sol#841)"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.rotate(address,address,uint256) (scans42/W.sol#749-759):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2.disburse(bytes32,uint256,bool) (scans42/W.sol#1129-1135):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence._register(Order) (scans42/W.sol#927-931):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2.collectFee(address,bytes32,bytes32,uint256) (scans42/W.sol#1123-1128):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.approveRecovery(bytes32,address,uint256,bytes32) (scans42/W.sol#767-771):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.policy() (scans42/W.sol#737-741):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.setScope(address,uint8,bytes32,uint256) (scans42/W.sol#760-766):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2.unlockLiquidity(address,uint256,bytes32) (scans42/W.sol#1465-1479):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2._settle(bytes32) (scans42/W.sol#1542-1560):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-events",
+        "heading": "Reentrancy in TreasuryEvidence.rotate(address,address,uint256) (scans42/W.sol#749-759):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-events",
+        "heading": "Reentrancy in TreasuryEvidence.authorize(Order,bytes) (scans42/W.sol#904-926):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-events",
+        "heading": "Reentrancy in TreasuryEvidence.setScope(address,uint8,bytes32,uint256) (scans42/W.sol#760-766):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-events",
+        "heading": "Reentrancy in TreasuryEvidence.approveRecovery(bytes32,address,uint256,bytes32) (scans42/W.sol#767-771):"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2._pay(address,uint256,uint256,bytes32,address) (scans42/W.sol#1486-1509) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2.unlockLiquidity(address,uint256,bytes32) (scans42/W.sol#1465-1479) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2.register(bytes32,address,address,address,uint256,uint256,uint256) (scans42/W.sol#1439-1453) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2._wait(bytes32) (scans42/W.sol#1055-1060) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2._consume(mapping(uint256 => uint256),uint256,uint256) (scans42/W.sol#1153-1155) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "TreasuryEvidence.authorize(Order,bytes) (scans42/W.sol#904-926) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2.lockLiquidity(address,uint256,bytes32) (scans42/W.sol#1454-1464) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ElligenttTreasuryVaultV2.policy(address) (scans42/W.sol#1244-1254) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ElligenttTreasuryVaultV2.progress(bytes32) (scans42/W.sol#1517-1524) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ElligenttTreasuryVaultV2.books(address) (scans42/W.sol#1192-1199) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ECDSA.tryRecover(bytes32,bytes) (scans42/W.sol#549-568) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "SafeERC20._callOptionalReturnBool(IERC20,bytes) (scans42/W.sol#395-405) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "SafeERC20._callOptionalReturn(IERC20,bytes) (scans42/W.sol#367-385) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ElligenttTreasuryVaultV2.intent(bytes32) (scans42/W.sol#1426-1438) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "too-many-digits",
+        "heading": "ElligenttTreasuryVaultV2.constructor(address) (scans42/W.sol#1201-1223) uses literals with too many digits:"
+      },
+      {
+        "severity": "Informational",
+        "check": "too-many-digits",
+        "heading": "ElligenttTreasuryVaultV2.constructor(address) (scans42/W.sol#1201-1223) uses literals with too many digits:"
+      },
+      {
+        "severity": "Informational",
+        "check": "too-many-digits",
+        "heading": "ElligenttTreasuryVaultV2.constructor(address) (scans42/W.sol#1201-1223) uses literals with too many digits:"
+      },
+      {
+        "severity": "Optimization",
+        "check": "immutable-states",
+        "heading": "ElligenttTreasuryVaultV2.evidence (scans42/W.sol#978) should be immutable "
+      }
+    ],
+    "N": [
+      {
+        "severity": "High",
+        "check": "arbitrary-send-eth",
+        "heading": "ElligenttTreasuryVaultV2._push(address,address,uint256) (scans42/N.sol#1355-1369) sends eth to arbitrary user"
+      },
+      {
+        "severity": "High",
+        "check": "reentrancy-balance",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2._push(address,address,uint256) (scans42/N.sol#1355-1369):"
+      },
+      {
+        "severity": "Medium",
+        "check": "divide-before-multiply",
+        "heading": "TreasuryEvidence.bill(address,bytes32,bytes32,bytes32,address,uint256) (scans42/N.sol#838-849) performs a multiplication on the result of a division:"
+      },
+      {
+        "severity": "Medium",
+        "check": "incorrect-equality",
+        "heading": "ElligenttTreasuryVaultV2._pull(address,uint256) (scans42/N.sol#1345-1354) uses a dangerous strict equality:"
+      },
+      {
+        "severity": "Medium",
+        "check": "incorrect-equality",
+        "heading": "ElligenttTreasuryVaultV2._tokenOut(address,address,uint256) (scans42/N.sol#1370-1376) uses a dangerous strict equality:"
+      },
+      {
+        "severity": "Medium",
+        "check": "incorrect-equality",
+        "heading": "ElligenttTreasuryVaultV2._push(address,address,uint256) (scans42/N.sol#1355-1369) uses a dangerous strict equality:"
+      },
+      {
+        "severity": "Medium",
+        "check": "reentrancy-no-eth",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2.unlockLiquidity(address,uint256,bytes32) (scans42/N.sol#1455-1469):"
+      },
+      {
+        "severity": "Medium",
+        "check": "reentrancy-no-eth",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2._pay(address,uint256,uint256,bytes32,address) (scans42/N.sol#1476-1499):"
+      },
+      {
+        "severity": "Medium",
+        "check": "uninitialized-local",
+        "heading": "TreasuryEvidence._verifyQuorum(bytes32,bytes).previous (scans42/N.sol#798) is a local variable never initialized"
+      },
+      {
+        "severity": "Medium",
+        "check": "unused-return",
+        "heading": "TreasuryEvidence.receipt(bytes32) (scans42/N.sol#832) ignores return value by IReview(vault).accounted(address(0)) (scans42/N.sol#832)"
+      },
+      {
+        "severity": "Medium",
+        "check": "unused-return",
+        "heading": "TreasuryEvidence.bill(address,bytes32,bytes32,bytes32,address,uint256) (scans42/N.sol#838-849) ignores return value by v.accounted(a) (scans42/N.sol#841)"
+      },
+      {
+        "severity": "Medium",
+        "check": "unused-return",
+        "heading": "ElligenttTreasuryVaultV2._register(address,string,ElligenttTreasuryVaultV2.Policy) (scans42/N.sol#1227-1237) ignores return value by IERC20(a).balanceOf(address(this)) (scans42/N.sol#1231)"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2._settle(bytes32) (scans42/N.sol#1532-1550):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2.disburse(bytes32,uint256,bool) (scans42/N.sol#1129-1135):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2.collectFee(address,bytes32,bytes32,uint256) (scans42/N.sol#1123-1128):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.setScope(address,uint8,bytes32,uint256) (scans42/N.sol#760-766):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.rotate(address,address,uint256) (scans42/N.sol#749-759):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence._register(Order) (scans42/N.sol#927-931):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.approveRecovery(bytes32,address,uint256,bytes32) (scans42/N.sol#767-771):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in TreasuryEvidence.policy() (scans42/N.sol#737-741):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-benign",
+        "heading": "Reentrancy in ElligenttTreasuryVaultV2.unlockLiquidity(address,uint256,bytes32) (scans42/N.sol#1455-1469):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-events",
+        "heading": "Reentrancy in TreasuryEvidence.rotate(address,address,uint256) (scans42/N.sol#749-759):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-events",
+        "heading": "Reentrancy in TreasuryEvidence.authorize(Order,bytes) (scans42/N.sol#904-926):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-events",
+        "heading": "Reentrancy in TreasuryEvidence.approveRecovery(bytes32,address,uint256,bytes32) (scans42/N.sol#767-771):"
+      },
+      {
+        "severity": "Low",
+        "check": "reentrancy-events",
+        "heading": "Reentrancy in TreasuryEvidence.setScope(address,uint8,bytes32,uint256) (scans42/N.sol#760-766):"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2.lockLiquidity(address,uint256,bytes32) (scans42/N.sol#1444-1454) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2._consume(mapping(uint256 => uint256),uint256,uint256) (scans42/N.sol#1151-1153) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2.register(bytes32,address,address,address,uint256,uint256,uint256) (scans42/N.sol#1429-1443) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "TreasuryEvidence.authorize(Order,bytes) (scans42/N.sol#904-926) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2._wait(bytes32) (scans42/N.sol#1055-1060) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2.unlockLiquidity(address,uint256,bytes32) (scans42/N.sol#1455-1469) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Low",
+        "check": "timestamp",
+        "heading": "ElligenttTreasuryVaultV2._pay(address,uint256,uint256,bytes32,address) (scans42/N.sol#1476-1499) uses timestamp for comparisons"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ElligenttTreasuryVaultV2.progress(bytes32) (scans42/N.sol#1507-1514) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "SafeERC20._callOptionalReturn(IERC20,bytes) (scans42/N.sol#367-385) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ElligenttTreasuryVaultV2.intent(bytes32) (scans42/N.sol#1416-1428) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ElligenttTreasuryVaultV2.books(address) (scans42/N.sol#1190-1197) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ElligenttTreasuryVaultV2.policy(address) (scans42/N.sol#1238-1248) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "SafeERC20._callOptionalReturnBool(IERC20,bytes) (scans42/N.sol#395-405) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "assembly",
+        "heading": "ECDSA.tryRecover(bytes32,bytes) (scans42/N.sol#549-568) uses assembly"
+      },
+      {
+        "severity": "Informational",
+        "check": "low-level-calls",
+        "heading": "Low level call in ElligenttTreasuryVaultV2._push(address,address,uint256) (scans42/N.sol#1355-1369):"
+      },
+      {
+        "severity": "Informational",
+        "check": "too-many-digits",
+        "heading": "ElligenttTreasuryVaultV2.constructor(address) (scans42/N.sol#1199-1217) uses literals with too many digits:"
+      },
+      {
+        "severity": "Optimization",
+        "check": "immutable-states",
+        "heading": "ElligenttTreasuryVaultV2.evidence (scans42/N.sol#978) should be immutable "
+      }
+    ]
+  },
+  "additional": {
+    "sourceComparison": 0,
+    "capacity": 0,
+    "capacity30": 0,
+    "ewide": 0,
+    "w5042": 0,
+    "w5042002": 0,
+    "tf30": 0,
+    "gas42": 0,
+    "webwide": 0
+  },
+  "sourceComparison": [
+    "governance reference loaded and generated",
+    "vault reference loaded and generated",
+    "governance reference loaded and generated",
+    "vault reference loaded and generated",
+    "governance reference loaded and generated",
+    "vault reference loaded and generated",
+    "Exact sources matched"
+  ],
+  "capacity": [
+    "ElligenttTreasury 5042 0 0 39500 20796",
+    "TreasuryRouteRegistry 5042 0 0 16755 13047",
+    "ElligenttTreasuryVaultV2 5042 3 6 47556 24035",
+    "TreasuryEvidence 5042 3 6 19033 17804",
+    "ElligenttTreasuryVaultV2 5042 8 24 48825 23965",
+    "TreasuryEvidence 5042 8 24 19042 17804",
+    "ElligenttTreasury 5042002 0 0 39298 20796",
+    "TreasuryRouteRegistry 5042002 0 0 16637 13052",
+    "ElligenttTreasuryVaultV2 5042002 3 6 47558 24035",
+    "TreasuryEvidence 5042002 3 6 19034 17805",
+    "ElligenttTreasuryVaultV2 5042002 8 24 48827 23965",
+    "TreasuryEvidence 5042002 8 24 19043 17805",
+    "PASS capacity, planning, layout, sizes and 43 ABI entries with T4.1 source comparison"
+  ],
+  "capacity30": [
+    "ElligenttTreasury 5042 0 0 39348 20783",
+    "TreasuryRouteRegistry 5042 0 0 16690 13037",
+    "ElligenttTreasuryVaultV2 5042 3 6 47448 24047",
+    "TreasuryEvidence 5042 3 6 19092 17886",
+    "ElligenttTreasuryVaultV2 5042 8 24 48697 23977",
+    "TreasuryEvidence 5042 8 24 19101 17886",
+    "ElligenttTreasury 5042002 0 0 39148 20783",
+    "TreasuryRouteRegistry 5042002 0 0 16570 13042",
+    "ElligenttTreasuryVaultV2 5042002 3 6 47450 24047",
+    "TreasuryEvidence 5042002 3 6 19093 17887",
+    "ElligenttTreasuryVaultV2 5042002 8 24 48699 23977",
+    "TreasuryEvidence 5042002 8 24 19102 17887",
+    "PASS capacity, planning, layout, sizes and 43 ABI entries with T4.1 source comparison"
+  ],
+  "ewide": [
+    "5042 ElligenttTreasury 39406 20790",
+    "5042 TreasuryRouteRegistry 16755 13047",
+    "5042 ElligenttTreasuryVaultV2 47841 23965",
+    "5042 TreasuryEvidence 19042 17804",
+    "5042002 ElligenttTreasury 39289 20790",
+    "5042002 TreasuryRouteRegistry 16637 13052",
+    "5042002 ElligenttTreasuryVaultV2 47843 23965",
+    "5042002 TreasuryEvidence 19043 17805"
+  ],
+  "w5042": [
+    "ElligenttTreasury 20790 runtime bytes 12069940 estimated creation gas on local Anvil",
+    "ElligenttTreasuryVaultV2 23965 runtime bytes 14653198 estimated creation gas on local Anvil"
+  ],
+  "w5042002": [
+    "ElligenttTreasury 20790 runtime bytes 12135787 estimated creation gas on local Anvil",
+    "ElligenttTreasuryVaultV2 23965 runtime bytes 14655972 estimated creation gas on local Anvil"
+  ],
+  "tf30": [
+    "Compiling 11 files with Solc 0.8.30",
+    "Solc 0.8.30 finished in 71.12s",
+    "Compiler run successful!",
+    "",
+    "Ran 1 test for T1.t.sol:NativeTest",
+    "[PASS] testNativeReentryAndRollback() (gas: 8570011)",
+    "Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 7.49ms (5.80ms CPU time)",
+    "",
+    "Ran 1 test for T1.t.sol:FundedTest",
+    "[PASS] testExactPullAndZeroFee() (gas: 10688756)",
+    "Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 26.80ms (22.99ms CPU time)",
+    "",
+    "Ran 12 tests for T42.t.sol:CapacityTests",
+    "[PASS] invariantGovernedCapital() (runs: 128, calls: 8192, reverts: 0)",
+    "",
+    "\u256d----------+----------+-------+---------+----------\u256e",
+    "| Contract | Selector | Calls | Reverts | Discards |",
+    "+==================================================+",
+    "| Ledger   | change   | 2747  | 0       | 0        |",
+    "|----------+----------+-------+---------+----------|",
+    "| Ledger   | supply   | 2734  | 0       | 0        |",
+    "|----------+----------+-------+---------+----------|",
+    "| Ledger   | withdraw | 2711  | 0       | 0        |",
+    "\u2570----------+----------+-------+---------+----------\u256f",
+    "",
+    "[PASS] testArcScaleAndDust() (gas: 18925707)",
+    "[PASS] testConcurrentMulticurrencyAndCCTPx() (gas: 4472303)",
+    "[PASS] testFeeMaxAndImmutableCeiling() (gas: 574005)",
+    "[PASS] testFuzzGrowth(uint256) (runs: 512, \u03bc: 346163, ~: 350270)",
+    "[PASS] testGrowthAndMidnight() (gas: 3199171)",
+    "[PASS] testKnownCancelledCircleReceiptGap() (gas: 1036484)",
+    "[PASS] testKnownClosedAssetSurplusGap() (gas: 1996716)",
+    "[PASS] testMaxScopeRouteAndSettlement() (gas: 3113633)",
+    "[PASS] testNewAssetAndGovernedGrowth() (gas: 14851565)",
+    "[PASS] testNoRetroactivePaymentOrSilentReset() (gas: 1792938)",
+    "[PASS] testRotationAndNetworkGrowth() (gas: 5558649)",
+    "Suite result: ok. 12 passed; 0 failed; 0 skipped; finished in 23.66s (31.17s CPU time)",
+    "",
+    "Ran 53 tests for T1.t.sol:T1",
+    "[PASS] invariantSolvency() (runs: 128, calls: 8192, reverts: 0)",
+    "",
+    "\u256d----------+----------+-------+---------+----------\u256e",
+    "| Contract | Selector | Calls | Reverts | Discards |",
+    "+==================================================+",
+    "| Flow     | complete | 4138  | 0       | 0        |",
+    "|----------+----------+-------+---------+----------|",
+    "| Flow     | reserve  | 4054  | 0       | 0        |",
+    "\u2570----------+----------+-------+---------+----------\u256f",
+    "",
+    "[PASS] testAdmitChecksEnvironmentAndNativeIds() (gas: 127872)",
+    "[PASS] testAdmitNewNetworkByMultisig() (gas: 5805941)",
+    "[PASS] testAllConfiguredDomainsOutOfOrder() (gas: 8225456)",
+    "[PASS] testAllMessageFieldsAndExpiry() (gas: 2674457)",
+    "[PASS] testArcFundingDustAndRealConstructor() (gas: 31096592)",
+    "[PASS] testAssetsLimitsHistoryAndUnknownRecovery() (gas: 4756374)",
+    "[PASS] testBatchBoundAndEmergency() (gas: 2164185)",
+    "[PASS] testBatchCreditRequiresFreshBalance() (gas: 1593163)",
+    "[PASS] testCCTPxCallbackMock() (gas: 2720962)",
+    "[PASS] testCctpAndAccounting() (gas: 3495080)",
+    "[PASS] testCodePinValueAndSelector() (gas: 6983744)",
+    "[PASS] testCommitments() (gas: 1546332)",
+    "[PASS] testCorrectionRetiresNonceAndRequiresDelay() (gas: 1704120)",
+    "[PASS] testDailyLimitAndAtomicFailure() (gas: 2919807)",
+    "[PASS] testDeficitAndDonation() (gas: 89439)",
+    "[PASS] testDigestReplayEpochAndDestination() (gas: 12364274)",
+    "[PASS] testDirectDonationAndGovernedReconciliation() (gas: 130566)",
+    "[PASS] testEightVerifiersDoNotRequireEightSignatures() (gas: 1726820)",
+    "[PASS] testExcessAndMaliciousDependencies() (gas: 2025225)",
+    "[PASS] testExternalControlAndRetry() (gas: 8180468)",
+    "[PASS] testFastOnlyByOptIn() (gas: 2442031)",
+    "[PASS] testFeeLifecycle() (gas: 582586)",
+    "[PASS] testFundingRoundTripAndAllowance() (gas: 15200406)",
+    "[PASS] testFuzzConcurrent(uint32,uint32) (runs: 512, \u03bc: 2379236, ~: 2429618)",
+    "[PASS] testFuzzFreshBatchAndDonation(uint128,uint128) (runs: 512, \u03bc: 373402, ~: 373407)",
+    "[PASS] testGovernedRouteAndEnvironment() (gas: 3579248)",
+    "[PASS] testGovernedScopeAndOperatorRevocation() (gas: 15240548)",
+    "[PASS] testGuardianAndEpoch() (gas: 729368)",
+    "[PASS] testIncidentPersistsAndGuardianRevocationCannotBeVetoed() (gas: 7192358)",
+    "[PASS] testIsolatedRecoveryAndRestart() (gas: 1877976)",
+    "[PASS] testMetadataIsNotExecutableAndRealDelegatecallStillBlocked() (gas: 683507)",
+    "[PASS] testMigrateGovernanceWithUnsettledOrder() (gas: 37766420)",
+    "[PASS] testNoCodeAndRoles() (gas: 17931691)",
+    "[PASS] testPairRequiresServiceIdentity() (gas: 336697)",
+    "[PASS] testPartialRequiresFundedRecovery() (gas: 2400603)",
+    "[PASS] testPostDeploymentAssetRiskAndPrecision() (gas: 708145)",
+    "[PASS] testPublicBaseMessageRejected() (gas: 1471128)",
+    "[PASS] testQuorumRevokeCancelAndExpiry() (gas: 508094)",
+    "[PASS] testRestoreWithoutMintAndLateCircle() (gas: 1842687)",
+    "[PASS] testRetirementPreservesIsolation() (gas: 1989552)",
+    "[PASS] testRevisionsShareExposureAndNonces() (gas: 4279251)",
+    "[PASS] testRollingMidnight() (gas: 13352071)",
+    "[PASS] testRollingVaultAndStructuralHeadroom() (gas: 9665308)",
+    "[PASS] testRotationAndThresholdInvalidate() (gas: 1179365)",
+    "[PASS] testSignedNonceCannotBeReassigned() (gas: 1491115)",
+    "[PASS] testStaleAndFakeAdministrativeSuccess() (gas: 8030241)",
+    "[PASS] testStaticTupleEncoding() (gas: 1415646)",
+    "[PASS] testStopDomainsHoldAndRelease() (gas: 1721819)",
+    "[PASS] testStructuralFeeAndServiceCollision() (gas: 1859788)",
+    "[PASS] testTimelockRiskCloseAndGlobal() (gas: 1124075)",
+    "[PASS] testTokenBehaviorAndFees() (gas: 617921)",
+    "[PASS] testVerifierQuorumRotationAndPaidRecovery() (gas: 2661911)",
+    "Suite result: ok. 53 passed; 0 failed; 0 skipped; finished in 37.41s (50.76s CPU time)",
+    "",
+    "Ran 4 test suites in 37.59s (61.11s CPU time): 67 tests passed, 0 failed, 0 skipped (67 total tests)"
+  ],
+  "gas42": [
+    "| Ledger   | withdraw | 2756  | 0       | 0        |",
+    "| Function Name           | Min             | Avg   | Median | Max   | # Calls |",
+    "| Function Name             | Min             | Avg    | Median | Max    | # Calls |",
+    "| withdraw                  |            2506 | 134291 | 177848 | 246392 |    2780 |",
+    "| Function Name                            | Min             | Avg   | Median | Max   | # Calls |",
+    "| Function Name                   | Min             | Avg    | Median | Max     | # Calls |",
+    "| execute                         |           51379 | 914314 | 124103 | 6469198 |      27 |",
+    "| Function Name                       | Min             | Avg    | Median | Max     | # Calls |",
+    "| authorize                           |           41317 | 849722 | 974558 | 1004813 |       9 |",
+    "| configureRoute                      |           40500 | 119780 | 103122 |  179741 |       7 |",
+    "| updateRisk                          |           33804 | 116166 | 113886 |  133002 |    2948 |",
+    "| Function Name                 | Min             | Avg    | Median | Max    | # Calls |",
+    "| deposit                       |           38216 | 120354 | 120573 | 125553 |     264 |",
+    "| depositUSDC                   |           68991 |  77459 |  69027 | 120483 |    1398 |",
+    "| fulfillAndPayWithFee          |           34258 | 440468 | 584381 | 602163 |       8 |",
+    "| lockLiquidity                 |           80462 |  95155 |  97562 |  97814 |       7 |",
+    "| receiveCctp                   |           37808 | 253451 | 281002 | 445509 |       5 |",
+    "| restore                       |           37033 | 246894 | 351825 | 351825 |       3 |",
+    "| unlockLiquidity               |          121640 | 121640 | 121640 | 121640 |       1 |",
+    "| withdraw                      |           35942 | 123258 | 123258 | 210574 |       2 |",
+    "| withdrawUSDC                  |           59257 | 173331 | 175720 | 210076 |    2123 |"
+  ],
+  "webwide": [
+    "ElligenttTreasury Generated \u00b7 Experimental \u00b7 Not audited",
+    "Compiled \u00b7 0.8.24 \u00b7 64 ABI entries",
+    "ElligenttTreasury Generated \u00b7 Experimental \u00b7 Not audited",
+    "Compiled \u00b7 0.8.24 \u00b7 64 ABI entries",
+    "ElligenttTreasuryVaultV2 Generated \u00b7 Experimental \u00b7 Not audited",
+    "Compiled \u00b7 0.8.24 \u00b7 133 ABI entries",
+    "PASS local governance and linked vault in Test Lab",
+    "PASS Workspace selects the Vault ahead of TreasuryEvidence",
+    "PASS artifact binding, stale publication, theme, network, archive and mode",
+    "PASS builders, export, constructor, mobile, guide, Basic allowlist"
+  ],
+  "privateBrowserWide": [
+    "ElligenttTreasury Generated \u00b7 Experimental \u00b7 Not audited",
+    "Compiled \u00b7 0.8.24 \u00b7 65 ABI entries",
+    "A PASS exact import, export and compilation in browser",
+    "ElligenttTreasuryVaultV2 Generated \u00b7 Experimental \u00b7 Not audited",
+    "Compiled \u00b7 0.8.24 \u00b7 133 ABI entries",
+    "B PASS exact import, export and compilation in browser"
+  ],
+  "privateBrowserFixed": [
+    "ElligenttTreasury Generated \u00b7 Experimental \u00b7 Not audited",
+    "Compiled \u00b7 0.8.24 \u00b7 68 ABI entries",
+    "A PASS exact import, export and compilation in browser",
+    "ElligenttTreasuryVaultV2 Generated \u00b7 Experimental \u00b7 Not audited",
+    "Compiled \u00b7 0.8.24 \u00b7 132 ABI entries",
+    "B PASS exact import, export and compilation in browser"
+  ]
+}

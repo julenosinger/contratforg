@@ -5,7 +5,7 @@ export function quorum(c){
     mapping(uint256=>address) public emitter;
     uint256 public threshold=${c.quorum};
     uint256 public count=${c.verifiers.length};
-    mapping(bytes32=>uint256) public limit;
+    mapping(bytes32=>uint256) public limit;${c.unlimited?'\n    mapping(bytes32=>bool) public hasLimit;':''}
     mapping(bytes32=>uint256) public exposure;
     mapping(bytes32=>uint256) private orderFeeVersion;
     mapping(bytes32=>bytes32) public reservedNonce;
@@ -21,7 +21,7 @@ export function quorum(c){
     }
     function updateRisk(address a,uint256[10] calldata x) external policy {
         require(x[2]<=x[0] && x[0]<=x[1]);
-        for(uint256 j=0;j<10;j++)require(x[j]<=type(uint128).max);
+${c.unlimited?'':'        for(uint256 j=0;j<10;j++)require(x[j]<=type(uint128).max);'}
         require(x[3]>=x[4] && x[4]>=x[5] && x[6]>=x[5]);
         require(x[7]>0 && x[8]>0 && x[9]>=x[8] && x[9]>=x[5]);
         IReview(vault).applyRisk(a,x);
@@ -38,11 +38,16 @@ export function quorum(c){
         emit Verifiers(previous,next,quorum);
     }
     function setScope(address asset,uint8 kind,bytes32 key,uint256 cap) external policy {
-        require(kind<3 && cap<=type(uint128).max);
+${c.unlimited?`        require(kind<3 && key!=0);
+        bytes32 scope=keccak256(abi.encode(asset,kind,key));
+        emit ScopeLimit(scope,limit[scope],cap);
+        hasLimit[scope]=true;
+        limit[scope]=cap;
+`:`        require(kind<3 && cap<=type(uint128).max);
         bytes32 scope=keccak256(abi.encode(asset,kind,key));
         emit ScopeLimit(scope,limit[scope]==0?type(uint256).max:limit[scope]-1,cap);
         limit[scope]=cap+1;
-    }
+`}    }
     function approveRecovery(bytes32 id,address from,uint256 amount,bytes32 provenance) external policy {
         require(from!=address(0) && amount!=0 && provenance!=0 && orders[id].id!=0);
         approval[id]=keccak256(abi.encode(from,amount,provenance));
@@ -58,7 +63,7 @@ export function quorum(c){
             bytes32 scope=keccak256(abi.encode(o.asset,i,keys[i]));
             if(add){
                 uint256 ceiling=limit[scope];
-                require((exposure[scope]+=o.gross)<=(ceiling==0?cap:ceiling-1));
+                require((exposure[scope]+=o.gross)<=(${c.unlimited?'hasLimit[scope]?ceiling:cap':'ceiling==0?cap:ceiling-1'}));
             }else exposure[scope]-=o.gross;
         }
     }

@@ -31,6 +31,14 @@ try{
    await locator.evaluate(el=>{el.closest('details').open=true;});
    await locator.fill(String(value));
  };
+ const wide=process.env.WIDE==='1';
+ const selectMode=async value=>{
+   const mode=page.locator('#t1-capacity');
+   await mode.evaluate(el=>{el.closest('details').open=true;});
+   await mode.selectOption(value);
+   assert.equal(await mode.inputValue(),value);
+ };
+ let exported;
  const build=async name=>{
    await page.check('#t1-confirmed');
    await click('Generate contract');
@@ -48,7 +56,10 @@ try{
    assert.match(await page.locator('#treAdvanced aside').innerText(),/Artifact 0x[0-9a-f]{64}/);
    await click('Copy complete source');
    const copied=await page.evaluate(()=>navigator.clipboard.readText());
-   assert.match(copied,/^\/\/ SPDX-License-Identifier: MIT\n\/\/ ContractForge T4\.1 .*\npragma solidity/);
+   if(wide){
+     assert.match(copied,/^\/\/ SPDX-License-Identifier: MIT\n\/\/ ContractForge T4\.2 .*\npragma solidity/);
+     assert.match(copied,/UNLIMITED_STRUCTURAL_CAPACITY=true/);
+   }else assert.match(copied,/^\/\/ SPDX-License-Identifier: MIT\n\/\/ ContractForge T4\.1 .*\npragma solidity/);
    assert.equal(copied,await page.evaluate(()=>pendingSource.code));
    for(const type of ['source','ABI','bytecode','review',...(name.includes('Vault')?['Evidence ABI']:['Registry ABI'])]){
 
@@ -59,6 +70,8 @@ try{
      if(type==='source')assert.equal(fs.readFileSync(await file.path(),'utf8'),copied);
      if(type==='review'){
        const review=JSON.parse(fs.readFileSync(await file.path()));
+       exported=await file.path();
+       assert.equal(review.configuration.capacity,wide?'unlimited':'fixed');
        assert.equal(review.status.deploymentReady,false);
        assert.equal(review.configuration.chain,5042);
        assert.equal(review.target,name);
@@ -77,6 +90,13 @@ try{
  await page.waitForSelector('#t1-max',{state:'attached'});
  assert.equal(await page.inputValue('#t1-max'),'1000');
  assert(!await page.isChecked('#t1-confirmed'));
+ assert.equal(await page.inputValue('#t1-capacity'),'fixed');
+ if(wide){
+   await selectMode('unlimited');
+   assert.equal(await page.locator('#t1-hardDaily').count(),0);
+   await page.reload();
+   assert.equal(await page.inputValue('#t1-capacity'),'unlimited');
+ }
  await build(gov.name);
  await page.evaluate(()=>{window.oldBuild=window.cfTreasury.bind();window.oldOp=deployOpSnapshot();toggleTheme();});
  await fill('threshold','3');
@@ -88,6 +108,11 @@ try{
  await build(gov.name);
  await click('B · Configure Vault');
  const vault=config();
+ if(wide){
+   await selectMode('unlimited');
+   assert.equal(await page.locator('#t1-0-structural').count(),0);
+   await fill('0-withdrawal','65');
+ }
  await fill('search','HyperEVM');
  assert((await page.locator('#t1-list label').first().innerText()).includes('19'));
  await page.check('#t1-domain-19');
@@ -97,6 +122,7 @@ try{
  const proposal=page.waitForEvent('download');
  await click('Export proposal data');
  const change=JSON.parse(fs.readFileSync(await (await proposal).path()));
+ assert.equal(change.capacity,wide?'unlimited':'fixed');
  assert.equal(change.cap,'100000000');
  assert.equal(change.steps.length,2);
  await fill('search','');
@@ -178,6 +204,17 @@ try{
  assert.equal(await page.locator('#cf-contracts').inputValue(),'Builder.sol:'+vault.name);
  await page.evaluate(()=>navigateTo('treasury'));
  console.log('PASS Workspace selects the Vault ahead of TreasuryEvidence');
+ if(wide){
+   await selectMode('fixed');
+   assert(await page.evaluate(()=>!pendingSource.code && !window.cfTreasury.bind()));
+   page.once('dialog',d=>d.accept());
+   const pick=page.waitForEvent('filechooser');
+   await click('Import review');
+   await (await pick).setFiles({name:'review.json',mimeType:'application/json',buffer:fs.readFileSync(exported)});
+   await page.waitForFunction(()=>document.querySelector('#t1-capacity')?.value==='unlimited');
+   assert.equal(await page.inputValue('#t1-0-withdrawal'),'65');
+   assert(!await page.isChecked('#t1-confirmed'));
+ }
  await page.setViewportSize({width:390,height:844});
  await page.waitForTimeout(350);
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

@@ -4,15 +4,16 @@ export function governanceLimits(c){
     mapping(address=>uint256) public recognized;
     mapping(address=>bool) public enabled;
     mapping(address=>uint8) public precision;
-    mapping(address=>uint256) public absoluteSingle;
+${c.unlimited?`    mapping(bytes32=>bool) public recognizedReference;
+`:`    mapping(address=>uint256) public absoluteSingle;
     mapping(address=>uint256) public absoluteDay;
     mapping(bytes32=>bool) public recognizedReference;
     mapping(address=>uint256) public hardSingle;
     mapping(address=>uint256) public hardDay;
-    mapping(address=>bytes32) public fundingVault;
-    struct Brake {uint128 one;uint128 day;uint256 until;}
+`}    mapping(address=>bytes32) public fundingVault;
+    struct Brake {${c.amountType} one;${c.amountType} day;uint256 until;}
     mapping(address=>Brake) public brake;
-    event Limits(address indexed asset,uint256 one,uint256 day,uint256 hardOne,uint256 hardDaily,bool enabled);
+    ${c.unlimited?'event OperatingLimits(address indexed asset,uint256 one,uint256 day,bool enabled);':'event Limits(address indexed asset,uint256 one,uint256 day,uint256 hardOne,uint256 hardDaily,bool enabled);'}
     event Restricted(address indexed asset,uint256 one,uint256 day,uint256 until,bytes32 reason);
     event Recognized(address indexed asset,uint256 amount,bytes32 indexed referenceId);
     event Recovered(address indexed asset,address indexed to,uint256 amount);
@@ -28,11 +29,11 @@ export function governanceLimits(c){
         return balance>recognized[a]?balance-recognized[a]:0;
     }
     function _set(address a,uint256 one,uint256 day,bool active) private {
-        require(accepted[a] && one>0 && one<=day && one<=hardSingle[a] && day<=hardDay[a]);
+        require(accepted[a] && one>0 && one<=day${c.unlimited?'':' && one<=hardSingle[a] && day<=hardDay[a]'});
         maximum[a]=one;daily[a]=day;enabled[a]=active;
-        emit Limits(a,one,day,hardSingle[a],hardDay[a],active);
+        ${c.unlimited?'emit OperatingLimits(a,one,day,active);':'emit Limits(a,one,day,hardSingle[a],hardDay[a],active);'}
     }
-    function _asset(address a,uint256 one,uint256 day,uint8 decimals,uint256 ceiling,uint256 period) private {
+    function _asset(address a,uint256 one,uint256 day,uint8 decimals${c.unlimited?'':',uint256 ceiling,uint256 period'}) private {
         require(!accepted[a] && a!=address(this) && fundingVault[a]==0 && scanned[a]==0);
         ${c.arc?'require(a!=ARC_USDC);':''}
         if(a!=address(0)){
@@ -43,10 +44,10 @@ export function governanceLimits(c){
             tokenCode[a]=a.codehash;
             _read(a);
         }else precision[a]=18;
-        require(ceiling<=period && period<=type(uint128).max);
+${c.unlimited?'':`        require(ceiling<=period && period<=type(uint128).max);
         absoluteSingle[a]=ceiling; absoluteDay[a]=period;
         hardSingle[a]=ceiling; hardDay[a]=period;
-        accepted[a]=true;
+`}        accepted[a]=true;
         _set(a,one,day,true);
     }
     function effective(address a) public view returns(uint256 one,uint256 day){
@@ -58,7 +59,7 @@ export function governanceLimits(c){
             if(day>b.day)day=b.day;
         }
     }
-    function restrict(address a,uint128 one,uint128 day,uint256 until,bytes32 reason) external nonReentrant {
+    function restrict(address a,${c.amountType} one,${c.amountType} day,uint256 until,bytes32 reason) external nonReentrant {
         require(msg.sender==guardian && enabled[a] && reason!=0 && one<=day);
         (uint256 m,uint256 d)=effective(a);
         require(one<=m && day<=d && until>block.timestamp && until<=block.timestamp+3 days && until>=brake[a].until);
@@ -109,7 +110,11 @@ export function governanceLimits(c){
             depositSource[a]=p.value==1;
             emit SourcePermission(a,p.value==1);
         }else if(k==Action.Register){
-            (uint8 decimals,uint256 day,uint256 ceiling,uint256 period)=abi.decode(p.data,(uint8,uint256,uint256,uint256));
+${c.unlimited?`            require(p.data.length==64);
+            (uint8 decimals,uint256 day)=abi.decode(p.data,(uint8,uint256));
+            require(decimals<=36);
+            _asset(a,p.value,day,decimals);
+`:`            (uint8 decimals,uint256 day,uint256 ceiling,uint256 period)=abi.decode(p.data,(uint8,uint256,uint256,uint256));
             require(decimals<=36 && period<=${c.newCap} * uint256(10)**decimals);
             _asset(a,p.value,day,decimals,ceiling,period);
         }else if(k==Action.Ceilings){
@@ -118,8 +123,8 @@ export function governanceLimits(c){
             hardSingle[a]=p.value;
             hardDay[a]=day;
             _set(a,maximum[a],daily[a],enabled[a]);
-        }else if(k==Action.Configure){
-            _set(a,p.value,abi.decode(p.data,(uint256)),enabled[a]);
+`}        }else if(k==Action.Configure){
+            ${c.unlimited?'require(p.data.length==32);\n            ':''}_set(a,p.value,abi.decode(p.data,(uint256)),enabled[a]);
         }else if(k==Action.Activate){
             require(p.value<=1 && enabled[a]!=(p.value==1));
             // No debts accrue here. Unexecuted payments expire with this epoch.

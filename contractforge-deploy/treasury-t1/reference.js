@@ -10,7 +10,11 @@ export async function reference(kind,text){
   const code=text.replace(/\r\n?/g,'\n').trim().replace(/^```(?:solidity|sol)?\s*\n/i,'').replace(/\n```$/,'').trim();
   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(code));
   const hash=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
-  if(hash!==fingerprints[kind])throw Error('This file does not match the T4 reference export for this mode. Draft unchanged.');
+  const t41={
+    governance:'2193e9d69c26feab1e95b16b79855a75152b60c666221306e245556e90446146',
+    vault:'5a9cb7dd1d9279a6e1330aeb7eb63b4add4b9b4811241d6a10da8fc00f23d74a'
+  };
+  if(hash!==fingerprints[kind] && hash!==t41[kind])throw Error('This file does not match the T4 or T4.1 reference export for this mode. Draft unchanged.');
   const chain=5042;
   const base={chain,kind,confirmed:false};
   const [usd,eur,btc]=profile(chain);

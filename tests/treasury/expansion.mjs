@@ -10,7 +10,7 @@ for(const chain of [5042,5042002]){
   const base=config(chain);
   const assets=base.assets.concat({...base.assets[1],symbol:'WETH',token:weth.token,decimals:18});
   for(const c of [{...gov,chain},{...base,assets,domains:rows.map(x=>x.domain),fastDomains:rows.filter(x=>x.fast).map(x=>x.domain)}]){
-    const code=source(c);
+    const code=source(process.env.WIDE==='1'?{...c,capacity:'unlimited'}:c);
     const standard={language:'Solidity',sources:{'Expansion.sol':{content:code}},settings:{optimizer:{enabled:true,runs:200},
       outputSelection:{'*':{'*':['evm.bytecode.object','evm.deployedBytecode.object']}}}};
     const result=JSON.parse(execFileSync(process.env.TREASURY_SOLC||'solc',['--standard-json'],{input:JSON.stringify(standard),maxBuffer:8e6}));

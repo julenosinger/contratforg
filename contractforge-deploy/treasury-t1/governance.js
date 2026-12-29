@@ -1,6 +1,6 @@
 import {registry} from './registry.js';
 import {governanceLimits} from './limits.js';
-import {methods} from './methods.js';
+import {controlMethods} from './methods.js';
 // No arbitrary self-execution. Only named governance actions can mutate the policy.
 export function governance(c) {
   return `
@@ -44,7 +44,7 @@ contract ${c.name} is ReentrancyGuard {
     mapping(uint256=>bytes32) public proposedReceipt;
     mapping(address=>bytes32) private scanned;
     mapping(address=>bytes32) public tokenCode;
-    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V4.1");}
+    function treasuryAuthority() external pure returns(bytes32){return keccak256("${c.authority}");}
     mapping(address => bool) public accepted;
     mapping(address => mapping(uint256 => uint256)) public spent;
     mapping(address => uint256) public maximum;
@@ -55,7 +55,7 @@ contract ${c.name} is ReentrancyGuard {
     uint256 public sequence;
     address public guardian = ${c.guardian};
     bool public paused;
-    bool public constant ROLLING=${c.rolling};
+${c.unlimited?'    bool public constant UNLIMITED_STRUCTURAL_CAPACITY=true;\n':''}    bool public constant ROLLING=${c.rolling};
     uint256 public constant DELAY = ${c.delay};
     uint256 public constant TTL = ${c.ttl};
     event Proposed(uint256 indexed id, address indexed proposer, Action action, address target, address replacement, uint256 value, bytes data, uint256 epoch, uint256 expires);
@@ -76,9 +76,9 @@ contract ${c.name} is ReentrancyGuard {
         require(block.chainid == ${c.chain});
 ${c.signers.map(a=>'        _member('+a+', true);').join('\n')}
         require(threshold >= 2 && threshold <= count);
-        _asset(address(0), ${c.max}, ${c.daily},18,${c.hardMax},${c.hardDaily});
-${c.tokens.map(t=>'        _asset('+t.join(', ')+');').join('\n')}
-${c.routes.map(t=>'        _route('+t.join(', ')+', true);').join('\n')}
+        _asset(address(0), ${c.max}, ${c.daily},18${c.unlimited?'':','+c.hardMax+','+c.hardDaily});
+${c.tokens.map(t=>'        _asset('+(c.unlimited?t.slice(0,4):t).join(', ')+');').join('\n')}
+${c.routes.map(t=>'        _route('+(c.unlimited?t.slice(0,4):t).join(', ')+', true);').join('\n')}
         emit Policy(epoch, threshold, count);
     }
     receive() external payable { emit Received(msg.sender, msg.value); }
@@ -121,7 +121,7 @@ ${c.routes.map(t=>'        _route('+t.join(', ')+', true);').join('\n')}
         }
     }
     function _length(bytes4 k) private pure returns(uint256) {
-${Object.entries(methods).map(([sig,n])=>'        if(k==bytes4(keccak256("'+sig+'")))return '+(4+32*n)+';').join('\n')}
+${Object.entries(controlMethods(c.unlimited)).map(([sig,n])=>'        if(k==bytes4(keccak256("'+sig+'")))return '+(4+32*n)+';').join('\n')}
         return 0;
     }
     function _route(address a,bytes4 selector,bool yes) private {
