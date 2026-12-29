@@ -65,7 +65,7 @@ export function catalog(root,c,{add,note,button,actions,save,update}){
 function editor(root,c,{add,note,button,actions,save}){
   const panel=add(root,'details','bld-block');
   add(panel,'summary','','Prepare a route change');
-  note(panel,'Read-only proposal helper for an existing T4 Vault. This does not edit the constructor. Read the version from directory.route(evidence, domain, token, version). Use 0 only for a new pair.');
+  note(panel,'Read-only proposal helper for an existing T4.1 Vault. This does not edit the constructor. Read the version from directory.route(evidence, domain, token, version). Use 0 only for a new pair.');
   function field(label,type='input'){
     const wrap=add(panel,'div','field');
     const title=add(wrap,'label','',label);
@@ -79,7 +79,7 @@ function editor(root,c,{add,note,button,actions,save}){
   for(const p of list)add(pair,'option','',routes(c.chain).find(r=>r.domain===p.domain).name+' · '+p.domain+' · '+p.symbol);
   const version=field('Current route version');
   const action=field('Operation','select');
-  for(const s of ['Stage new revision','Activate or resume','Suspend starts','Isolate payments and mints','Retire after settlement'])add(action,'option','',s);
+  for(const s of ['Stage new revision','Activate or resume','Suspend starts','Isolate payments and mints','Retire after settlement','Allow late receipts only (retired)'])add(action,'option','',s);
   const limit=field('Maximum gross exposure in tokens');
   const fast=field('Permit Fast as well');fast.type='checkbox';
   function refresh(){

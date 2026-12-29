@@ -10,7 +10,7 @@ export function proposals(chain){
 export function planChange(chain,index,version,action,limit,fast){
   const lane=proposals(chain)[index];
   if(!lane||!/^(0|[1-9][0-9]{0,9})$/.test(version)||+version>4294967295||
-    !Number.isInteger(action)||action<0||action>4||(!+version&&action!==0)||
+    !Number.isInteger(action)||action<0||action>5||(!+version&&action!==0)||
     (action===0&&+version===4294967295))throw Error('Check the current on-chain version and action.');
   if(fast&&(!lane.fast||action!==0))throw Error('Fast requires an eligible USDC revision.');
   const cap=action===0?limitAmount(limit,lane.decimals,'Route exposure'):0n;

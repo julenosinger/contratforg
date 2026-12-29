@@ -30,6 +30,9 @@ export function relayPlan(prepared,admin,verifiers,threshold,signatures){
     signatures.length!==threshold+1)throw Error('Stale order or wrong quorum');
   const addresses=signatures.map(bytes=>u.recoverAddress(digest,bytes));
   const authorized=new Set(verifiers.map(a=>u.getAddress(a)));
+  if(authorized.size!==verifiers.length||authorized.size<threshold||authorized.size>8||
+    authorized.has(u.getAddress(admin))||authorized.has(u.getAddress(o.operator))||
+    u.getAddress(admin)===u.getAddress(o.operator))throw Error('Invalid verifier roster');
   if(new Set(addresses).size!==addresses.length||addresses[0]!==u.getAddress(admin)||
     addresses.slice(1).some(a=>!authorized.has(a)))throw Error('Invalid role or duplicate signer');
   const sorted=signatures.slice(1).map((sig,i)=>[addresses[i+1],sig])
@@ -42,4 +45,28 @@ export function relayPlan(prepared,admin,verifiers,threshold,signatures){
   ];
   if(o.circleNonce!==ethers.constants.HashZero)steps.push(['evidence','bindMessage',[o.id,o.circleNonce]]);
   return steps;
+}
+
+// Before reserving an idempotency key in the application database. Unknown payment
+// state fails closed. The caller must authenticate the backend and read a finalized
+// fee policy at a pinned block. This adapter never charges the customer.
+export function planFee({application,operation,module,gross,rate,limit,ceiling,feeVersion,backendState}){
+  const amount=x=>{
+    if(typeof x!=='bigint' && !(typeof x==='string'&&/^(0|[1-9][0-9]{0,38})$/.test(x)))throw Error('Use integer base units');
+    const n=BigInt(x);
+    if(n<0n||n>=1n<<128n)throw Error('Amount out of range');
+    return n;
+  };
+  const [total,bps,operating,absolute,version]=[gross,rate,limit,ceiling,feeVersion].map(amount);
+  if(!total||!version||bps>operating||operating>absolute||absolute>2000n)throw Error('Invalid fee policy');
+  for(const id of [application,operation,module])
+    if(!u.isHexString(id,32)||BigInt(id)===0n)throw Error('Missing canonical identifier');
+  if(backendState!=='unbilled')throw Error('Reconcile existing or uncertain backend charge first');
+  const fee=total*bps/10000n;
+  const turbo=module.toLowerCase()===u.id('Turbo Bridge');
+  return {
+    reservation:u.keccak256(u.defaultAbiCoder.encode(['bytes32','bytes32'],[application,operation])),
+    path:turbo?'signed-order':fee?'bill-and-collect':'zero-fee',
+    version:version.toString(),fee:fee.toString(),net:(turbo?total-fee:total).toString()
+  };
 }

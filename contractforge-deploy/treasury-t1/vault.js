@@ -61,6 +61,7 @@ contract ${c.name} is ReentrancyGuard {
     enum Role { Admin, Guardian, Depositor, Operator, Settlement, Rebalancer }
     address public owner;
     address public pendingOwner;
+    bytes32 private successorHash;
     TreasuryEvidence public evidence;
     mapping(address=>uint256) private _capital;
     function accounted(address a) external view stable returns(uint256){return _capital[a];}
@@ -68,7 +69,7 @@ contract ${c.name} is ReentrancyGuard {
 
     ${controls(c)}
     ${fees(native)}
-    uint256 private constant MAX_FEE = ${c.cap};
+    uint256 public constant MAX_FEE = ${c.absoluteFee};
     uint256 private constant MAX_LIFETIME = ${c.life};
     bytes32 public constant TURBO = keccak256("Turbo Bridge");
     address private constant PRIMARY = ${turbo};
@@ -80,6 +81,15 @@ ${legacy.map(a=>'    address public constant '+a.symbol.toUpperCase()+' = '+a.to
     mapping(address=>Book) private _books;
     mapping(address=>mapping(uint256=>uint256)) public dailyOut;
     mapping(address=>mapping(uint256=>uint256)) public dailyPaid;
+    bool public constant ROLLING=${c.rolling};
+    // Both ledgers use the same immutable clock. A policy change never erases buckets.
+    function _consume(mapping(uint256=>uint256) storage ledger,uint256 n,uint256 cap) private {
+        ${c.rolling?`uint256 h=block.timestamp/1 hours;
+        uint256 total=n;
+        for(uint256 j=0;j<=24 && j<=h;++j)total+=ledger[h-j];
+        require(total<=cap);
+        ledger[h]+=n;`:`require((ledger[block.timestamp/1 days]+=n)<=cap);`}
+    }
     mapping(bytes32=>Intent) private intents;
     mapping(bytes32=>State) private _state;
 
@@ -114,14 +124,23 @@ ${legacy.map(a=>'    address public constant '+a.symbol.toUpperCase()+' = '+a.to
     modifier governance(){ _checkOwner(); _; _receipt(); }
     function _checkRole(Role role) private view {require(roles[role][msg.sender]);}
     modifier only(Role role){ _checkRole(role); _; }
-    function books(address a) external view stable returns(Book memory){return _books[a];}
+    // These fixed-size tuples have no dynamic offsets. Read only the documented
+    // slots, writing the ABI result directly to fresh memory. No storage writes.
+    function books(address a) external view stable returns(Book memory){
+        Book storage b=_books[a];
+        assembly ("memory-safe") {
+            let out:=mload(0x40)
+            for {let j:=0} lt(j,9) {j:=add(j,1)} {mstore(add(out,mul(j,32)),sload(add(b.slot,j)))}
+            return(out,288)
+        }
+    }
     function intentState(bytes32 id) external view stable returns(State){return _state[id];}
     constructor(${c.linked?"address initialGovernance":""}) {
         require(block.chainid==${c.chain});
         ${c.linked?'require(initialGovernance!=address(0));':''}
-        evidence=new TreasuryEvidence(${c.cctp?'IRouteAuthority('+c.owner+').directory()':''});
+        evidence=new TreasuryEvidence(${c.cctp?c.owner:''});
         owner=${c.owner};
-        ${c.linked||c.cctp?'require(IAuthority(owner).treasuryAuthority()==keccak256("ContractForge Governance V4"));':''}
+        ${c.linked||c.cctp?'require(IAuthority(owner).treasuryAuthority()==keccak256("ContractForge Governance V4.1"));':''}
         require(!evidence.verifier(owner) && owner!=address(this) ${c.contractOwner?'&& owner.code.length>0':''});
         emit Ownership(owner,address(0));
 ${c.roles.map(([k,v])=>'        _role(Role.'+k+','+v+',true);').join('\n')}
@@ -143,19 +162,32 @@ ${entries.map(([k,v])=>'        _rate(asset,keccak256("'+k+'"),'+v+');').join('\
 
         emit Asset(a,symbol,p.decimals);
     }
-    function policy(address a) external view returns(Policy memory){return policies[a];}
+    function policy(address a) external view stable returns(Policy memory){
+        Policy storage p=policies[a];
+        assembly ("memory-safe") {
+            let out:=mload(0x40)
+            let flags:=sload(p.slot)
+            // decimals, deposit, withdraw and fulfill occupy one byte each.
+            for {let j:=0} lt(j,4) {j:=add(j,1)} {mstore(add(out,mul(j,32)),byte(sub(31,j),flags))}
+            // structural single and ten uint256 limits
+            for {let j:=1} lt(j,12) {j:=add(j,1)} {mstore(add(out,mul(add(j,3),32)),sload(add(p.slot,j)))}
+            return(out,480)
+        }
+    }
     function _eligible(address a) private view {
         require(a!=address(0) && a!=address(this) && a!=owner && occupied[a]==0 && !evidence.verifier(a));
     }
     function transferOwnership(address next) external governance {
         _eligible(next);
         ${c.contractOwner?"require(next.code.length>0);":""}
-        if(next.code.length>0)require(IAuthority(next).treasuryAuthority()==keccak256("ContractForge Governance V4"));
+        ${c.cctp?'evidence.checkSuccessor(next);':c.linked?'require(next.codehash==owner.codehash);':'if(next.code.length>0)require(IAuthority(next).treasuryAuthority()==keccak256("ContractForge Governance V4.1"));'}
+        successorHash=next.codehash;
         pendingOwner=next;
         emit Ownership(owner,next);
     }
     function acceptOwnership() external stable {
-        require(msg.sender==pendingOwner && !evidence.verifier(msg.sender));
+        require(msg.sender==pendingOwner && msg.sender.codehash==successorHash && !evidence.verifier(msg.sender));
+        ${c.cctp?'evidence.checkSuccessor(msg.sender);':''}
         owner=msg.sender;
         ++permissionEpoch;++policyVersion;_receipt();
         pendingOwner=address(0);
@@ -250,7 +282,7 @@ ${entries.map(([k,v])=>'        _rate(asset,keccak256("'+k+'"),'+v+');').join('\
     function _push(address a,address to,uint256 n) private {
         Policy storage p=policies[a];
         require(to!=address(this) && to!=address(0) && n>0 && n<=p.single);
-        require((dailyOut[a][block.timestamp/1 days]+=n)<=p.limits[9]);
+        _consume(dailyOut[a],n,p.limits[9]);
         uint256 beforeBalance=_balance(a,address(this));
         require(beforeBalance>=_capital[a]);
         _capital[a]-=n;
@@ -297,19 +329,33 @@ ${entries.map(([k,v])=>'        _rate(asset,keccak256("'+k+'"),'+v+');').join('\
     function fundCapital(address a,uint256 n) external payable {require(msg.sender==owner);_deposit(a,n);}
     function _withdraw(address a,uint256 n) private governance open(16) nonReentrant {
         require(policies[a].withdraw && n<=policies[a].limits[8] && n<=_free(a,policies[a].limits[0]));
-        _books[a].withdrawn+=n;
-        _push(a,owner,n);
+        _returnCapital(a,owner,n);
         emit Withdrawn(a,owner,n);
     }
     function withdraw(address a,uint256 n) external {_withdraw(a,n);}
 ${legacy.map(a=>['deposit','withdraw'].map(k=>'    function '+k+(a.symbol==='cirBTC'?'CirBTC':a.symbol)+'(uint256 amount) external { _'+k+'('+a.symbol.toUpperCase()+',amount); }').join('\n')).join('\n')}
     function rebalance(address a,address to,uint256 n) external only(Role.Rebalancer) open(32) nonReentrant {
         require(policies[a].withdraw && !closed[a] && n<=policies[a].limits[8] && destinations[to] && n<=_free(a,policies[a].limits[1]));
-        _books[a].withdrawn+=n;
-        _push(a,to,n);
+        _returnCapital(a,to,n);
         emit Rebalanced(a,to,n);
     }
-    function intent(bytes32 id) external view stable returns(Intent memory){return intents[id];}
+    function _returnCapital(address a,address to,uint256 n) private {
+        _books[a].withdrawn+=n;
+        _push(a,to,n);
+    }
+    function intent(bytes32 id) external view stable returns(Intent memory){
+        Intent storage i=intents[id];
+        assembly ("memory-safe") {
+            let out:=mload(0x40)
+            // Two full address slots, four uints, proof, packed locked/operator, epoch.
+            for {let j:=0} lt(j,7) {j:=add(j,1)} {mstore(add(out,mul(j,32)),sload(add(i.slot,j)))}
+            let pair:=sload(add(i.slot,7))
+            mstore(add(out,224),and(pair,1))
+            mstore(add(out,256),and(shr(8,pair),sub(shl(160,1),1)))
+            mstore(add(out,288),sload(add(i.slot,8)))
+            return(out,320)
+        }
+    }
     function register(bytes32 id,address asset,address to,address operator,uint256 gross,uint256 fee,uint256 deadline)
         external open(1) stable returns(uint256 cap,uint256 version){
         require(msg.sender==address(evidence) && _state[id]==State.None);
@@ -318,7 +364,9 @@ ${legacy.map(a=>['deposit','withdraw'].map(k=>'    function '+k+(a.symbol==='cir
         uint256 rate=feeBps[asset][TURBO];
         require(rate<=feeLimit && fee==gross*rate/10000);
         outstanding[asset]++;
-        intents[id]=Intent(asset,to,gross,fee,gross-fee,deadline,0,false,operator,generation);
+        Intent storage i=intents[id];
+        i.asset=asset;i.beneficiary=to;i.gross=gross;i.fee=fee;
+        i.net=gross-fee;i.deadline=deadline;i.operator=operator;i.epoch=generation;
         _state[id]=State.Created;
         emit IntentCreated(id,to,asset,gross);
         return(p.limits[3],feeVersion);
@@ -364,12 +412,13 @@ ${legacy.map(a=>['deposit','withdraw'].map(k=>'    function '+k+(a.symbol==='cir
         Book storage b=_books[a];
         (bool covered,)=_coverage(a,p.limits[0]);
         require(covered);
-        require((dailyPaid[a][block.timestamp/1 days]+=gross)<=p.limits[6]);
+        _consume(dailyPaid[a],gross,p.limits[6]);
         require((b.pending+=gross)<=p.limits[4]);
         b.locked-=gross;
         b.payments+=i.net;
         b.retained+=fee;
-        _progress[id]=Reconciliation(block.timestamp,0,0,Resolution.Due);
+        _progress[id].paidAt=block.timestamp;
+        _progress[id].status=Resolution.Due;
         evidence.charge(id);
         _state[id]=State.Fulfilled;
         i.locked=false;

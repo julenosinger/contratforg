@@ -10,7 +10,7 @@ export function controls(c){
     uint256 public policyVersion=1;
     uint256 public permissionEpoch=1;
     uint256 public feeVersion=1;
-    uint256 public feeLimit=MAX_FEE;
+    uint256 public feeLimit=${c.cap};
     uint256 public lifetime=MAX_LIFETIME;
     uint256 public constant POLICY_DELAY=${c.policyDelay};
     mapping(bytes32=>uint256) public eta;
@@ -80,7 +80,7 @@ export function controls(c){
     }
     function updateGlobal(uint256 cap,uint256 life) external governance {
         _delay();
-        require(cap<=2000 && life>0 && life<=30 days);
+        require(cap<=MAX_FEE && life>0 && life<=30 days);
         emit GlobalPolicy(policyVersion,feeLimit,cap,lifetime,life);
         feeLimit=cap;lifetime=life;
         ++feeVersion;

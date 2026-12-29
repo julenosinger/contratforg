@@ -2,7 +2,7 @@
 const get=id=>document.getElementById(id);
 const historyKey='cf:treasury:history:2';
 const hash=x=>ethers.utils.id(typeof x==='string'?x:JSON.stringify(x));
-const isTreasury=s=>s?.template==='treasury'||s?.template?.startsWith('treasury-')||/ContractForge T[1234] \| maturity: experimental/.test(s?.code||'');
+const isTreasury=s=>s?.template==='treasury'||s?.template?.startsWith('treasury-')||/ContractForge T[1234](?:\.1)? \| maturity: experimental/.test(s?.code||'');
 const advanced=s=>isTreasury(s)&&s.template!=='treasury';
 let selected, last, archive=[];
 try{const rows=JSON.parse(localStorage.getItem(historyKey)||'[]');if(Array.isArray(rows))archive=rows;}catch{}
@@ -75,7 +75,7 @@ export function recordBuild(s,result,display){
   selected={s,b,artifact,display,version:get('solcVersion').value,code:result.bytecode,abi:result.abi};
   s.facts=[['Source hash',b.source],['Bytecode hash',b.bytecode],['Artifact hash',artifact]];
   window.__lastCompiledABI=result.abi;window.__lastCompiledBytecode=result.bytecode;
-  display.textContent='Compiled · Solidity '+b.compiler+' · '+b.runtimeBytes+' runtime bytes · '+b.initBytes+' creation bytes\nArtifact '+artifact+'\nSource '+b.source+'\nBytecode '+b.bytecode;
+  display.textContent='Compiled · Solidity '+b.compiler+' · '+b.runtimeBytes+' runtime bytes · '+(24576-b.runtimeBytes)+' bytes free · '+initSize+' creation bytes including arguments · '+(49152-initSize)+' bytes free · '+(200*b.runtimeBytes)+' gas for principal code deposit only (excludes constructor, transaction and child)\nArtifact '+artifact+'\nSource '+b.source+'\nBytecode '+b.bytecode;
   renderCurrentContract();
   return {...b,artifact,compilerWarnings:(result.warnings||[]).map(w=>w.message),experimental:true,
     status:{generated:true,compiled:true,locallyTested:'unverified',forkTested:'unverified',securityReviewed:'unverified',independentlyAudited:'unverified',deploymentReady:false}};

@@ -15,6 +15,13 @@ export function ledger(c){
         uint256 withdrawn;
     }
     mapping(bytes32=>Receipt) private receipts;
+    // One economic operation per application, across all assets and modules.
+    mapping(bytes32=>bool) private committed;
+    function _claim(bytes32 application,bytes32 operation) private returns(bytes32 key){
+        key=keccak256(abi.encode(application,operation));
+        require(!committed[key]);
+        committed[key]=true;
+    }
     mapping(address=>uint256) public withdrawnRevenue;
     mapping(address=>uint256) public refundedRevenue;
     event Billed(bytes32 indexed key,bytes32 indexed app,bytes32 indexed operation,address asset,bytes32 module,address payer,uint256 due,uint256 version);
@@ -31,7 +38,7 @@ export function ledger(c){
         v.accounted(a);
         require(v.roles(0,msg.sender) && v.stops()&8==0);
         require(module!=TURBO && application!=0 && gross<=type(uint128).max);
-        key=keccak256(abi.encode(application,operation));
+        key=_claim(application,operation);
         uint256 rate=v.feeBps(a,module);
         uint256 due=gross*rate/10000;
         require(rate<=v.feeLimit() && due>0 && due<=v.depositLimit(a));

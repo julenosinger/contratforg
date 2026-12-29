@@ -101,7 +101,7 @@ export function generate(input,oz){
   const c={name:input.name,chain:Number(number(input.chain,'Chain ID',Number.MAX_SAFE_INTEGER,1))};
   c.arc=!!arc[c.chain];
   check(input.confirmed===true,'Review and confirm all public addresses');
-  check(/^[A-Z][A-Za-z0-9_]{0,62}$/.test(c.name)&&!['ICircleTokens','IRouteBook','IRouteAuthority','TreasuryRouteRegistry','ISignedOrigin','Brake','IReview','ITokenDecimals','IAuthority','ITreasuryTarget','Order','TreasuryEvidence','ECDSA','Receipt','Domain','Resolution','Reconciliation','IERC20','IERC165','IERC1363','SafeERC20','ReentrancyGuard','IMetadata','ITransmitter','Policy','Intent','Book','State','Role','Action','Proposal'].includes(c.name),'Use a unique Solidity name starting with a capital letter');
+  check(/^[A-Z][A-Za-z0-9_]{0,62}$/.test(c.name)&&!['IGovernanceProfile','IVaultLink','IEvidenceLink','ICircleTokens','IRouteBook','IRouteAuthority','TreasuryRouteRegistry','ISignedOrigin','Brake','IReview','ITokenDecimals','IAuthority','ITreasuryTarget','Order','TreasuryEvidence','ECDSA','Receipt','Domain','Resolution','Reconciliation','IERC20','IERC165','IERC1363','SafeERC20','ReentrancyGuard','IMetadata','ITransmitter','Policy','Intent','Book','State','Role','Action','Proposal'].includes(c.name),'Use a unique Solidity name starting with a capital letter');
   let body;
   if(input.kind==='governance'){
     c.signers=unique(lines(input.signers).map(address),'signer');
@@ -151,7 +151,9 @@ export function generate(input,oz){
     unique(c.emitters.map(t=>t[0]),'source chain');
     c.destinations=unique(lines(input.destinations).map(address),'destination');
     check(c.roles.length<=32 && c.destinations.length<=32 && (!!c.destinations.length===c.roles.some(([k])=>k==='Rebalancer')),'Pair rebalancers with approved destinations (up to 32 entries)');
-    c.cap=number(input.cap,'Fee ceiling',2000);
+    c.cap=number(input.cap,'Initial operational fee limit',2000);
+    c.absoluteFee=number(input.absoluteFee===''||input.absoluteFee==null?input.cap:input.absoluteFee,'Absolute structural fee ceiling',2000,c.cap);
+    c.rolling=input.rolling===true;
     c.life=number(input.life,'Intent lifetime',2592000,1);
     check(input.assets.length>0 && input.assets.length<=8,'Choose 1–8 assets');
     c.assets=input.assets.map(a=>policy(a,c));
@@ -176,7 +178,7 @@ export function generate(input,oz){
     check(!c.assets.some(a=>a.values[3]&&(!c.cctp||(a.token!==usdc&&!pairs(c.chain).some(p=>p.token===a.token))))||c.emitters.length,'Enter an approved event emitter for non-CCTP fulfillment');
     body=vault(c);
   }
-  const code='// SPDX-License-Identifier: MIT\n// ContractForge T4 | maturity: experimental | NOT AUDITED\npragma solidity ^0.8.24;\n\n// OpenZeppelin Contracts 5.4.0 (MIT)\n'+dependencies(oz)+'\n'+body+'\n';
+  const code='// SPDX-License-Identifier: MIT\n// ContractForge T4.1 | maturity: experimental | NOT AUDITED\npragma solidity ^0.8.24;\n\n// OpenZeppelin Contracts 5.4.0 (MIT)\n'+dependencies(oz)+'\n'+body+'\n';
   const labTokens=c.tokens?.map(([a,,,d])=>[a,d])||c.assets?.filter(a=>!a.native).map(a=>[a.token,a.values[0]])||[];
   const labEndpoints=c.cctp?[c.messenger,c.transmitter]:[];
   return {name:c.name,code,labTokens,labEndpoints,template:'treasury-'+input.kind,problems:[],chain:c.chain};

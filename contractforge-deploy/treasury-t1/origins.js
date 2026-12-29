@@ -17,8 +17,8 @@ const identifiers={
 };
 const formats=[
   [5,'Solana','V2 · Standard / Fast','finalized','instruction path'],
-  [8,'Sui','V1 only','checkpoint','event sequence'],
-  [9,'Aptos','V1 only','committed','event index'],
+  [8,'Sui','V2 · Standard','checkpoint','event sequence'],
+  [9,'Aptos','V2 · Standard','committed','event index'],
   [25,'Starknet','V2 · Standard / Fast','ACCEPTED_ON_L1','event index'],
   [27,'Stellar','V2 · Standard','closed ledger','operation and event']
 ];

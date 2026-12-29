@@ -48,7 +48,7 @@ try{
    assert.match(await page.locator('#treAdvanced aside').innerText(),/Artifact 0x[0-9a-f]{64}/);
    await click('Copy complete source');
    const copied=await page.evaluate(()=>navigator.clipboard.readText());
-   assert.match(copied,/^\/\/ SPDX-License-Identifier: MIT\n\/\/ ContractForge T4 .*\npragma solidity/);
+   assert.match(copied,/^\/\/ SPDX-License-Identifier: MIT\n\/\/ ContractForge T4\.1 .*\npragma solidity/);
    assert.equal(copied,await page.evaluate(()=>pendingSource.code));
    for(const type of ['source','ABI','bytecode','review',...(name.includes('Vault')?['Evidence ABI']:['Registry ABI'])]){
 
@@ -115,7 +115,20 @@ try{
  assert.equal(await page.locator('#t1-list [data-network]').count(),29);
  for(const k of [...permissions,'destinations','quorum','verifiers','emitters'])await fill(k,vault[k]);
  for(const [i,a] of vault.assets.entries())for(const k of risk)await fill(i+'-'+k,a[k]);
+ await fill('Admin',gov.signers.split('\n')[0]);
+ assert.match(await page.locator('#treAdvanced aside').innerText(),/Shared wallet · Treasury signers \/ Vault Admin/);
+ await fill('Admin',vault.Admin);
+ await fill('absoluteFee','499');
+ await page.check('#t1-confirmed');
+ await click('Generate contract');
+ await page.waitForFunction(()=>document.querySelector('#treAdvanced [role=status]').textContent.includes('Absolute structural'));
+ await fill('absoluteFee','650');
+ await page.locator('#t1-rolling').evaluate(el=>{el.closest('details').open=true;});
+ await page.check('#t1-rolling');
  await build(vault.name);
+ assert.match(await page.locator('#t1-output pre').textContent(),/MAX_FEE = 650/);
+ assert.match(await page.locator('#t1-output pre').textContent(),/ROLLING=true/);
+ assert.match(await page.locator('#treAdvanced aside').innerText(),/gas for principal code deposit/);
  assert.equal(await page.locator('#ctor_arg_0').count(),1);
  assert(await page.evaluate(()=>{
    const s=window.oldBuild;

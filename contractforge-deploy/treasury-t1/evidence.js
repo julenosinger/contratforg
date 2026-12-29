@@ -42,19 +42,26 @@ contract TreasuryEvidence {
     event MessageBound(bytes32 indexed id,bytes32 indexed nonce);
     event RouteStatus(uint32 indexed domain,bool enabled);
     modifier onlyVault(){require(msg.sender==vault);_;}
-    constructor(${c.cctp?'address directory':''}){
+    constructor(${c.cctp?'address initialOwner':''}){
         vault=msg.sender;
 ${c.verifiers.map(v=>'        verifier['+v+']=true;').join('\n')}
 ${c.emitters.map(([id,v])=>'        emitter['+id+']='+v+';').join('\n')}
         separator=keccak256(abi.encode(
             keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"),
             keccak256("ContractForge Treasury"),keccak256("4"),block.chainid,msg.sender));
-${c.cctp?`        registry=IRouteBook(directory);
+${c.cctp?`        address directory=IRouteAuthority(initialOwner).directory();
+        registry=IRouteBook(directory);
+        require(registry.governor()==initialOwner);
         require(registry.destinationChain()==block.chainid);
         registryCode=directory.codehash;
         registry.seed(${c.mask},${c.fastMask},${c.routeCap});`:''}
     }
     ${c.cctp?`
+    function circleOrder(bytes32 id) external view returns(bool){return orders[id].routeVersion!=0;}
+    function checkSuccessor(address next) external view onlyVault {
+        require(address(registry).codehash==registryCode);
+        registry.checkSuccessor(vault,next);
+    }
     function routes(uint32 d) external view returns(uint256,address,address,bool){return registry.legacy(d);}
     function setRoute(uint32 d,bool enabled) external {
         (uint32 version,)=registry.status(d,0x3600000000000000000000000000000000000000);
@@ -67,7 +74,11 @@ ${c.cctp?`        registry=IRouteBook(directory);
         v.accounted(asset);
         if(msg.sender==v.owner()){
             v.consumeChange(msg.sender,(action==2||action==3)?bytes32(0):keccak256(msg.data),false);
-        }else require((action==2||action==3) && v.roles(1,msg.sender));
+        }else{
+            require((action==2||action==3) && v.roles(1,msg.sender));
+            // Invalidate delayed reactivation queued before the incident.
+            v.consumeChange(v.owner(),bytes32(0),false);
+        }
         controlReceipt=keccak256(abi.encode(controlReceipt,msg.sender,keccak256(msg.data)));
         registry.change(d,asset,version,cap,action,fast);
     }
@@ -100,6 +111,7 @@ ${c.cctp?`        registry=IRouteBook(directory);
         }
         registry.reserve(o.id);`:`
         require(o.routeVersion==0 && o.finality==0 && o.payloadHash==0 && o.emitter==emitter[o.sourceChain] && o.circleNonce==0 && o.maxFee==0 && o.burnAmount==0);`}
+        _claim(o.application,o.id);
         _register(o);
         emit Bound(o.id,op,d,signer);
     }

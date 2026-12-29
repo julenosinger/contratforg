@@ -1,3 +1,4 @@
+import {reference} from './reference.js';
 import {invalidate,recordBuild,archivePanel} from './artifacts.js';
 import {catalog} from './catalog.js';
 import {routes,initialDomains,destination} from './routes.js';
@@ -32,7 +33,7 @@ function model(kind,chain,ell){
   const name=ell?'Elligentt':'';
   const base={chain,kind,confirmed:false};
   if(kind==='governance')return {...base,name:name+'Treasury',signers:'',threshold:2,guardian:'',delay:86400,ttl:604800,hardMax:'',hardDaily:'',rolling:false,newCap:'1000000',tokens:'',routes:'',max:'',daily:''};
-  return {...base,name:name+'TreasuryVaultV2',owner:'',linked:ell,contractOwner:false,life:86400,cap:500,
+  return {...base,name:name+'TreasuryVaultV2',owner:'',linked:ell,contractOwner:false,life:86400,cap:500,absoluteFee:'',rolling:false,
     verifiers:'',quorum:2,emitters:'',policyDelay:86400,domains:[...initialDomains],fastDomains:[],routeCap:"",planning:[],cctp:ell,destinations:'',...Object.fromEntries(permissions.map(k=>[k,''])),
     assets:ell?profile(chain).map(a=>({...custom(),...a})):[custom()]};
 }
@@ -90,6 +91,25 @@ function render(){
   let configuration;
   const message=add(aside,'pre','t1-review');
   const output=add(root,'div','codepanel');output.id='t1-output';output.hidden=true;
+  if(preset && chain===5042){
+    const file=add(bar,'input');file.type='file';file.accept='.sol,.md';file.hidden=true;
+    button(bar,'Import T4 reference source',()=>file.click());
+    file.onchange=async()=>{
+      const selected=file.files[0];file.value='';
+      if(!selected)return;
+      const checkpoint=revision;
+      try{
+        if(selected.size>400000)throw Error('Select the original T4 reference .sol file.');
+        const migrated=await reference(kind,await selected.text());
+        if(checkpoint!==revision||current!==c)return;
+        if(!confirm('Replace this '+kind+' draft with the exact Arc Mainnet T4 reference? Addresses will be stored in this browser. Review wallets, fees and windows before generating.'))return;
+        Object.assign(c,model(kind,chain,true),migrated);
+        update();render();
+      }catch(e){message.textContent=e.message;}
+    };
+  }
+  const comparison=note(aside,'');
+  comparison.setAttribute('aria-live','polite');
   let confirmBox,exportRow,status;
   function update(edit=true){
     if(edit && gov)governanceBuilds.delete(labKey);
@@ -99,7 +119,7 @@ function render(){
     c.confirmed=false;
     if(confirmBox)confirmBox.checked=false;
     try{localStorage.setItem(storage,JSON.stringify(c));}catch{}
-    configuration={...c,constructorArgs:c.linked?['address initialGovernance · pending verification']:[],
+    configuration={...c,absoluteFee:gov?undefined:(c.absoluteFee||c.cap),constructorArgs:c.linked?['address initialGovernance · pending verification']:[],
       routesV2:c.cctp?routes(chain).filter(r=>c.domains.includes(r.domain)):undefined,
       domains:c.cctp?c.domains:undefined,confirmed:undefined};
     summary.textContent=net.label+' · '+chain+'\n'+JSON.stringify(configuration,null,2);
@@ -117,6 +137,37 @@ function render(){
         }
         message.textContent=details.join(' · ');
       }catch(e){message.textContent=e.message;}
+    }
+    const sibling=[gov?'vault':'governance',chain,preset].join('-');
+    let other=drafts.get(sibling);
+    try{other??=JSON.parse(localStorage.getItem('cf.treasury.t3.'+sibling));}catch{}
+    const a=gov?c:other,b=gov?other:c;
+    const notes=[];
+    if(a&&b){
+      const wallets=s=>String(s||'').toLowerCase().match(/0x[a-f0-9]{40}/g)||[];
+      for(const key of ['signers','guardian']){
+        for(const role of [...permissions,'verifiers']){
+          if(wallets(a[key]).some(w=>wallets(b[role]).includes(w)))notes.push('Shared wallet · Treasury '+key+' / Vault '+role);
+        }
+      }
+      if(!!a.rolling!==!!b.rolling)notes.push('Different windows · compare both spending periods before funding.');
+    }else notes.push('Configure both drafts to compare roles and spending windows.');
+    comparison.textContent=notes.join(' · ')+' Review key independence separately.';
+    if(!gov){
+      const ceiling=c.absoluteFee===''?c.cap:c.absoluteFee;
+      const fmt=x=>/^\d{1,4}$/.test(x)?x+' bps ('+(+x/100)+'%)':'check input';
+      const details=['Fees · initial '+fmt(c.cap)+' · absolute '+fmt(ceiling)];
+      for(const asset of c.assets){
+        if(!asset.symbol)continue;
+        const keys=['single','daily','structural','exposure','maxPayment','dailyPayments'];
+        for(const k of keys){
+          const x=k==='structural'?(asset.structural||asset.single):asset[k];
+          if(x && /^\d{1,2}$/.test(asset.decimals)&&+asset.decimals<=36){
+            try{details.push(asset.symbol+' '+k+' · '+x+' → '+limitAmount(x,+asset.decimals,k));}catch(e){details.push(e.message);}
+          }
+        }
+      }
+      message.textContent=details.join(' · ');
     }
     if(status)status.textContent='';
     if(exportRow)exportRow.replaceChildren();
@@ -165,7 +216,8 @@ function render(){
     note(assets,'Use human token amounts. Legacy three-column rows (address transaction daily) remain in base units. Check the converted values before generating.');
     const calls=group(4,'Operator Permissions & Ownership');
     field(calls,c,'routes','Approved calls · target and 0x selector, space separated, one pair per line','area');
-    note(calls,'Only approved direct T4 control targets and listed Vault selectors can execute. Leave blank to approve each route by proposal after deployment.');
+    note(calls,'Authorize a deposit source by multisig proposal (action 17). Each batch pulls fresh capital from that sender. Direct balances still require separate reconciliation.');
+    note(calls,'Only approved direct T4.1 control targets and listed Vault selectors can execute. Leave blank to approve each route by proposal after deployment.');
     const control=group(9,'Risk & Emergency Controls');
     field(control,c,'guardian','Emergency guardian');
     field(control,c,'delay','Timelock after quorum · seconds');
@@ -175,7 +227,7 @@ function render(){
     if(!c.linked){
       field(roles,c,'owner','Owner / governance');
       field(roles,c,'contractOwner','Require owner contract code','checkbox');
-    }else note(roles,'Constructor requires initialGovernance with deployed T4 code. Confirm that public address in the constructor panel.');
+    }else note(roles,'Constructor requires initialGovernance with deployed T4.1 code. Confirm that public address in the constructor panel.');
     const assets=group(3,'Assets & Networks',true);
     if(arc[chain])note(assets,'Arc USDC shares its native balance. Only the 6-decimal ERC-20 interface is used. Gas is separate.');
     const access=group(4,'Operator Permissions');
@@ -183,6 +235,9 @@ function render(){
     for(const k of permissions)if(k!=='Guardian')field(access,c,k,k==='Settlement'?'Settlement operator':k==='Rebalancer'?'Rebalancer · optional':k,'area');
     field(access,c,'destinations','Approved rebalancing destinations · required for rebalancers','area');
     const liquidity=group(5,'Liquidity Management');
+    field(liquidity,c,'rolling','Rolling 24 hours including the oldest overlapping hour. Unchecked uses UTC calendar days.','checkbox');
+    note(liquidity,'Choose once per contract. UTC allows adjacent budgets at midnight. Rolling is conservative. Funding spends the Treasury budget. Vault outflows count actual debits and fulfillment separately counts gross payments.');
+    note(liquidity,'The per-asset exposure cap covers all routes combined. A route limit can only narrow it. Custody enables deposits and withdrawals. Fulfillment also needs liquidity, an authorized order and verifier quorum.');
     note(liquidity,'Use token amounts, not base units. Emergency ≤ minimum ≤ target. Set all fulfillment limits to 0 for custody-only assets.');
     const intents=group(6,'Intent & Fulfillment');
     field(intents,c,'life','Maximum authorization lifetime · seconds');
@@ -194,7 +249,7 @@ function render(){
     if(arc[chain]&&c.assets.some(a=>a.symbol==='USDC')){
       field(settle,c,'cctp','Require CCTP V2 for USDC → Arc','checkbox','cctp',true);
       if(c.cctp){
-        note(settle,'Requires T4 governance and its registry. Fulfillment can be enabled later under a separate risk policy. Selected USDC lanes are seeded at construction. Exposure starts paused. Review every lane before activation.');
+        note(settle,'Requires T4.1 governance and its registry. Fulfillment can be enabled later under a separate risk policy. Selected USDC lanes are seeded at construction. Exposure starts paused. Review every lane before activation.');
         field(settle,c,'routeCap','USDC per source · blank uses USDC exposure');
         catalog(settle,c,{note,add,button,actions,save,update});
         note(settle,'Use the Vault as USDC destination caller and mint recipient. Hook = 32-byte intent ID. Bind the nonce before mint. Standard 2000 by default. Fast 1000 adds finality risk.');
@@ -202,7 +257,9 @@ function render(){
     }else c.cctp=false;
     note(settle,'Other routes require a funded reimbursement. Settlement cannot be finalized by memo.');
     const fees=group(8,'Fee Configuration');
-    field(fees,c,'cap','Maximum fee · bps (0–2000)');
+    field(fees,c,'cap','Initial operational fee limit · bps (0–2000)');
+    field(fees,c,'absoluteFee','Absolute structural fee ceiling · bps (0–2000)');
+    note(fees,'Blank locks the ceiling at the initial limit. 500 bps = 5%. A delayed policy may change the operating limit within that ceiling. Rates above a reduced limit stop new charges. Existing orders keep their price.');
     note(fees,'Rates round down to base units. Non-Turbo fees require an Admin bill and payment from its named payer.');
     const emergency=group(9,'Risk & Emergency Controls');
     field(emergency,c,'policyDelay','Risk policy delay · seconds (3600–2592000)');
@@ -266,7 +323,7 @@ function render(){
       exportRow.replaceChildren();
       note(exportRow,'Workspace: choose Import current builder. Save any existing edits first.');
       const valid=()=>serial===revision && pendingSource===src;
-      if(!src.code.startsWith('// SPDX-License-Identifier: MIT\n// ContractForge T4') ||
+      if(!src.code.startsWith('// SPDX-License-Identifier: MIT\n// ContractForge T4.1') ||
         !src.code.includes('pragma solidity ^0.8.24;') || !src.code.includes('contract '+src.name+' is ReentrancyGuard') ||
         !src.code.trimEnd().endsWith('}'))throw Error('Incomplete Treasury source. Regenerate before export.');
       const digest=ethers.utils.id(src.code);
@@ -328,7 +385,7 @@ function showGuide(){
     '7. After separate approval, deploy A once. Recover any pending creation by hash first.',
     '8. Verify finality, A runtime and roles before binding initialGovernance in B.',
     '9. Verify A directory, B owner, evidence(), registry() and paused domains. Approve exact selectors on each target and a separate funding route.',
-    '10. Test quorum, recognized capital, payment, reimbursement, late recovery and withdrawal.',
+    '10. Approve bindVault(B) on the original directory through A. Verify governor(), authorityVault() and matching Evidence. Test quorum, recognized capital, payment, reimbursement, late recovery and withdrawal.',
     '11. Reconcile legacy obligations. Vote on each domain before lifting the broad pause. The Balança controls below are unrelated.'
   ])note(card,s);
   const selectors=add(card,'details');add(selectors,'summary','','Vault selector reference');

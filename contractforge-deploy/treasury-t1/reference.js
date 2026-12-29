@@ -1,0 +1,32 @@
+// Exact, opt-in migration of the two reference exports. No source execution or upload.
+// Public role addresses are read from the file and never distributed with the preset.
+import {profile,permissions} from './generator.js';
+import {routes} from './routes.js';
+const fingerprints={
+  governance:'64236b8b3fa4bfa49fb2d7ac52b6d8d433707e39b939227a0184c0ab22d9d8c4',
+  vault:'5561fe2399f412bcec1e0ade69c60fb341a82df3a82b08707b72c1559b446838'
+};
+export async function reference(kind,text){
+  const code=text.replace(/\r\n?/g,'\n').trim().replace(/^```(?:solidity|sol)?\s*\n/i,'').replace(/\n```$/,'').trim();
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(code));
+  const hash=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+  if(hash!==fingerprints[kind])throw Error('This file does not match the T4 reference export for this mode. Draft unchanged.');
+  const chain=5042;
+  const base={chain,kind,confirmed:false};
+  const [usd,eur,btc]=profile(chain);
+  if(kind==='governance')return {...base,name:'ElligenttTreasury',threshold:2,delay:86400,ttl:604800,
+    guardian:code.match(/address public guardian = (0x\w+);/)[1],
+    signers:Array.from(code.matchAll(/_member\((0x\w+), true\)/g),m=>m[1]).join('\n'),
+    tokens:eur.token+' 6 1000 5000 1000000 10000000\n'+btc.token+' 8 0.01 0.05 10 100',
+    max:'1000',daily:'5000',hardMax:'1000000',hardDaily:'10000000',rolling:true,newCap:'1000000',routes:''};
+  const roles=Object.fromEntries(permissions.map(k=>[k,'']));
+  for(const [,key,address] of code.matchAll(/_role\(Role\.(\w+),(0x\w+),true\)/g))roles[key]=address;
+  const zero={minimum:'0',target:'0',emergency:'0',exposure:'0',maxPending:'0',maxPayment:'0',dailyPayments:'0'};
+  const stable={single:'1000',daily:'5000',structural:'1000000'};
+  return {...base,...roles,name:'ElligenttTreasuryVaultV2',linked:true,life:86400,cap:500,absoluteFee:'500',rolling:false,
+    verifiers:Array.from(code.matchAll(/verifier\[(0x\w+)\]=true/g),m=>m[1]).join('\n'),
+    quorum:2,emitters:'',policyDelay:86400,domains:routes(chain).filter(x=>154357595343n>>BigInt(x.domain)&1n).map(x=>x.domain),
+    fastDomains:[],routeCap:'10000',cctp:true,destinations:'',assets:[
+      {...usd,...zero,...stable,exposure:'10000',maxPending:'10000',maxPayment:'1000',dailyPayments:'5000'},
+      {...eur,...zero,...stable},{...btc,...zero,single:'0.01',daily:'0.05',structural:'10'}]};
+}

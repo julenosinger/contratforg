@@ -21,7 +21,7 @@ interface ITreasuryTarget {
 }
 contract ${c.name} is ReentrancyGuard {
     using SafeERC20 for IERC20;
-    enum Action { Transfer, Call, AddSigner, RemoveSigner, ReplaceSigner, Threshold, Route, Guardian, Resume, Register, Configure, Activate, Recognize, Recover, FundingRoute, Fund, Ceilings }
+    enum Action { Transfer, Call, AddSigner, RemoveSigner, ReplaceSigner, Threshold, Route, Guardian, Resume, Register, Configure, Activate, Recognize, Recover, FundingRoute, Fund, Ceilings, DepositSource }
     struct Proposal {
         Action action;
         address target;
@@ -44,7 +44,7 @@ contract ${c.name} is ReentrancyGuard {
     mapping(uint256=>bytes32) public proposedReceipt;
     mapping(address=>bytes32) private scanned;
     mapping(address=>bytes32) public tokenCode;
-    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V4");}
+    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V4.1");}
     mapping(address => bool) public accepted;
     mapping(address => mapping(uint256 => uint256)) public spent;
     mapping(address => uint256) public maximum;
@@ -55,6 +55,7 @@ contract ${c.name} is ReentrancyGuard {
     uint256 public sequence;
     address public guardian = ${c.guardian};
     bool public paused;
+    bool public constant ROLLING=${c.rolling};
     uint256 public constant DELAY = ${c.delay};
     uint256 public constant TTL = ${c.ttl};
     event Proposed(uint256 indexed id, address indexed proposer, Action action, address target, address replacement, uint256 value, bytes data, uint256 epoch, uint256 expires);

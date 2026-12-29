@@ -50,6 +50,7 @@ for(const chain of [5042,5042002]){
   }
   for(const r of candidates(chain)){
     const d=r.domain;
+    if(d===8||d===9)assert.equal(r.protocol,"V2 · Standard");
     const payer=d===27?r.token.slice(5):d===5?r.token:'0x55';
     const emitter=d===27?'CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABSC4':payer;
     const event={intent:u.id('intent'),beneficiary:addr(1),success:true,emitter,payer,token:r.token,finality:r.finality,

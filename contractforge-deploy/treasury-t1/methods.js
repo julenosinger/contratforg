@@ -1,4 +1,5 @@
 export const methods={
+ 'bindVault(address)':1,
  'admitPair(uint32,address,address,bytes32,uint8,bytes32)':6,
  'admitDomain(uint32,uint256,address,address,address,bytes32)':6,
  'configureRoute(uint32,address,uint32,uint128,uint8,bool)':6,'setFulfillment(address,bool)':2,'addAsset(address,uint8,uint128,bytes32)':4,

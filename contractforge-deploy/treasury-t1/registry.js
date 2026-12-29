@@ -5,6 +5,8 @@ export const orderType='struct Order {\n    '+schema.slice(6,-1).split(',').join
 export const registryInterface=`
 interface IRouteAuthority { function directory() external view returns(address); }
 interface IRouteBook {
+    function governor() external view returns(address);
+    function checkSuccessor(address vault,address next) external view;
     function destinationChain() external view returns(uint256);
     function verifyQuorum(bytes32 d,bytes calldata sig) external view returns(address);
     function seed(uint256 selected,uint256 fast,uint256 cap) external;
@@ -23,6 +25,19 @@ export function registry(c){
  const usdc=destination(c.chain);
  return `
 ${orderType}
+interface IGovernanceProfile {
+    function threshold() external view returns(uint256);
+    function count() external view returns(uint256);
+    function paused() external view returns(bool);
+}
+interface IVaultLink {
+    function owner() external view returns(address);
+    function evidence() external view returns(address);
+}
+interface IEvidenceLink {
+    function registry() external view returns(address);
+    function vault() external view returns(address);
+}
 interface ICircleTokens {
     function resolveTokenAddress(bytes32 tokenId) external view returns(address);
     function resolveTokenManager(bytes32 tokenId) external view returns(address);
@@ -36,18 +51,50 @@ contract TreasuryRouteRegistry {
     struct Network {uint256 chain;address token;address messenger;address transmitter;bool fast;}
     struct Pair {address token;bytes32 tokenId;uint8 decimals;}
     struct Revision {uint128 cap;uint64 activated;bool fast;bytes32 identity;}
-    struct Lane {uint32 version;uint8 state;uint256 gross;mapping(uint32=>Revision) revisions;}
+    struct Lane {uint32 version;uint8 state;bool isolated;uint256 gross;mapping(uint32=>Revision) revisions;}
     mapping(uint32=>Network) public networks;
     mapping(uint256=>bool) private chainUsed;
     mapping(uint256=>uint32) private domainOf;
-    address private governor;
+    address private founder;
+    address public authorityVault;
+    bytes32 private authorityCode;
+    bytes32 private vaultCode;
+    event AuthorityBound(address indexed vault, address indexed governance, bytes32 fingerprint);
+    // Only a governed, one-time opt-in can anchor registry admission to a Vault.
+    // Resolve the current owner on every admission, including after migration.
+    function governor() public view returns(address current){
+        if(authorityVault==address(0))return founder;
+        require(authorityVault.codehash==vaultCode);
+        current=IVaultLink(authorityVault).owner();
+        require(current.codehash==authorityCode);
+    }
+    function bindVault(address vault) external {
+        require(authorityVault==address(0) && msg.sender==founder && IVaultLink(vault).owner()==founder);
+        address e=IVaultLink(vault).evidence();
+        require(seeded[e] && IEvidenceLink(e).vault()==vault && IEvidenceLink(e).registry()==address(this));
+        authorityVault=vault;
+        vaultCode=vault.codehash;
+        authorityCode=msg.sender.codehash;
+        controlReceipt=keccak256(abi.encode(controlReceipt,msg.sender,keccak256(msg.data)));
+        emit AuthorityBound(vault,msg.sender,authorityCode);
+        delete founder;
+    }
+    function checkSuccessor(address vault,address next) external view {
+        require(vault==authorityVault && vault!=address(0) && next.codehash==authorityCode);
+        require(next!=governor() && IVaultLink(vault).evidence()==msg.sender);
+        require(IGovernanceProfile(next).threshold()>=2 && IGovernanceProfile(next).count()>=IGovernanceProfile(next).threshold());
+        require(!IGovernanceProfile(next).paused());
+    }
     bytes32 public controlReceipt;
     event NetworkAdded(uint32 indexed domain,uint256 indexed chain,bytes32 indexed review,address token,address messenger,address transmitter);
     // The remote deployments cannot be introspected from Arc. Require an explicit
     // review record, a separate Lane approval, and quorum on every signed order.
     function admitDomain(uint32 domain,uint256 chain,address token,address messenger,address transmitter,bytes32 review) external {
-        require(msg.sender==governor && block.chainid==destinationChain && review!=0);
-        require(domain>37 && networks[domain].chain==0 && !chainUsed[chain] && chain!=0);
+        require(msg.sender==governor() && block.chainid==destinationChain && review!=0);
+        // Explicit unsupported families, USYC-only BNB, Arc destination and CCTP broadcast domain.
+        require(domain!=4 && domain!=5 && domain!=8 && domain!=9 && domain!=17 && domain!=25 && domain!=26 && domain!=27 && domain!=type(uint32).max);
+        require(networks[domain].chain==0 && !chainUsed[chain] && chain!=0 && chain!=56 && chain!=97);
+        require(messenger==TM && transmitter==${check(usdc.transmitter)});
         require(uint160(token)>65535 && uint160(messenger)>65535 && uint160(transmitter)>65535);
         require(token!=messenger && messenger!=transmitter && transmitter!=token);
         networks[domain]=Network(chain,token,messenger,transmitter,false);
@@ -60,7 +107,7 @@ contract TreasuryRouteRegistry {
     // Token IDs are permissionless. Governance must independently establish issuer,
     // remote token, manager policy, precision, liquidity and service availability.
     function admitPair(uint32 d,address asset,address source,bytes32 tokenId,uint8 decimals,bytes32 review) external {
-        require(msg.sender==governor && block.chainid==destinationChain && review!=0);
+        require(msg.sender==governor() && block.chainid==destinationChain && review!=0);
         require(networks[d].chain!=0 && assets[d][asset].token==address(0));
         require(asset!=USD && source!=networks[d].token && uint160(source)>65535 && tokenId!=0 && decimals<=36);
         Pair memory p=Pair(source,tokenId,decimals);
@@ -76,15 +123,27 @@ contract TreasuryRouteRegistry {
     }
     mapping(address=>mapping(uint32=>mapping(address=>Lane))) private lanes;
     mapping(address=>bool) private seeded;
+    event LateReceiptPolicy(address indexed evidence,uint32 indexed domain,address indexed asset,bool isolated);
     event RouteChange(address indexed evidence,uint32 indexed domain,address indexed asset,uint32 version,uint8 state,uint256 cap,bool fast,bytes32 identity);
+    function _standard(uint32 d,uint256 chain,address token,bool fast) private {
+        _network(d,chain,token,TM,${check(usdc.transmitter)},fast);
+    }
+    function _network(uint32 d,uint256 chain,address token,address messenger,address transmitter,bool fast) private {
+        domainOf[chain]=d;
+        networks[d]=Network(chain,token,messenger,transmitter,fast);
+    }
+    function _pair(uint32 d,address a,address source,bytes32 id,uint8 precision) private {
+        assets[d][a]=Pair(source,id,precision);
+    }
     constructor(){
         require(block.chainid==destinationChain);
-        governor=msg.sender;
+        founder=msg.sender;
         uint256[50] memory known=[uint256(5042),5042002,${[...routes(5042),...routes(5042002)].map(x=>x.chain).join(',')}];
         for(uint256 i=0;i<known.length;++i)chainUsed[known[i]]=true;
-${routes(c.chain).map(r=>'        domainOf['+r.chain+']='+r.domain+';networks['+r.domain+']=Network('+[r.chain,check(r.token),check(r.messenger),check(r.transmitter),r.fast].join(',')+');').join('\n')}
-${pairs(c.chain).map(p=>'        assets['+p.domain+']['+check(p.token)+']=Pair('+[check(p.source),p.tokenId,p.decimals].join(',')+');').join('\n')}
+${routes(c.chain).map(r=>check(r.messenger)===check(usdc.messenger)&&check(r.transmitter)===check(usdc.transmitter)?'        _standard('+[r.domain,r.chain,check(r.token),r.fast].join(',')+');':'        _network('+[r.domain,r.chain,check(r.token),check(r.messenger),check(r.transmitter),r.fast].join(',')+');').join('\n')}
+${pairs(c.chain).map(p=>'        _pair('+[p.domain,check(p.token),check(p.source),p.tokenId,p.decimals].join(',')+');').join('\n')}
     }
+    function isolated(address evidence,uint32 d,address asset) external view returns(bool){return lanes[evidence][d][asset].isolated;}
     function route(address evidence,uint32 domain,address asset,uint32 version) external view returns(Revision memory,uint32,uint8,uint256){
         Lane storage l=lanes[evidence][domain][asset];
         return(l.revisions[version],l.version,l.state,l.gross);
@@ -115,7 +174,16 @@ ${pairs(c.chain).map(p=>'        assets['+p.domain+']['+check(p.token)+']=Pair('
     function _change(uint32 d,address a,uint32 version,uint128 cap,uint8 action,bool fast) private {
         Network storage n=networks[d];
         Lane storage l=lanes[msg.sender][d][a];
-        require(n.chain!=0 && version==l.version && l.state!=4 && action<=4);
+        require(n.chain!=0 && version==l.version && action<=5);
+        // Retirement is terminal for starts. A separate delayed vote can restore
+        // late receipt handling without ever reopening authorizations.
+        if(l.state==4){
+            require(cap==0 && !fast && (action==3 || (action==5 && l.isolated)));
+            l.isolated=action==3;
+            emit LateReceiptPolicy(msg.sender,d,a,l.isolated);
+            return;
+        }
+        require(action!=5);
         if(action==0){
             require(cap>0 && (!fast || (a==USD && n.fast)));
             Pair storage p=assets[d][a];
@@ -130,6 +198,7 @@ ${pairs(c.chain).map(p=>'        assets['+p.domain+']['+check(p.token)+']=Pair('
                 if(l.revisions[version].activated==0)l.revisions[version].activated=uint64(block.timestamp);
             }else if(action==4)require(l.gross==0);
             else require(l.state!=3 || action==3);
+            if(action==3 || action==1)l.isolated=action==3;
             l.state=action;
         }
         Revision storage v=l.revisions[l.version];
@@ -172,7 +241,7 @@ ${pairs(c.chain).map(p=>'        assets['+p.domain+']['+check(p.token)+']=Pair('
     function validate(bytes32 id,bytes calldata m,address vault) external view returns(uint256,bytes32){
         Order memory o=ISignedOrigin(msg.sender).order(id);
         Lane storage l=lanes[msg.sender][o.source][o.asset];
-        require(block.chainid==destinationChain && l.state!=3 && l.revisions[o.routeVersion].identity!=0);
+        require(block.chainid==destinationChain && !l.isolated && l.revisions[o.routeVersion].identity!=0);
         require(uint32(bytes4(m[:4]))==1 && uint32(bytes4(m[4:8]))==o.source && uint32(bytes4(m[8:12]))==26);
         require(bytes32(m[44:76])==_word(o.emitter) && uint32(bytes4(m[140:144]))==o.finality);
         uint32 executed=uint32(bytes4(m[144:148]));

@@ -76,9 +76,39 @@ export function governanceLimits(c){
         recognized[a]-=n;
         ${c.rolling?'require(rollingSpent(a)+n<=day);spent[a][block.timestamp/1 hours]+=n;':'require((spent[a][block.timestamp/1 days]+=n)<=day);'}
     }
+    mapping(address=>bool) public depositSource;
+    event SourcePermission(address indexed source,bool enabled);
+    event DepositCredit(address indexed source,address indexed token,bytes32 indexed ref,uint256 amount);
+    // Only new, exact inflows from the caller. No data path to recognize donations.
+    function creditDeposits(address a,uint256[] calldata amounts,bytes32[] calldata refs) external payable nonReentrant {
+        require(!paused && depositSource[msg.sender] && enabled[a]);
+        require(refs.length>0 && refs.length<=64 && refs.length==amounts.length);
+        uint256 total;
+        for(uint256 i=0;i<refs.length;++i){
+            bytes32 ref=refs[i];
+            require(ref!=0 && amounts[i]>0 && !recognizedReference[ref]);
+            recognizedReference[ref]=true;
+            total+=amounts[i];
+            emit DepositCredit(msg.sender,a,ref,amounts[i]);
+            emit Recognized(a,amounts[i],ref);
+        }
+        if(a==address(0))require(msg.value==total);
+        else{
+            require(msg.value==0);
+            uint256 beforeVault=_read(a);
+            uint256 beforeSender=IERC20(a).balanceOf(msg.sender);
+            IERC20(a).safeTransferFrom(msg.sender,address(this),total);
+            require(_read(a)==beforeVault+total && IERC20(a).balanceOf(msg.sender)+total==beforeSender);
+        }
+        require((recognized[a]+=total)<=_read(a));
+    }
     function _policy(Proposal memory p) private {
         address a=p.target;Action k=p.action;
-        if(k==Action.Register){
+        if(k==Action.DepositSource){
+            require(a!=address(0) && a!=address(this) && p.value<=1 && (!paused || p.value==0));
+            depositSource[a]=p.value==1;
+            emit SourcePermission(a,p.value==1);
+        }else if(k==Action.Register){
             (uint8 decimals,uint256 day,uint256 ceiling,uint256 period)=abi.decode(p.data,(uint8,uint256,uint256,uint256));
             require(decimals<=36 && period<=${c.newCap} * uint256(10)**decimals);
             _asset(a,p.value,day,decimals,ceiling,period);

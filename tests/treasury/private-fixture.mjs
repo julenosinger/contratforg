@@ -1,0 +1,30 @@
+// FIXTURES and OUT must point outside the repo. No address output.
+import {reference} from '../../contractforge-deploy/treasury-t1/reference.js';
+import {source} from '../treasury-config.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+const {FIXTURES,OUT}=process.env;
+assert(FIXTURES && OUT && path.isAbsolute(OUT));
+fs.mkdirSync(OUT,{recursive:true});
+for(const [kind,file] of [['governance','A.sol'],['vault','B.sol']]){
+  const input=fs.readFileSync(path.join(FIXTURES,file),'utf8');
+  await assert.rejects(reference(kind,input+'x'));
+  const c=await reference(kind,input);
+  if(kind==='governance')assert.equal(c.signers.split('\n').length,3);
+  else{
+    assert.equal(new Set([c.Guardian,c.Admin,c.Operator,c.Settlement,c.Depositor,...c.verifiers.split('\n')]).size,7);
+    assert.equal(c.domains.length,24);
+    assert.equal(c.fastDomains.length,0);
+  }
+  assert.equal(c.confirmed,false);
+  const result=source({...c,confirmed:true});
+  fs.writeFileSync(path.join(OUT,c.name+'5042'+(c.cctp?'C':'')+'.sol'),result);
+  if(process.env.COMPARE_T4){
+    const {generate}=await import(process.env.COMPARE_T4);
+    const {oz}=await import('../treasury-config.mjs');
+    const original=generate({...c,confirmed:true},oz).code;
+    assert(original.trim()===input.trim(),'Mismatch against original T4 export');
+  }
+  console.log(kind,'reference loaded and generated');
+}

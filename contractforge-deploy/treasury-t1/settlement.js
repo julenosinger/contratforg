@@ -7,7 +7,14 @@ export function settlement(c) {
     mapping(address=>uint256) public escrowed;
     mapping(address=>uint256) public surplus;
     event Credit(bytes32 indexed id,bytes32 indexed proof,uint256 amount,uint256 received,uint256 excess);
-    function progress(bytes32 id) external view stable returns(Reconciliation memory){return _progress[id];}
+    function progress(bytes32 id) external view stable returns(Reconciliation memory){
+        Reconciliation storage r=_progress[id];
+        assembly ("memory-safe") {
+            let out:=mload(0x40)
+            for {let j:=0} lt(j,4) {j:=add(j,1)} {mstore(add(out,mul(j,32)),sload(add(r.slot,j)))}
+            return(out,128)
+        }
+    }
     function _credit(bytes32 id,bytes32 proof,uint256 n) private {
         Intent storage i=intents[id];
         Reconciliation storage r=_progress[id];
@@ -53,7 +60,7 @@ export function settlement(c) {
     }
     function settleLiquidity(address asset,uint256 amount,bytes32 intentId) external only(Role.Settlement) open(128) nonReentrant {
         require(asset!=address(0));
-        ${c.cctp?'if(asset==USDC)require(_progress[intentId].status==Resolution.Partial);':''}
+        ${c.cctp?'if(evidence.circleOrder(intentId))require(_progress[intentId].status==Resolution.Partial);':''}
         _fund(asset,amount,intentId);
     }
 ${c.assets.some(a=>a.native)?`    function settleNative(bytes32 id) external payable only(Role.Settlement) open(128) nonReentrant {
