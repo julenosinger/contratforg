@@ -105,6 +105,15 @@ ${c.unlimited?'':`        require(ceiling<=period && period<=type(uint128).max);
     }
     function _policy(Proposal memory p) private {
         address a=p.target;Action k=p.action;
+        ${c.arc?'':`if(k==Action.PairVault){
+            require(a.code.length!=0 && ITreasuryTarget(a).owner()==address(this));
+            require(pairedVault==address(0) || ITreasuryTarget(pairedVault).owner()!=address(this));
+            _direct(a);
+            pairedVault=a;
+            _checkRoster();
+            emit Paired(a);
+            return;
+        }`}
         if(k==Action.DepositSource){
             require(a!=address(0) && a!=address(this) && p.value<=1 && (!paused || p.value==0));
             depositSource[a]=p.value==1;

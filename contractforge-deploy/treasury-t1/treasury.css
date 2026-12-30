@@ -17,3 +17,10 @@
 #treAdvanced .t1-check { display:flex; align-items:center; min-height:36px; cursor:pointer }
 #treAdvanced h4 { margin:14px 0; overflow-wrap:anywhere }
 #treAdvanced details[open] > summary { margin-bottom:10px }
+dialog.t1-decision { margin:auto; width:min(42rem,94vw); max-height:90vh; overflow:auto; padding:1.25rem; color:var(--paper); background:var(--ink); border:1px solid var(--gold); border-radius:var(--radius) }
+.light dialog.t1-decision { background:var(--paper); color:var(--ink) }
+dialog.t1-decision::backdrop { background:rgba(0,0,0,.62) }
+.t1-decision :is(p,pre) { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.55; margin:1rem 0 }
+.t1-decision pre { font:12px/1.6 var(--mono); max-height:32vh; overflow:auto; border-block:1px solid var(--line); padding:.6rem }
+.t1-decision div { display:flex; justify-content:flex-end; gap:.6rem; flex-wrap:wrap }
+.t1-decision :focus-visible { outline:2px solid var(--gold); outline-offset:2px }

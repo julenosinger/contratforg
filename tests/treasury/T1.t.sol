@@ -5,7 +5,8 @@ import {ElligenttTreasuryVaultV2 as V,TreasuryEvidence as E,Order} from "./Vault
 
 import {FundedVault,Order as FOrder} from "./Funded.sol";
 
-import {NativeVault} from "./Native.sol";
+import {NativeGov} from "./NativeGov.sol";
+import {NativeVault,Order as NOrder} from "./Native.sol";
 import {RollingVault as RV} from "./RV.sol";
 interface Vm {
     function addr(uint256) external pure returns(address);
@@ -1110,7 +1111,7 @@ contract Flow is Signing {
 }
 
 contract FundedTest is Signing {
-    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V4.3 Fixed");}
+    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V4.4 Fixed");}
     Vm constant vm=Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
     function actor(uint256 i) internal pure returns(address){if(i==5)return vm.addr(0xa11ce);return address(uint160(uint256(keccak256(abi.encodePacked("local test ",vm.toString(i))))));}
     function testExactPullAndZeroFee() public {
@@ -1153,17 +1154,51 @@ contract EmptyTarget {
     function stops() external pure returns(uint256){return 0;}
 }
 
-contract NativeTest {
+contract NativeTest is Signing {
     Vm constant vm=Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
     NativeVault vault;
     bool reject;
-    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V4.3 Fixed");}
+    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V4.4 Fixed");}
     receive() external payable {
         require(!reject);
         (bool ok,)=address(vault).call(abi.encodeCall(NativeVault.withdraw,(address(0),1)));
         require(!ok);
         (ok,)=address(vault).staticcall(abi.encodeCall(NativeVault.getVaultBalance,(address(0))));
         require(!ok);
+    }
+    function pairProposal(NativeGov g,NativeGov.Action action,address a) private returns(uint256 id){
+        address one=address(uint160(uint256(keccak256("local test 1"))));
+        address two=address(uint160(uint256(keccak256("local test 2"))));
+        vm.prank(one);id=g.propose(action,a,address(0),0,"");
+        vm.prank(one);g.approve(id);vm.prank(two);g.approve(id);
+    }
+    function testPairGovernanceOutsideArc() public {
+        vm.chainId(1);
+        NativeGov g=new NativeGov();
+        vault=new NativeVault(address(g));
+        uint256 id=pairProposal(g,NativeGov.Action.PairVault,address(vault));
+        vm.expectRevert();g.execute(id);
+        vm.warp(block.timestamp+61);g.execute(id);
+        require(g.pairedVault()==address(vault));
+        address op=address(uint160(uint256(keccak256("local test 8"))));
+        id=pairProposal(g,NativeGov.Action.AddSigner,op);
+        vm.warp(block.timestamp+61);vm.expectRevert();g.execute(id);
+        require(!g.signer(op));
+    }
+    function testNativeFundedRecovery() public {
+        vm.chainId(1);vault=new NativeVault(address(this));
+        NOrder memory o;
+        bytes32 id=keccak256("receipt");
+        o.id=id;o.sourceChain=8453;o.sourceTx=id;o.sourceSender=address(43);o.sourceToken=BURN;
+        o.gross=1;o.net=1;o.beneficiary=address(421);o.deadline=block.timestamp+60;
+        o.epoch=vault.permissionEpoch();o.application=id;o.nonce=id;
+        o.emitter=address(uint160(uint256(keccak256("local test 17"))));
+        vault.evidence().recoverOrder(o,signature(vault.evidence().digest(o)));
+        address payer=address(uint160(uint256(keccak256("local test 9"))));
+        vm.deal(payer,2);vm.prank(payer);vault.settleNative{value:1}(id);
+        vm.expectRevert();vm.prank(payer);vault.settleNative{value:1}(id);
+        vault.unpause();vault.claimCancelled(id,1);
+        require(address(421).balance==1 && vault.accounted(address(0))==0);
     }
     function testNativeReentryAndRollback() external {
         vm.chainId(1);

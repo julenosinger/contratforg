@@ -14,11 +14,15 @@ export async function reference(kind,text){
     governance:'2193e9d69c26feab1e95b16b79855a75152b60c666221306e245556e90446146',
     vault:'5a9cb7dd1d9279a6e1330aeb7eb63b4add4b9b4811241d6a10da8fc00f23d74a'
   };
-  const t42=hash===({
+  const t43=hash===({
+    governance:'f24575e66a89b922fd13496c9b2cb2b8ce7c2e9735c495352defe09cd6ee3631',
+    vault:'0f777afab1fe1473daaff25a9d0517002fd13678887ba83ada6f62b62675f5be'
+  })[kind];
+  const t42=t43||hash===({
     governance:'d2ca233e0e0adf616bb9571b936902c646f81ac251d616fbdde2837f788ab3e1',
     vault:'088e31f40170ca237af9ce5b9d4c2156e3ae9d08c81df80ccef5827241cbdccb'
   })[kind];
-  if(!t42 && hash!==fingerprints[kind] && hash!==t41[kind])throw Error('This file does not match the T4, T4.1 or T4.2 reference export for this mode. Draft unchanged.');
+  if(!t42 && hash!==fingerprints[kind] && hash!==t41[kind])throw Error('This file does not match the T4, T4.1, T4.2 or T4.3 reference export for this mode. Draft unchanged.');
   const chain=5042;
   const base={chain,kind,confirmed:false,capacity:t42?'unlimited':'fixed'};
   const [usd,eur,btc]=profile(chain);

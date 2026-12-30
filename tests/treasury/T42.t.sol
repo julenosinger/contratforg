@@ -374,6 +374,81 @@ contract CapacityTests is Signing {
         submitOrder(o);
         require(r.sourceExposure(k)==100);
     }
+    function orphan() internal view returns(Order memory o){
+        o=orderFor(ID,100);o.operator=address(0);o.fee=0;o.net=o.gross;
+    }
+    function testRecoveryOnlyAfterRetirement() public {
+        lane(0,USD,1,0,4);
+        delay(abi.encodeCall(B.closeAsset,(USD)));
+        vm.prank(address(g));v.closeAsset(USD);
+        vm.prank(actor(6));v.pause();
+        Order memory o=orphan();
+        bytes memory sig=signature(e.digest(o));
+        vm.expectRevert();e.authorize(o,sig);
+        bytes memory weak=signOne(0xa11ce,e.digest(o));vm.expectRevert();e.recoverOrder(o,weak);
+        o.beneficiary=actor(8);
+        vm.expectRevert();e.recoverOrder(o,sig);
+        o.beneficiary=TO;
+        e.recoverOrder(o,sig);
+        require(v.outstanding(USD)==0 && v.accounted(USD)==0 && v.intentState(ID)==B.State.Failed);
+        vm.expectRevert();e.recoverOrder(o,sig);
+        vm.prank(actor(5));e.bindMessage(ID,ID);
+        receiveUSD(100);
+        require(v.getAvailableLiquidity(USD)==0 && v.refundable(ID)==100);
+        vm.expectRevert();v.claimCancelled(ID,1);
+        vm.prank(address(g));v.unpause();
+        vm.expectRevert();vm.prank(address(g));v.withdrawUSDC(1);
+        v.claimCancelled(ID,100);
+        require(t.balanceOf(TO)==100 && v.books(USD).earned==0);
+    }
+    function testRecoveryIsolationAndCorrection() public {
+        bytes32 wrong=keccak256("stale");
+        Order memory o=orphan();o.circleNonce=wrong;
+        e.recoverOrder(o,signature(e.digest(o)));
+        vm.prank(actor(5));e.bindMessage(ID,wrong);
+        vm.expectRevert();receiveUSD(100);
+        vm.expectRevert();vm.prank(actor(5));e.correctBinding(ID,wrong,ID);
+        delay(abi.encodeCall(E.correctBinding,(ID,wrong,ID)));
+        vm.prank(address(g));e.correctBinding(ID,wrong,ID);
+        require(e.reservedNonce(wrong)==ID);
+        vm.prank(actor(6));e.configureRoute(0,USD,1,0,3,false);
+        vm.expectRevert();receiveUSD(100);
+        require(!e.usedNonce(ID));
+        lane(0,USD,1,0,1);receiveUSD(100);
+        vm.expectRevert();receiveUSD(100);
+        require(v.refundable(ID)==100);
+    }
+    function testResidualBudgetsNeverReopen() public {
+        delay(abi.encodeCall(B.closeAsset,(USD)));vm.prank(address(g));v.closeAsset(USD);
+        uint256[10] memory x=v.policy(USD).limits;
+        x[7]=BIG;x[8]=BIG;x[9]=BIG;
+        delay(abi.encodeCall(E.updateRisk,(USD,x)));vm.prank(address(g));e.updateRisk(USD,x);
+        t.mint(address(v),BIG);
+        delay(abi.encodeCall(B.reconcile,(USD,BIG,false)));
+        vm.prank(address(g));v.reconcile(USD,BIG,false);
+        vm.prank(address(g));v.withdraw(USD,BIG);
+        require(v.closed(USD) && v.depositLimit(USD)==0 && v.accounted(USD)==0);
+        x[3]++;
+        delay(abi.encodeCall(E.updateRisk,(USD,x)));vm.expectRevert();vm.prank(address(g));e.updateRisk(USD,x);
+        rejected(orderFor(ID,100));
+    }
+    function testFuzzFundedOrphan(uint32 seed) public {
+        R r=g.directory();admin(address(r),abi.encodeCall(R.bindVault,(address(v))));
+        admin(address(r),sourceCall(0,1));
+        bytes32 k=keccak256(abi.encode(uint256(123456),EUR,keccak256("app")));
+        (,,,,,bytes32 commitment)=r.sources(k,1);
+        Order memory o=funded(ID,commitment);o.operator=address(0);o.net=100;o.fee=0;
+        e.recoverOrder(o,signature(e.digest(o)));
+        Token(EUR).mint(actor(9),101);
+        uint256 n=1+seed%99;
+        vm.prank(actor(9));v.settleLiquidity(EUR,n,ID);
+        v.claimCancelled(ID,n);
+        vm.expectRevert();vm.prank(actor(9));v.settleLiquidity(EUR,101-n,ID);
+        vm.prank(actor(9));v.settleLiquidity(EUR,100-n,ID);
+        require(v.refundable(ID)==100-n && v.getAvailableLiquidity(EUR)==0 && r.sourceExposure(k)==0);
+        v.claimCancelled(ID,100-n);
+        require(Token(EUR).balanceOf(TO)==100 && v.accounted(EUR)==0);
+    }
     function testFuzzGrowth(uint256 amount) public {
         if(amount==0)return;
         risk(USD,amount);

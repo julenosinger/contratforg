@@ -112,7 +112,10 @@ export function controls(c){
         require(msg.sender==address(evidence));
         Policy storage p=policies[a];
         Book storage b=_books[a];
-        require(!closed[a] && ${c.unlimited?'p.enrolled':'x[7]<=p.single && x[8]<=p.single && x[5]<=p.single'});
+        if(closed[a]){
+            for(uint256 j=0;j<7;j++)require(x[j]==p.limits[j]);
+        }
+        require(${c.unlimited?'p.enrolled':'x[7]<=p.single && x[8]<=p.single && x[5]<=p.single'});
         require(b.locked+b.pending<=x[3] && b.pending<=x[4]);
         if(outstanding[a]!=0){
             require(x[0]==p.limits[0] && x[4]>=p.limits[4] && x[5]>=p.limits[5] && x[6]>=p.limits[6] && x[9]>=p.limits[9]);
@@ -122,7 +125,7 @@ export function controls(c){
     }
     function reduceExposure(address a,uint256 cap) external only(Role.Guardian) stable {
         Policy storage p=policies[a];
-        require(cap<p.limits[3] && cap>=_books[a].locked+_books[a].pending);
+        require(!closed[a] && cap<p.limits[3] && cap>=_books[a].locked+_books[a].pending);
         uint256[10] memory old=p.limits;
         _receipt();
         p.limits[3]=cap;
@@ -134,6 +137,7 @@ export function controls(c){
         require(policies[a].limits[7]>0 && policies[a].limits[8]>0);
         closed[a]=true;
         policies[a].limits[0]=0;
+        policies[a].limits[2]=0;
         policies[a].deposit=false;
         policies[a].fulfill=false;
         policies[a].withdraw=true;

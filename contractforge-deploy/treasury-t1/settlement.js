@@ -67,12 +67,15 @@ ${c.assets.some(a=>a.native)?`    function settleNative(bytes32 id) external pay
     }`:''}
     function _fund(address a,uint256 n,bytes32 id) private {
         Intent storage i=intents[id];
-        require(_state[id]==State.Fulfilled && i.asset==a);
+        require(i.asset==a);
+        if(_state[id]==State.Failed){
+            ${c.cctp?'require(!evidence.circleOrder(id));':''}
+        }else require(_state[id]==State.Fulfilled);
         uint256 prior=_progress[id].received;
         if(prior!=0)require((stops&256)==0);
         require(n<=i.gross-prior);
         _pull(a,n);
-        _credit(id,keccak256(abi.encode("funded",address(this),block.chainid,id,a,n,msg.sender,prior)),n);
+        _classify(id,a,n,keccak256(abi.encode("funded",address(this),block.chainid,id,a,n,msg.sender,prior)));
     }
 ${c.cctp?`
     address public constant TRANSMITTER=${c.transmitter};
@@ -106,7 +109,7 @@ ${c.cctp?`
         bytes32 proof=keccak256(m);
         _classify(id,asset,n,proof);
         emit Mint(id,nonce,proof);
-    }
+    }`:''}
     function _classify(bytes32 id,address asset,uint256 n,bytes32 proof) private {
         if(_state[id]==State.Failed){
             _active(256);
@@ -114,8 +117,9 @@ ${c.cctp?`
             usedProof[proof]=true;
             intents[id].proof=proof;
             escrowed[asset]+=n;
-            refundable[id]=n;
-            emit UserEscrow(id,intents[id].beneficiary,n);
+            _progress[id].received+=n;
+            refundable[id]+=n;
+            emit UserEscrow(id,intents[id].beneficiary,refundable[id]);
         }else _credit(id,proof,n);
     }
     mapping(bytes32=>uint256) public refundable;
@@ -129,5 +133,5 @@ ${c.cctp?`
         escrowed[a]-=n;
         _push(a,i.beneficiary,n);
         emit UserEscrow(id,i.beneficiary,refundable[id]);
-    }`:''}`;
+    }`;
 }

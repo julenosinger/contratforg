@@ -57,9 +57,9 @@ try{
    await click('Copy complete source');
    const copied=await page.evaluate(()=>navigator.clipboard.readText());
    if(wide){
-     assert.match(copied,/^\/\/ SPDX-License-Identifier: MIT\n\/\/ ContractForge T4\.3 .*\npragma solidity/);
+     assert.match(copied,/^\/\/ SPDX-License-Identifier: MIT\n\/\/ ContractForge T4\.4 .*\npragma solidity/);
      assert.match(copied,/UNLIMITED_STRUCTURAL_CAPACITY=true/);
-   }else assert.match(copied,/^\/\/ SPDX-License-Identifier: MIT\n\/\/ ContractForge T4\.3 .*\npragma solidity/);
+   }else assert.match(copied,/^\/\/ SPDX-License-Identifier: MIT\n\/\/ ContractForge T4\.4 .*\npragma solidity/);
    assert.equal(copied,await page.evaluate(()=>pendingSource.code));
    for(const type of ['source','ABI','bytecode','review',...(name.includes('Vault')?['Evidence ABI']:['Registry ABI'])]){
 
@@ -215,10 +215,17 @@ try{
  if(wide){
    await selectMode('fixed');
    assert(await page.evaluate(()=>!pendingSource.code && !window.cfTreasury.bind()));
-   page.once('dialog',d=>d.accept());
+   page.once('dialog',d=>{errors.push('Unexpected native dialog');d.dismiss();});
    const pick=page.waitForEvent('filechooser');
    await click('Import review');
    await (await pick).setFiles({name:'review.json',mimeType:'application/json',buffer:fs.readFileSync(exported)});
+   await page.getByRole('dialog').waitFor();
+   assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Cancel');
+   await page.keyboard.press('Escape');
+   await page.locator('dialog.t1-decision').waitFor({state:'detached'});
+   assert.equal(await page.inputValue('#t1-capacity'),'fixed');
+   await page.locator('#treAdvanced input[type=file]').setInputFiles({name:'review.json',mimeType:'application/json',buffer:fs.readFileSync(exported)});
+   await page.getByRole('button',{name:'Confirm Import'}).click();
    await page.waitForFunction(()=>document.querySelector('#t1-capacity')?.value==='unlimited');
    assert.equal(await page.inputValue('#t1-0-withdrawal'),'65');
    assert(!await page.isChecked('#t1-confirmed'));

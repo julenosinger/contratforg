@@ -1,0 +1,13 @@
+# Slither triage
+
+Scans used native solc 0.8.24 with optimization and Slither 0.11.6. All 102 detectors remained enabled. The fixed and unlimited profile sets each have five High occurrences. The private pair contains the two funding occurrences and the Circle occurrence. These are overlapping runs. No High has been closed solely from a successful test.
+
+|ID and function|Trigger and potential effect|Control and regression|Residual classification|
+|---|---|---|---|
+|A1 Governance._fund native|Recipient callback changes balances between observations, risking wrong credit or failure|Execution guard, approved code, exact debit, actual custody and accounted increases. testArcFundingDustAndRealConstructor|Partially mitigated. Forced balance change can revert funding.|
+|A2 Governance._fund ERC-20|Token hooks during approval or transfer alter custody or allowance|Approve exact amount from zero, reset to zero and verify both endpoints plus book. testFundingRoundTripAndAllowance and testTokenBehaviorAndFees|Trusted dependency. A token can lie about allowance and balance. Reject unsupported issuers.|
+|V1 Vault.receiveCctp|Transmitter or token callback changes balance during mint. A substituted implementation could misattribute an increase.|Non-reentrant entry, exact message and nonce checks, committed callback, code identity and exact delta. testExcessAndMaliciousDependencies and testRecoveryIsolationAndCorrection|Partially mitigated. Upgrade behind a stable address, public interim getters and coordinated balance substitution remain risks.|
+|N1 Vault._push arbitrary-send-eth|Generic native builds use recipient-dependent value call. Improper upstream authorization could divert capital.|Restricted upstream authorization, immutable beneficiary or approved recipient, outflow budget and rollback. testNativeFundedRecovery and testNativeReentryAndRollback|Residual. A reverting receiver can strand a claim. Not the Arc ERC-20 Vault.|
+|N2 Vault._push reentrancy-balance|Receiver sends value back or forces a balance change before verification.|Effects before call, non-reentrant callers, stable guarded reads and exact final debit. testNativeReentryAndRollback|Residual availability risk. Review every new native caller.|
+
+Medium occurrences were 33 fixed, 36 unlimited and 19 private. Individual mappings to tests, locations and rationale are in `slither` in the results. Exact equality is intentional for deltas. Nonstandard tokens, external code changes and visible intermediate getters are still external trust boundaries. Repeat with `OUT=/absolute/empty/path TREASURY_SOLC=/path/to/solc node treasury/scan-profiles.mjs` from tests. A detector exit code is not a passing clean scan.

@@ -63,6 +63,6 @@ export function sources(directory,arc){
         ${directory?'require(IVaultLink(authorityVault).evidence()==msg.sender);':''}
         Source storage p=sources[k][version];
         require(!suspended[k] && p.commitment==o.payloadHash && p.emitter==o.emitter && p.token==o.sourceToken);
-        require((sourceExposure[k]+=o.gross)<=p.cap);
+        if(o.operator!=address(0))require((sourceExposure[k]+=o.gross)<=p.cap);
     }`;
 }

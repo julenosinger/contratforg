@@ -1,5 +1,6 @@
 import {planSource} from './planning.js';
-import {reference} from './reference.js';
+import {migrate,seal} from './migration.js';
+import {decide} from './dialog.js';
 import {invalidate,recordBuild,archivePanel} from './artifacts.js';
 import {catalog} from './catalog.js';
 import {routes,initialDomains,destination} from './routes.js';
@@ -60,6 +61,13 @@ function render(){
   root.hidden=kind==='basic';root.replaceChildren();
   if(root.hidden)return;
   if(!arc[chain])preset=false;
+  if(location.pathname==='/treasury'){
+    const url=new URL(location.href);
+    url.searchParams.set('mode',kind);
+    url.searchParams.set('chain',chain);
+    if(preset)url.searchParams.set('preset','elligentt');else url.searchParams.delete('preset');
+    history.replaceState(history.state,'',url);
+  }
   const key=[kind,chain,preset].join('-');
   const storage='cf.treasury.t3.'+key;
   if(!drafts.has(key)){
@@ -87,6 +95,9 @@ function render(){
   if(preset)button(bar,gov?'B · Configure Vault':'A · Configure Governance',()=>{mode.value=gov?'vault':'governance';render();});
   button(bar,'Change network',()=>toggleNetPanel(true));
   note(root,'Experimental · Not audited · '+net.label+' · '+chain+' · One chain per build. No wallet required.');
+  if(chain===46623)note(root,'Network identity conflict. This legacy draft uses 46623. Robinhood now documents 4663. Local review only. Never sign for this profile.');
+  if([998,999].includes(chain))note(root,'HyperEVM · Check big-block eligibility and simulate creation gas. The observed small-block budget is insufficient for these builds.');
+  if(net.chainIdAmbiguous)note(root,'Shared chain ID · verify the RPC genesis and network identity before relying on signatures.');
   if(!net.solidityDeploy){ note(root,'Select a Solidity network to generate this contract.');return; }
   if(preset)note(root,'Elligentt Protocol Treasury · Configure and export A and B separately. The vault takes the verified governance address at construction.');
   const layout=add(root,'div','bld-grid'), main=add(add(layout,'div','bld-main'),'div','form-panel bld-panel');
@@ -103,7 +114,7 @@ function render(){
   {
     const file=add(bar,'input');file.type='file';file.accept='.sol,.md,.json';file.hidden=true;
     if(preset&&chain===5042)button(bar,'Import T4 reference source',()=>file.click());
-    if(preset&&chain===5042)button(bar,'Import T4.2 source',()=>file.click());
+    button(bar,'Import source',()=>file.click());
     button(bar,'Import review',()=>file.click());
     file.onchange=async()=>{
       const selected=file.files[0];file.value='';
@@ -112,24 +123,29 @@ function render(){
       try{
         if(selected.size>1000000)throw Error('Select a Treasury review or reference export up to 1 MB.');
         const text=await selected.text();
-        let migrated;
-        if(text.trimStart().startsWith('{')){
-          const review=JSON.parse(text), draft=review.configuration;
-          if(!draft||draft.kind!==kind||draft.chain!==chain)throw Error('Choose the matching network and Treasury builder first.');
-          const original=generate({...draft,confirmed:true},await openzeppelin());
-          if(ethers.utils.id(original.code)!==review.source)throw Error('Review source hash mismatch. Draft unchanged.');
-          migrated={};
-          for(const key of Object.keys(model(kind,chain,preset)))if(key!=='fixedRows'&&Object.hasOwn(draft,key))migrated[key]=draft[key];
-        }else{
-          if(!preset||chain!==5042)throw Error('Select the Elligentt Arc Mainnet preset for T4, T4.1 or T4.2 sources.');
-          migrated=await reference(kind,text);
-        }
+        const result=await migrate(text,kind,chain,await openzeppelin());
         if(checkpoint!==revision||current!==c)return;
-        if(!confirm('Replace this '+kind+' draft with the selected '+(migrated.capacity==='unlimited'?'Unlimited':'Fixed')+' configuration? Addresses will be stored in this browser. Review wallets, fees and windows before generating.'))return;
+        const {draft,version,original,hash}=result;
+        const next={...model(kind,chain,preset),...draft,confirmed:false};
+        const diff=Object.keys(next).filter(k=>k!=='confirmed'&&JSON.stringify(c[k])!==JSON.stringify(next[k]))
+          .map(k=>k+'\nBefore · '+JSON.stringify(c[k])+'\nAfter · '+JSON.stringify(next[k])).join('\n\n');
+        const title='Import '+next.name;
+        const info=kind+' · T'+version+' · '+net.label+' ('+chain+') · '+next.capacity+
+          '\nFile validated locally. Identity and financial readiness remain unverified.'+
+          '\nThis replaces the local draft and saves addresses in this browser. Review permissions, fees and limits again.';
+        const detail='File (UTF-8) · '+ethers.utils.id(text)+'\nOriginal source · '+original+'\nT4.4 source · '+hash+'\n\n'+(diff||'No configuration differences.');
+        if(!await decide(title,info,'Confirm Import',detail)||checkpoint!==revision||current!==c)return;
         if(gov)governanceBuilds.clear();
-        Object.assign(c,model(kind,chain,preset),migrated);
+        Object.assign(c,next);
         update();render();
-      }catch(e){message.textContent=e.message;}
+        const feedback=root.querySelector('[role=status]');
+        feedback.textContent='Imported T'+version+' · '+next.name+'. Review and confirm the addresses before generating.';
+        feedback.tabIndex=-1;feedback.focus();
+      }catch(e){
+        if(checkpoint!==revision||current!==c)return;
+        message.textContent='Import failed. '+e.message+' Select the matching network and builder. Draft unchanged.';
+        message.setAttribute('role','alert');message.tabIndex=-1;message.focus();
+      }
     };
   }
   const comparison=note(aside,'');
@@ -237,13 +253,14 @@ function render(){
   for(const [value,title] of [['fixed','Fixed Structural Capacity'],['unlimited','Unlimited Structural Capacity']])
     add(capacity,'option','',title).value=value;
   capacity.value=c.capacity;
-  capacity.onchange=()=>{
+  capacity.onchange=async()=>{
+    const checkpoint=revision;
     if(gov){
       if(capacity.value==='unlimited'){
         c.fixedRows=c.tokens;
         c.tokens=withoutCeilings(c.tokens);
       }else if(c.fixedRows){
-        if(c.tokens!==withoutCeilings(c.fixedRows)&&!confirm('Restore the original Fixed token rows? Export the Unlimited review first to keep the edited rows.')){
+        if(c.tokens!==withoutCeilings(c.fixedRows)&&(!await decide('Restore Fixed token rows?','Export the Unlimited review first to keep the edited rows.','Restore rows')||checkpoint!==revision)){
           capacity.value=c.capacity;return;
         }
         c.tokens=c.fixedRows;c.fixedRows='';
@@ -255,7 +272,7 @@ function render(){
     render();
   };
   if(wide)note(identity,'A compromised quorum can raise budgets up to technical limits. Separate signing keys from operational roles. No permanent commercial amount ceiling. Every payment still needs positive amounts, a governed budget and available capital. Zero reserve means no floor. Zero exposure blocks exposure. Use permissions to disable operations. Fee ceilings remain fixed. Amounts and cumulative totals must fit uint256. Network, token and Circle limits still apply.');
-  if(preset&&chain===5042)note(identity,'Import T4 reference source accepts the original T4 and T4.1 pair in Fixed or the owner’s T4.2 reference pair in Unlimited. Recheck all roles before generating.');
+  note(identity,'Import T4–T4.4 reviews, T4.4 Solidity or a recognized legacy reference source. Use the same chain and contract type. Exports include public addresses. Keep backups private.');
   note(identity,'Deployment mode · '+(gov?'Governed signer changes · fixed chain':c.linked?'Governance address at construction':'Fixed owner and chain'));
   if(arc[chain]&&!gov)note(identity,'Use the verified asset buttons below. Limits are entered in whole tokens or fractions. The Vault never adds native USDC to the ERC-20 balance.');
   const roles=group(2,'Governance & Signers',true);
@@ -304,6 +321,7 @@ function render(){
     note(liquidity,'The per-asset exposure cap covers all routes combined. A route limit can only narrow it. Custody enables deposits and withdrawals. Fulfillment also needs liquidity, an authorized order and verifier quorum.');
     note(liquidity,'Use token amounts, not base units. Emergency ≤ minimum ≤ target. Set all fulfillment limits to 0 for custody-only assets.');
     const intents=group(6,'Intent & Fulfillment');
+    note(intents,'Unregistered transfers · recoverOrder requires a fresh admin and verifier quorum over the confirmed source and beneficiary, with zero operator and fee. Claims require actual receipts. Never retry an uncertain payment as a recovery.');
     field(intents,c,'life','Maximum authorization lifetime · seconds');
     field(intents,c,'verifiers','Independent financial verifiers · 2 to 8 public addresses, one per line','area');
     field(intents,c,'quorum','Required verifier signatures · minimum 2');
@@ -405,7 +423,7 @@ function render(){
       exportRow.replaceChildren();
       note(exportRow,'Workspace: choose Import current builder. Save any existing edits first.');
       const valid=()=>serial===revision && pendingSource===src;
-      if(!src.code.startsWith('// SPDX-License-Identifier: MIT\n// ContractForge '+'T4.3') ||
+      if(!src.code.startsWith('// SPDX-License-Identifier: MIT\n// ContractForge '+'T4.4') ||
         !src.code.includes('pragma solidity ^0.8.24;') || !src.code.includes('contract '+src.name+' is ReentrancyGuard') ||
         !src.code.trimEnd().endsWith('}'))throw Error('Incomplete Treasury source. Regenerate before export.');
       const digest=ethers.utils.id(src.code);
@@ -428,10 +446,11 @@ function render(){
           button(exportRow,'Export review',()=>{
             if(!valid()||window.cfTreasury.reason(src))return;
             const args=ctorSummary();
-            const report={...manifest,configuration,
+            const report={schemaVersion:'4.4',...manifest,configuration,
               constructorFields:args,constructorStatus:args.length?'Pending on-chain governance verification':'No parameters'};
             if(!gov)report.authorization={schema,domain:{name:'ContractForge Treasury',version:'4',chainId:chain,verifyingContract:'Requires deployed Vault address'}};
             if(c.cctp)report.destination={domain:26,transmitter:arc[chain][2],messenger:arc[chain][3],standardFinality:2000};
+            report.seal=seal(report);
             save(src.name+'.review.json',JSON.stringify(report,null,2));
           });
           status.textContent='Compiled · '+result.compilerVersion+' · '+result.abi.length+' ABI entries';
@@ -468,7 +487,7 @@ function showGuide(){
     '7. After separate approval, deploy A once. Recover any pending creation by hash first.',
     '8. Verify finality, A runtime and roles before binding initialGovernance in B.',
     '9. Verify A directory, B owner, evidence(), registry() and paused domains. Approve exact selectors on each target and a separate funding route.',
-    '10. Approve bindVault(B) on the original directory through A. Verify governor(), authorityVault() and matching Evidence. Test quorum, recognized capital, payment, reimbursement, late recovery and withdrawal.',
+    '10. On Arc with Circle, approve bindVault(B) on the original directory through A and verify governor(), authorityVault() and matching Evidence. Outside Arc, approve PairVault (action 18) through A before funding. Test quorum, recognized capital, payment, reimbursement, late recovery and withdrawal.',
     '11. Rehearse cancellation, user escrow claims, late surplus and scoped source suspensions before activation.',
     '12. Reconcile legacy obligations. Vote on each domain before lifting the broad pause. The Balança controls below are unrelated.'
   ])note(card,s);
@@ -482,7 +501,7 @@ const hint=accepted.parentElement.querySelector('.hint');
 const label=add(accepted.parentElement,'label','','Enforce accepted tokens · single network');
 const enforce=document.createElement('input');enforce.id='treEnforce';enforce.type='checkbox';label.prepend(enforce);
 enforce.onchange=()=>{hint.textContent=enforce.checked?'Comma-separated token addresses or known USDC / EURC symbols. Native currency is always allowed.':'Not used by the generator unless enforcement is enabled.';};
-mode.onchange=()=>{render();history.replaceState(null,'','/treasury?mode='+mode.value);};
+mode.onchange=()=>{if(mode.value==='basic')preset=false; render();};
 archivePanel(section.querySelector('.t1-choice'));
 section.addEventListener('input',e=>{if(mode.value==='basic'&&e.target!==mode)invalidate();});
 byId('solcVersion').addEventListener('change',()=>{if(mode.value!=='basic')render();});
@@ -490,7 +509,17 @@ window.addEventListener('cf-network',()=>{if(network!==activeNetwork)render();})
 window.addEventListener('cf-section',e=>{if(e.detail==='installation'&&mode.value!=='basic')showGuide();});
 const query=new URLSearchParams(location.search);
 if(location.pathname==='/treasury'&&['vault','governance'].includes(query.get('mode'))){
-  mode.value=query.get('mode');preset=query.get('preset')==='elligentt';
+  mode.value=query.get('mode');
+  preset=/^el+igentt$/i.test(query.get('preset')||'');
+  const requested=query.get('chain')||(preset?'5042':'');
+  const key=Object.keys(NETWORKS).find(k=>String(NETWORKS[k].chainIdDec)===requested);
+  if(key&&key!==activeNetwork&&!account){
+    activeNetwork=key;renderNetBar();updateSideNet();
+  }
+  if(requested&&key!==activeNetwork){
+    mode.value='basic';preset=false;
+    note(section.querySelector('.t1-choice'),'Requested chain unavailable or wallet connected. Select the matching network and Treasury mode.');
+  }
 }
 if(location.pathname==='/deployment-wizard'&&query.get('treasury')==='1')showGuide();
 render();

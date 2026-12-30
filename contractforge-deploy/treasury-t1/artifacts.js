@@ -1,8 +1,9 @@
+import {decide} from './dialog.js';
 // Bind previews and the final signing boundary to the same in-memory build.
 const get=id=>document.getElementById(id);
 const historyKey='cf:treasury:history:2';
 const hash=x=>ethers.utils.id(typeof x==='string'?x:JSON.stringify(x));
-const isTreasury=s=>s?.template==='treasury'||s?.template?.startsWith('treasury-')||/ContractForge T[1234](?:\.[123])? \| maturity: experimental/.test(s?.code||'');
+const isTreasury=s=>s?.template==='treasury'||s?.template?.startsWith('treasury-')||/ContractForge T[1234](?:\.[1234])? \| maturity: experimental/.test(s?.code||'');
 const advanced=s=>isTreasury(s)&&s.template!=='treasury';
 let selected, last, archive=[];
 try{const rows=JSON.parse(localStorage.getItem(historyKey)||'[]');if(Array.isArray(rows))archive=rows;}catch{}
@@ -93,13 +94,22 @@ export function publish(){
   if(!advanced(pendingSource))return true;
   if(reason(pendingSource))return false;
   const {b,artifact}=selected;
-  return confirm('Review '+b.target+' · chain '+b.chain+' · experimental\nSource '+b.source+'\nCreation bytecode '+b.bytecode+'\nArtifact '+artifact+'\nConstructor arguments are reviewed separately in Compile & Deploy. Continue?');
+  if(b.chain===46623){
+    decide('Network identity conflict','Legacy Robinhood configuration (46623). Current documentation lists 4663. Local review and export remain available.','Close');
+    return false;
+  }
+  const snapshot=selected;
+  decide('Review build','Review '+b.target+' · chain '+b.chain+' · experimental\nSource '+b.source+'\nCreation bytecode '+b.bytecode+'\nArtifact '+artifact+'\nConstructor arguments are reviewed separately in Compile & Deploy. Continue?','Continue').then(ok=>{
+    if(ok&&selected===snapshot&&snapshot.s===pendingSource&&!reason(pendingSource)&&!reqBlockReason())deployFromBuffer();
+  });
+  return false;
 }
 export function verify(compiled,key,values){
   if(!compiled.treasuryBinding&&!advanced(pendingSource))return;
   if(reason(pendingSource)||!selected||compiled.treasuryBinding!==selected||selected.b.chain!==NETWORKS[key]?.chainIdDec||
     compiled.target!==selected.b.target||selected.code!==compiled.bytecode||hash(compiled.abi)!==selected.b.abi||
     compiled.compilerSha256!==selected.b.compilerSHA256)throw Error('Treasury build changed. Regenerate and recompile.');
+  if(selected.b.chain===46623)throw Error('Resolve the Robinhood chain identity conflict before signing.');
   if(values){
     const args=new ethers.utils.Interface(compiled.abi).encodeDeploy(values);
     if(args!==compiled.confirmedArgs||JSON.stringify(ctorSummary())!==compiled.confirmedFields)throw Error('Treasury constructor changed.');

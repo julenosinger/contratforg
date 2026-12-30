@@ -1,0 +1,9 @@
+# Funded settlement on EVM destinations
+
+For a new integration leave the chain-wide emitter field empty. Configure a reviewed source for each chain, asset and application. Include service ID, emitter, exact remote token, local asset, cap, review evidence hash and previous version. Use the original directory with Circle or scheduled Evidence policy without Circle. First scoped enrollment disables legacy fallback for the chain. Sign the commitment, canonical log coordinates and all payment fields. Never map another chain's native asset to a zero source token. A concrete verified source identifier is required.
+
+With routeVersion zero, omit Circle nonce, burn, fees and finality. The signed admin and verifier quorum must attest to source finality independently. Ethereum-style receipt and log identity is not a proof of consensus. A normal order uses reserve, lock, pay, fresh settlement funding and finalization. A recovered unpaid order uses recoverOrder directly. Its gross bounds the sum of real receipts across multiple partial claims. Native funding requires exact msg.value. ERC-20 funding compares both sides. Reverting transfers roll back. An existing direct donation cannot substitute for funding.
+
+A suspended scoped issuer cannot admit new recovery records until a verified policy is restored. Recovery never creates operator exposure or pays institutional capital. A signer quorum must still review origin even when new exposure is disabled. Keep a durable duplicate register across receiving Vaults. Arc USDC with Circle enabled cannot use a funded route for new ingress.
+
+Evidence spans all 21 EVM destinations through local constructors, `testNativeFundedRecovery` on chain 1, `testExactPullAndZeroFee`, `testSourceGovernance` and `testFuzzFundedOrphan`. Third-party bridge adapters and individual live payout flows were not certified. Non-EVM normalization in origins.js is planning only.

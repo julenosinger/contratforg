@@ -22,10 +22,12 @@ export function quorum(c){
     }
     modifier policy(){_policy();_;_record();}
     function updateRisk(address a,uint256[10] calldata x) external policy {
-        require(x[2]<=x[0] && x[0]<=x[1]);
 ${c.unlimited?'':'        for(uint256 j=0;j<10;j++)require(x[j]<=type(uint128).max);'}
-        require(x[3]>=x[4] && x[4]>=x[5] && x[6]>=x[5]);
-        require(x[7]>0 && x[8]>0 && x[9]>=x[8] && x[9]>=x[5]);
+        require(x[7]>0 && x[8]>0 && x[9]>=x[8]);
+        if(!IReview(vault).closed(a)){
+            require(x[2]<=x[0] && x[0]<=x[1]);
+            require(x[3]>=x[4] && x[4]>=x[5] && x[6]>=x[5] && x[9]>=x[5]);
+        }
         IReview(vault).applyRisk(a,x);
     }
     function rotate(address previous,address next,uint256 quorum) external policy {

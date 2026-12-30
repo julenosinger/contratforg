@@ -1,0 +1,36 @@
+"""Rebuild the read-only, lazy legacy export verifier from pinned Git trees."""
+import re
+import subprocess
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[2]
+folder = 'contractforge-deploy/treasury-t1/'
+versions = {
+    '4': '1abb3e5f1d28614f9eac3ec0d1a9b01bd8707bf7',
+    '4.1': '61c19f89de2a2bbb52e8f63182a473c7d93ff8ba',
+    '4.2': '5fd0589bad4456dd36338ec22ec730e4e8fed97e',
+    '4.3': '6f1fddcccd2b09d2125a38d197f554a0812bd60b'
+}
+modules = {}
+
+
+def bundle(commit, path):
+    def link(match):
+        return 'const {%s}=%s;' % (match[1], bundle(commit, match[2]))
+
+    src = subprocess.check_output(['git', 'show', commit + ':' + folder + path],
+                                  cwd=root, text=True)
+    src = re.sub(r"^import \{([^}]+)\} from '\./([^']+)';", link, src, flags=re.M)
+    names = re.findall(r'^export (?:function|const) (\w+)', src, re.M)
+    src = re.sub(r'^export \{schema\};', '', src, flags=re.M)
+    src = re.sub('^export ', '', src, flags=re.M)
+    unit = '// ' + path + '\n' + src + '\nreturn {' + ','.join(names) + '};'
+    return modules.setdefault(unit, 'm' + str(len(modules)))
+
+
+entries = ["'%s':%s.generate" % (v, bundle(rev, 'generator.js')) for v, rev in versions.items()]
+output = '// Generated with tests/treasury/archive.py. Hash verification only.\n'
+for block, name in modules.items():
+    output += 'const ' + name + '=(()=>{\n' + block + '\n})();\n'
+output += 'export const archived={' + ','.join(entries) + '};\n'
+(root / folder / 'archived.js').write_text('\n'.join(line.rstrip() for line in output.splitlines())+'\n')

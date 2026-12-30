@@ -7,6 +7,7 @@ export function governance(c) {
 ${c.arc?registry(c):''}
 interface ITokenDecimals {function decimals() external view returns(uint8);}
 interface ITreasuryTarget {
+    function evidence() external view returns(address);
     function independent(address account) external view returns(bool);
     function verifier(address account) external view returns(bool);
     function getVaultBalance(address a) external view returns(uint256);
@@ -23,7 +24,7 @@ interface ITreasuryTarget {
 }
 contract ${c.name} is ReentrancyGuard {
     using SafeERC20 for IERC20;
-    enum Action { Transfer, Call, AddSigner, RemoveSigner, ReplaceSigner, Threshold, Route, Guardian, Resume, Register, Configure, Activate, Recognize, Recover, FundingRoute, Fund, Ceilings, DepositSource }
+    enum Action { Transfer, Call, AddSigner, RemoveSigner, ReplaceSigner, Threshold, Route, Guardian, Resume, Register, Configure, Activate, Recognize, Recover, FundingRoute, Fund, Ceilings, DepositSource${c.arc?'':', PairVault'} }
     struct Proposal {
         Action action;
         address target;
@@ -85,15 +86,16 @@ ${c.routes.map(t=>'        _route('+(c.unlimited?t.slice(0,4):t).join(', ')+', t
     }
     receive() external payable { emit Received(msg.sender, msg.value); }
     modifier member() { require(signer[msg.sender]); _; }
-    ${c.arc?`// Bounded by the 32 signer limit. Check both directions at binding,
+    // Bounded by the 32 signer limit. Check both directions at binding,
     // migration, and every privileged change to either roster.
     address[] private members;
     address public pairedVault;
+    ${c.arc?'':'event Paired(address indexed vault);'}
     function _separate(address who) private view {
         address b=pairedVault;
-        if(b==address(0) || IVaultLink(b).owner()!=address(this))return;
+        if(b==address(0) || ITreasuryTarget(b).owner()!=address(this))return;
         require(ITreasuryTarget(b).independent(who));
-        require(!ITreasuryTarget(IVaultLink(b).evidence()).verifier(who));
+        require(!ITreasuryTarget(ITreasuryTarget(b).evidence()).verifier(who));
     }
     function _checkRoster() private view {
         _separate(guardian);
@@ -109,10 +111,10 @@ ${c.routes.map(t=>'        _route('+(c.unlimited?t.slice(0,4):t).join(', ')+', t
             }
             revert();
         }
-    }`:''}
+    }
     function _member(address a,bool yes) private {
         require(a != address(0) && a != address(this) && signer[a] != yes && (!yes || a!=guardian));
-        ${c.arc?'_track(a,yes);':''}
+        _track(a,yes);
         signer[a] = yes;
         if (yes) count++; else count--;
         emit Membership(a,yes);
@@ -180,7 +182,7 @@ ${Object.entries(controlMethods(c.unlimited)).map(([sig,n])=>'        if(k==byte
         id=++sequence;
         if(action==Action.Call)proposedReceipt[id]=ITreasuryTarget(target).controlReceipt();
         if(action==Action.Fund)proposedCode[id]=replacement.codehash;
-        if(action==Action.Route || action==Action.Call || action==Action.Register || action==Action.FundingRoute || action==Action.Recover)proposedCode[id]=target.codehash;
+        if(${c.arc?'':'action==Action.PairVault || '}action==Action.Route || action==Action.Call || action==Action.Register || action==Action.FundingRoute || action==Action.Recover)proposedCode[id]=target.codehash;
         uint256 expiry=block.timestamp+TTL;
         proposals[id]=Proposal(action,target,replacement,value,data,epoch,0,0,expiry,msg.sender,false);
         emit Proposed(id,msg.sender,action,target,replacement,value,data,epoch,expiry);
@@ -247,13 +249,13 @@ ${Object.entries(controlMethods(c.unlimited)).map(([sig,n])=>'        if(k==byte
             require(a==address(directory) && pairedVault==address(0));
             pairedVault=user;
             _checkRoster();
-        }else if(k==bytes4(keccak256("acceptOwnership()")) && pairedVault==address(0)){
+        }else `:''}if(k==bytes4(keccak256("acceptOwnership()")) && pairedVault==address(0)){
             pairedVault=a;
             _checkRoster();
         }else if(k==bytes4(keccak256("acceptOwnership()"))){require(a==pairedVault);_checkRoster();}
         if(pairedVault!=address(0) && (k==bytes4(keccak256("setRole(uint8,address,bool)")) ||
             k==bytes4(keccak256("addOperator(address)")) || k==bytes4(keccak256("addAuthorizedDepositor(address)")) ||
-            k==bytes4(keccak256("rotate(address,address,uint256)"))))_checkRoster();`:''}
+            k==bytes4(keccak256("rotate(address,address,uint256)"))))_checkRoster();
         if(k==bytes4(keccak256("pause()")))require(target.stops()&63==63);
         if(k==bytes4(keccak256("unpause()")))require(!ITreasuryTarget(a).broadPause());
         if(k==bytes4(keccak256("transferOwnership(address)")))require(target.pendingOwner()==user);
@@ -303,7 +305,7 @@ ${Object.entries(controlMethods(c.unlimited)).map(([sig,n])=>'        if(k==byte
             _recover(p);
         } else {
             if(k>=Action.Register){
-                if(k==Action.Register || (k==Action.FundingRoute && p.value==1))require(proposedCode[id]==a.codehash);
+                if(${c.arc?'':'k==Action.PairVault || '}k==Action.Register || (k==Action.FundingRoute && p.value==1))require(proposedCode[id]==a.codehash);
                 _policy(p);
             }
             if (k==Action.AddSigner) _member(a,true);
@@ -314,7 +316,7 @@ ${Object.entries(controlMethods(c.unlimited)).map(([sig,n])=>'        if(k==byte
                 require(p.value==0 || a.codehash==proposedCode[id]);
                 _route(a,bytes4(p.data),p.value==1);
             }
-            if (k==Action.Guardian) { require(a!=address(0) && a!=address(this) && !signer[a]); ${c.arc?'_separate(a);':''} guardian=a; emit Emergency(a,paused); }
+            if (k==Action.Guardian) { require(a!=address(0) && a!=address(this) && !signer[a]); _separate(a); guardian=a; emit Emergency(a,paused); }
             if (k==Action.Resume) { require(paused); paused=false; emit Emergency(guardian,false); }
             require(threshold>=2 && threshold<=count && count<=32);
             emit Policy(++epoch,threshold,count);

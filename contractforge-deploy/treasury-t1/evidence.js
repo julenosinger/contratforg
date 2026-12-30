@@ -9,6 +9,7 @@ export function evidence(c){
 ${orderType}
 ${c.cctp?registryInterface(c):''}
 interface IReview {
+    function closed(address a) external view returns(bool);
     function applyRisk(address a,uint256[10] calldata x) external;
     function owner() external view returns(address);
     function intentState(bytes32 id) external view returns(uint8);
@@ -99,9 +100,19 @@ ${c.cctp?`        address directory=IRouteAuthority(initialOwner).directory();
         return keccak256(abi.encodePacked(hex"1901",separator,keccak256(abi.encode(TYPEHASH,o))));
     }
     function authorize(Order calldata o,bytes calldata signature) external {
+        require(o.operator!=address(0) && _role(3,o.operator));
+        _accept(o,signature);
+    }
+    // An Order signed with operator zero is exclusively a recovery instruction.
+    // Same canonical replay sets and independent quorum, no payment permission.
+    function recoverOrder(Order calldata o,bytes calldata signature) external {
+        require(o.operator==address(0) && o.fee==0);
+        _accept(o,signature);
+    }
+    function _accept(Order calldata o,bytes calldata signature) private {
         IReview v=IReview(vault);
         require(o.id!=0 && o.beneficiary!=address(0) && o.beneficiary!=vault && o.deadline>block.timestamp);
-        require(o.epoch==v.permissionEpoch() && _role(3,o.operator));
+        require(o.epoch==v.permissionEpoch());
         require(block.chainid==${c.chain});
         ${c.cctp?'':`require(o.sourceChain!=0 && o.sourceChain!=block.chainid && o.sourceTx!=0);
         require(o.application!=0 && o.emitter!=address(0));
@@ -130,7 +141,7 @@ ${c.cctp?`        address directory=IRouteAuthority(initialOwner).directory();
     function _register(Order calldata o) private {
         (uint256 cap,uint256 version)=IReview(vault).register(o.id,o.asset,o.beneficiary,o.operator,o.gross,o.fee,o.deadline);
         orderFeeVersion[o.id]=version;
-        _reserve(o,cap,true);
+        if(o.operator!=address(0))_reserve(o,cap,true);
     }
     ${c.cctp?`
     mapping(bytes32=>bool) public usedNonce;
@@ -144,7 +155,7 @@ ${c.cctp?`        address directory=IRouteAuthority(initialOwner).directory();
     }
     // Keep the prior nonce assigned forever, even after correction.
     function correctBinding(bytes32 id,bytes32 oldNonce,bytes32 next) external policy {
-        require(_stops()&256==0 && !usedNonce[oldNonce] && IReview(vault).intentState(id)!=4);
+        require(_stops()&256==0 && !usedNonce[oldNonce]);
         require(oldNonce!=0 && expected[id]==oldNonce && next!=0 && assigned[next]==0 && reservedNonce[next]==0);
         reservedNonce[next]=id;
         expected[id]=next;

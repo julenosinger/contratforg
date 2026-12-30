@@ -222,9 +222,13 @@ ${pairs(c.chain).map(p=>'        _pair('+[p.domain,check(p.token),check(p.source
             require(networks[known].chain!=o.sourceChain || (o.source==known && lanes[msg.sender][known][o.asset].version==0));
             return;
         }
-        require(l.state==1 && l.version==o.routeVersion && o.sourceChain==n.chain);
-        Revision storage v=l.revisions[l.version];
-        require((l.gross+=o.gross)<=v.cap);
+        Revision storage v=l.revisions[o.routeVersion];
+        require(o.sourceChain==n.chain && !l.isolated);
+        if(o.operator==address(0))require(v.activated!=0);
+        else {
+            require(l.state==1 && l.version==o.routeVersion);
+            require((l.gross+=o.gross)<=v.cap);
+        }
         require(o.finality==2000 || (o.finality==1000 && v.fast));
         if(o.asset==USD){
             require(o.emitter==n.messenger && o.sourceToken==n.token && o.payloadHash==0);

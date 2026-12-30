@@ -1,0 +1,9 @@
+# Asset lifecycle
+
+Enroll exact code and precision before enabling a token. Additions to Governance use Register, Configure and Activate. In the Vault use the matching capacity signature of addAsset, review updateRisk and schedule setFulfillment only after authorization. The asset, source and route limits are independent. Deposit, withdrawal and fulfillment flags have different meanings.
+
+`closeAsset` requires a delayed owner call with no outstanding order, locked liquidity or pending settlement. It permanently disables deposits and fulfillment, disallows rebalancing and zeros the minimum and emergency floors. Withdrawal remains possible. The target and prior risk history remain inspectable. Escrow, outstanding claims, revenue and quarantine survive closure.
+
+For a closed asset read `policy(a).limits`. Leave entries 0 through 6 unchanged. Set 7 (reconciliation per call), 8 (residual withdrawal per call) and 9 (daily outflow) positive with 9 at least 8. Schedule the complete Evidence.updateRisk calldata hash on the Vault, wait for the delay, then execute through governance. Fixed mode retains amount width and original transaction ceiling checks. The same period consumption remains charged. An old exposure reduction cannot force retired payment policy to be expanded merely to recover residuals.
+
+Use `reconcile(a,n,true)` only for identified quarantined surplus, false for proven donations within actual custody. Never reconcile an unknown sender as revenue. Preserve operational records of provenance because the balance test cannot establish title. Escrow cannot be withdrawn as free capital. See `testResidualBudgetsNeverReopen`, `testClosedAssetSurplusRecovery` and `testTokenBehaviorAndFees`. Reverting recipients, rebasing tokens, transfer taxes and issuer blacklists remain unsupported recovery conditions.

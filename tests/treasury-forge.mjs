@@ -16,6 +16,7 @@ try{
   writeFileSync(root+'/Governance.sol',source(gov));
   writeFileSync(root+'/Vault.sol',source(c));
   writeFileSync(root+'/Funded.sol',source({...c,name:'FundedVault',cctp:false}));
+  writeFileSync(root+'/NativeGov.sol',source({...gov,name:'NativeGov',chain:1}));
   writeFileSync(root+'/Native.sol',source({...c,name:'NativeVault',chain:1,cctp:false,
     assets:[{...c.assets[0],native:true,decimals:18,symbol:'ETH'}]}));
   writeFileSync(root+'/foundry.toml','[profile.default]\nsrc="."\ntest="."\noptimizer=true\noptimizer_runs=200\nsolc_version="0.8.24"\n[fuzz]\nruns=512\n[invariant]\nruns=128\ndepth=64\nfail_on_revert=true\n');

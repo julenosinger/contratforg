@@ -374,16 +374,25 @@ ${legacy.map(a=>['deposit','withdraw'].map(k=>'    function '+k+(a.symbol==='cir
         }
     }
     function register(bytes32 id,address asset,address to,address operator,uint256 gross,uint256 fee,uint256 deadline)
-        external open(1) stable returns(uint256 cap,uint256 version){
+        external stable returns(uint256 cap,uint256 version){
         require(msg.sender==address(evidence) && _state[id]==State.None);
         Policy storage p=policies[asset];
-        require(p.fulfill && gross<=p.limits[5] && deadline<=block.timestamp+lifetime);
-        uint256 rate=feeBps[asset][TURBO];
-        require(rate<=feeLimit && fee==${c.unlimited?'gross/10000*rate+(gross%10000)*rate/10000':'gross*rate/10000'});
-        outstanding[asset]++;
         Intent storage i=intents[id];
         i.asset=asset;i.beneficiary=to;i.gross=gross;i.fee=fee;
         i.net=gross-fee;i.deadline=deadline;i.operator=operator;i.epoch=generation;
+        require(deadline<=block.timestamp+lifetime);
+        if(operator==address(0)){
+            _active(256);
+            require(${c.unlimited?'p.enrolled':'p.single!=0'});
+            _state[id]=State.Failed;
+            emit IntentFailed(id,"recovery");
+            return(0,0);
+        }
+        _active(1);
+        require(p.fulfill && gross<=p.limits[5]);
+        uint256 rate=feeBps[asset][TURBO];
+        require(rate<=feeLimit && fee==${c.unlimited?'gross/10000*rate+(gross%10000)*rate/10000':'gross*rate/10000'});
+        outstanding[asset]++;
         _state[id]=State.Created;
         emit IntentCreated(id,to,asset,gross);
         return(p.limits[3],feeVersion);
