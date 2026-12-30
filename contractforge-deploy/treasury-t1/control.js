@@ -131,6 +131,7 @@ export function controls(c){
     function closeAsset(address a) external governance {
         _delay();
         require(!closed[a] && ${c.unlimited?'policies[a].enrolled':'policies[a].single>0'} && outstanding[a]==0 && _books[a].locked==0 && _books[a].pending==0);
+        require(policies[a].limits[7]>0 && policies[a].limits[8]>0);
         closed[a]=true;
         policies[a].limits[0]=0;
         policies[a].deposit=false;

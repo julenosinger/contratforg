@@ -1,3 +1,4 @@
+import {planSource} from './planning.js';
 import {reference} from './reference.js';
 import {invalidate,recordBuild,archivePanel} from './artifacts.js';
 import {catalog} from './catalog.js';
@@ -102,6 +103,7 @@ function render(){
   {
     const file=add(bar,'input');file.type='file';file.accept='.sol,.md,.json';file.hidden=true;
     if(preset&&chain===5042)button(bar,'Import T4 reference source',()=>file.click());
+    if(preset&&chain===5042)button(bar,'Import T4.2 source',()=>file.click());
     button(bar,'Import review',()=>file.click());
     file.onchange=async()=>{
       const selected=file.files[0];file.value='';
@@ -119,7 +121,7 @@ function render(){
           migrated={};
           for(const key of Object.keys(model(kind,chain,preset)))if(key!=='fixedRows'&&Object.hasOwn(draft,key))migrated[key]=draft[key];
         }else{
-          if(!preset||chain!==5042)throw Error('Select the Elligentt Arc Mainnet preset for T4 or T4.1 sources.');
+          if(!preset||chain!==5042)throw Error('Select the Elligentt Arc Mainnet preset for T4, T4.1 or T4.2 sources.');
           migrated=await reference(kind,text);
         }
         if(checkpoint!==revision||current!==c)return;
@@ -253,7 +255,7 @@ function render(){
     render();
   };
   if(wide)note(identity,'A compromised quorum can raise budgets up to technical limits. Separate signing keys from operational roles. No permanent commercial amount ceiling. Every payment still needs positive amounts, a governed budget and available capital. Zero reserve means no floor. Zero exposure blocks exposure. Use permissions to disable operations. Fee ceilings remain fixed. Amounts and cumulative totals must fit uint256. Network, token and Circle limits still apply.');
-  if(preset&&chain===5042)note(identity,'Import T4 reference source also accepts the matching T4.1 reference. Both open in Fixed mode. Use Import review for other exported configurations.');
+  if(preset&&chain===5042)note(identity,'Import T4 reference source accepts the original T4 and T4.1 pair in Fixed or the owner’s T4.2 reference pair in Unlimited. Recheck all roles before generating.');
   note(identity,'Deployment mode · '+(gov?'Governed signer changes · fixed chain':c.linked?'Governance address at construction':'Fixed owner and chain'));
   if(arc[chain]&&!gov)note(identity,'Use the verified asset buttons below. Limits are entered in whole tokens or fractions. The Vault never adds native USDC to the ERC-20 balance.');
   const roles=group(2,'Governance & Signers',true);
@@ -305,7 +307,24 @@ function render(){
     field(intents,c,'life','Maximum authorization lifetime · seconds');
     field(intents,c,'verifiers','Independent financial verifiers · 2 to 8 public addresses, one per line','area');
     field(intents,c,'quorum','Required verifier signatures · minimum 2');
+    note(intents,'Initial emitters apply chain-wide. Leave blank for governed enrollment. The first scoped policy permanently disables the legacy chain-wide rule for that chain. New orders require the current commitment and independent quorum. Arc USDC must use Circle when CCTP is enabled.');
     field(intents,c,'emitters','Non-CCTP source events · chain ID and emitter address per line','area');
+    const policy=add(intents,'details');
+    add(policy,'summary','','Prepare a governed Non-CCTP source');
+    note(policy,'Offline proposal only. Use a linked multisig. Enter a configured asset symbol, human exposure (0 stops new orders), two source addresses and bytes32 IDs. Check that no Circle lane exists. Activation needs governance, a timelock and independent verification of every payment.');
+    const row=add(policy,'textarea');row.id='t1-policy';
+    row.setAttribute('aria-label','Non-CCTP source parameters');
+    row.placeholder='chain asset application service emitter token exposure reviewHash previousVersion';
+    note(policy,row.placeholder);
+    const result=add(policy,'pre','t1-review');
+    button(policy,'Export source proposal',()=>{
+      try{
+        const plan=planSource(c,row.value);
+        result.textContent=JSON.stringify(plan,null,2);
+        save('source-proposal.json',result.textContent);
+      }catch(error){result.textContent=error.message;}
+    });
+    row.oninput=()=>{result.textContent='';};
     note(intents,'Verifiers must independently check the finalized receipt, event and Circle nonce. Admin signs the EIP-712 Order with the current permission epoch. Verify source funds independently. An operator locks gross liquidity before sending the exact net payment.');
     const settle=group(7,'Settlement & CCTP');
     if(arc[chain]&&c.assets.some(a=>a.symbol==='USDC')){
@@ -386,7 +405,7 @@ function render(){
       exportRow.replaceChildren();
       note(exportRow,'Workspace: choose Import current builder. Save any existing edits first.');
       const valid=()=>serial===revision && pendingSource===src;
-      if(!src.code.startsWith('// SPDX-License-Identifier: MIT\n// ContractForge '+(wide?'T4.2':'T4.1')) ||
+      if(!src.code.startsWith('// SPDX-License-Identifier: MIT\n// ContractForge '+'T4.3') ||
         !src.code.includes('pragma solidity ^0.8.24;') || !src.code.includes('contract '+src.name+' is ReentrancyGuard') ||
         !src.code.trimEnd().endsWith('}'))throw Error('Incomplete Treasury source. Regenerate before export.');
       const digest=ethers.utils.id(src.code);
@@ -450,7 +469,8 @@ function showGuide(){
     '8. Verify finality, A runtime and roles before binding initialGovernance in B.',
     '9. Verify A directory, B owner, evidence(), registry() and paused domains. Approve exact selectors on each target and a separate funding route.',
     '10. Approve bindVault(B) on the original directory through A. Verify governor(), authorityVault() and matching Evidence. Test quorum, recognized capital, payment, reimbursement, late recovery and withdrawal.',
-    '11. Reconcile legacy obligations. Vote on each domain before lifting the broad pause. The Balança controls below are unrelated.'
+    '11. Rehearse cancellation, user escrow claims, late surplus and scoped source suspensions before activation.',
+    '12. Reconcile legacy obligations. Vote on each domain before lifting the broad pause. The Balança controls below are unrelated.'
   ])note(card,s);
   const selectors=add(card,'details');add(selectors,'summary','','Vault selector reference');
   for(const fn of Object.keys(controlMethods(current?.capacity==='unlimited')))

@@ -13,7 +13,7 @@ for(const [kind,file] of [['governance','A.sol'],['vault','B.sol']]){
   const c=await reference(kind,input);
   if(kind==='governance')assert.equal(c.signers.split('\n').length,3);
   else{
-    assert.equal(new Set([c.Guardian,c.Admin,c.Operator,c.Settlement,c.Depositor,...c.verifiers.split('\n')]).size,7);
+    assert.equal(new Set([c.Guardian,c.Admin,c.Operator,c.Settlement,c.Depositor,...c.verifiers.split('\n')]).size,c.capacity==='unlimited'?8:7);
     assert.equal(c.domains.length,24);
     assert.equal(c.fastDomains.length,0);
   }

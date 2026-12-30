@@ -104,7 +104,7 @@ export function generate(input,oz){
   check(input.capacity===undefined || ['fixed','unlimited'].includes(input.capacity),'Choose a valid financial capacity mode');
   const c={unlimited:input.capacity==='unlimited',name:input.name,chain:Number(number(input.chain,'Chain ID',Number.MAX_SAFE_INTEGER,1))};
   c.arc=!!arc[c.chain];
-  c.authority=c.unlimited?'ContractForge Governance V4.2 Unlimited':'ContractForge Governance V4.1';
+  c.authority='ContractForge Governance V4.3 '+(c.unlimited?'Unlimited':'Fixed');
   c.amountType=c.unlimited?'uint256':'uint128';
   check(input.confirmed===true,'Review and confirm all public addresses');
   check(/^[A-Z][A-Za-z0-9_]{0,62}$/.test(c.name)&&!['IGovernanceProfile','IVaultLink','IEvidenceLink','ICircleTokens','IRouteBook','IRouteAuthority','TreasuryRouteRegistry','ISignedOrigin','Brake','IReview','ITokenDecimals','IAuthority','ITreasuryTarget','Order','TreasuryEvidence','ECDSA','Receipt','Domain','Resolution','Reconciliation','IERC20','IERC165','IERC1363','SafeERC20','ReentrancyGuard','IMetadata','ITransmitter','Policy','Intent','Book','State','Role','Action','Proposal'].includes(c.name),'Use a unique Solidity name starting with a capital letter');
@@ -183,10 +183,10 @@ export function generate(input,oz){
       c.fastMask=c.fast.reduce((mask,d)=>mask|(1n<<BigInt(d)),0n);
       check(c.sources.length>0 && c.sources.length===selected.length,'Choose at least one listed EVM origin');
     }
-    check(!c.assets.some(a=>a.values[3]&&(!c.cctp||(a.token!==usdc&&!pairs(c.chain).some(p=>p.token===a.token))))||c.emitters.length,'Enter an approved event emitter for non-CCTP fulfillment');
+    // A blank list denies ingress until a scoped policy is approved.
     body=vault(c);
   }
-  const code='// SPDX-License-Identifier: MIT\n// ContractForge '+(c.unlimited?'T4.2':'T4.1')+' | maturity: experimental | NOT AUDITED\npragma solidity ^0.8.24;\n\n// OpenZeppelin Contracts 5.4.0 (MIT)\n'+dependencies(oz)+'\n'+body+'\n';
+  const code='// SPDX-License-Identifier: MIT\n// ContractForge '+'T4.3'+' | maturity: experimental | NOT AUDITED\npragma solidity ^0.8.24;\n\n// OpenZeppelin Contracts 5.4.0 (MIT)\n'+dependencies(oz)+'\n'+body+'\n';
   const labTokens=c.tokens?.map(([a,,,d])=>[a,d])||c.assets?.filter(a=>!a.native).map(a=>[a.token,a.values[0]])||[];
   const labEndpoints=c.cctp?[c.messenger,c.transmitter]:[];
   return {name:c.name,capacity:c.unlimited?'unlimited':'fixed',code,labTokens,labEndpoints,template:'treasury-'+input.kind,problems:[],chain:c.chain};

@@ -70,6 +70,16 @@ for(const chain of [5042,5042002]){
   check({...real,chain,tokens:chain===5042?real.tokens:''});
   check({...v,rolling:true});
   const assets=v.assets.concat(Array.from({length:5},(_,i)=>({...v.assets[1],token:addr(50+i),symbol:'Asset'+i})));
+  const verifiers=[v.verifiers,...Array.from({length:5},(_,i)=>addr(100+i))].join('\n');
+  const distinct=assets.map((a,i)=>({...a,fees:Object.fromEntries(Object.entries(a.fees).map(([k,b])=>[k,b+i]))}));
+  const stress={...v,assets:distinct,verifiers,rolling:true,emitters:'',domains:routes(chain).map(r=>r.domain)};
+  check(stress);
+  const fixed=JSON.parse(execFileSync(compiler,['--optimize','--combined-json','bin,bin-runtime','-'],{input:source(stress),encoding:'utf8',maxBuffer:12000000}));
+  for(const [k,x] of Object.entries(fixed.contracts))if(x.bin.length>2000){
+    const init=x.bin.length/2+(k.endsWith(':'+v.name)?32:0);
+    assert(init<=49152&&x['bin-runtime'].length/2<=24576,k+' stress size');
+    console.log('Fixed stress',chain,k,init,x['bin-runtime'].length/2);
+  }
   check({...v,assets,domains:routes(chain).map(r=>r.domain),fastDomains:routes(chain).filter(r=>r.fast).map(r=>r.domain)});
 }
 const bound=format(max,18);

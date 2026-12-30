@@ -1,3 +1,4 @@
+import {sources} from './sources.js';
 import {routes,service,pairs,destination} from './routes.js';
 
 export const schema='Order(bytes32 id,uint256 sourceChain,uint32 source,address sourceToken,address sourceSender,bytes32 sourceTx,uint256 logIndex,address asset,address beneficiary,uint256 gross,uint256 fee,uint256 net,uint256 deadline,bytes32 nonce,bytes32 application,uint256 burnAmount,uint256 maxFee,uint256 epoch,address emitter,address operator,bytes32 circleNonce,uint32 routeVersion,uint32 finality,bytes32 payloadHash)';
@@ -31,6 +32,7 @@ interface IGovernanceProfile {
     function paused() external view returns(bool);
 }
 interface IVaultLink {
+    function roles(uint8,address) external view returns(bool);
     function owner() external view returns(address);
     function evidence() external view returns(address);
 }
@@ -44,6 +46,7 @@ interface ICircleTokens {
 }
 interface ISignedOrigin {function emitter(uint256 chain) external view returns(address);function threshold() external view returns(uint256);function verifier(address who) external view returns(bool);function order(bytes32 id) external view returns(Order memory);}
 contract TreasuryRouteRegistry {
+    ${sources(true,true)}
     uint256 public constant destinationChain=${c.chain};
     address private constant USD=0x3600000000000000000000000000000000000000;
     address private constant TM=${check(usdc.messenger)};
@@ -213,8 +216,8 @@ ${pairs(c.chain).map(p=>'        _pair('+[p.domain,check(p.token),check(p.source
         require(o.sourceToken!=address(0) && o.sourceSender!=address(0));
         if(o.routeVersion==0){
             // Independent funded settlement is never an alternative ingress to a Circle lane.
-            require(o.asset!=USD && o.finality==0 && o.payloadHash==0 && o.circleNonce==0 && o.maxFee==0 && o.burnAmount==0);
-            require(o.emitter==ISignedOrigin(msg.sender).emitter(o.sourceChain));
+            require(o.asset!=USD && o.finality==0 && o.circleNonce==0 && o.maxFee==0 && o.burnAmount==0);
+            _source(o,true);
             uint32 known=domainOf[o.sourceChain];
             require(networks[known].chain!=o.sourceChain || (o.source==known && lanes[msg.sender][known][o.asset].version==0));
             return;
@@ -235,7 +238,8 @@ ${pairs(c.chain).map(p=>'        _pair('+[p.domain,check(p.token),check(p.source
     }
     function release(bytes32 id) external {
         Order memory o=ISignedOrigin(msg.sender).order(id);
-        lanes[msg.sender][o.source][o.asset].gross-=o.gross;
+        if(o.routeVersion==0)_source(o,false);
+        else lanes[msg.sender][o.source][o.asset].gross-=o.gross;
     }
     function _word(address a) private pure returns(bytes32){return bytes32(uint256(uint160(a)));}
     function validate(bytes32 id,bytes calldata m,address vault) external view returns(uint256,bytes32){

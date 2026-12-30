@@ -14,11 +14,13 @@ export function quorum(c){
     event Verifiers(address indexed oldKey,address indexed newKey,uint256 quorum);
     event ScopeLimit(bytes32 indexed scope,uint256 previous,uint256 current);
     event RecoveryApproved(bytes32 indexed id,address indexed from,uint256 amount,bytes32 provenance);
-    modifier policy(){
+    function _policy() private {
         IReview(vault).consumeChange(msg.sender,keccak256(msg.data),msg.sig==this.rotate.selector);
-        _;
+    }
+    function _record() private {
         controlReceipt=keccak256(abi.encode(controlReceipt,msg.sender,keccak256(msg.data)));
     }
+    modifier policy(){_policy();_;_record();}
     function updateRisk(address a,uint256[10] calldata x) external policy {
         require(x[2]<=x[0] && x[0]<=x[1]);
 ${c.unlimited?'':'        for(uint256 j=0;j<10;j++)require(x[j]<=type(uint128).max);'}
@@ -70,7 +72,7 @@ ${c.unlimited?`        require(kind<3 && key!=0);
     function release(bytes32 id,bool paid) external onlyVault {
         Order memory o=orders[id];
         _reserve(o,0,false);
-        ${c.cctp?'if(o.routeVersion!=0)registry.release(id);':''}
+        ${c.cctp?'registry.release(id);':'_source(o,false);'}
         if(paid){
             receipts[keccak256(abi.encode(TURBO,id,vault))].received=o.fee;
             earnedByModule[o.asset][TURBO]+=o.fee;

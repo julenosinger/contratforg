@@ -22,3 +22,27 @@ export function planChange(chain,index,version,action,limit,fast,wide=false){
   if(action!==2&&action!==3)steps.unshift({target:'Vault',data:api.encodeFunctionData('schedule',[hash]),wait:'POLICY_DELAY after schedule executes'});
   return {chain,capacity:wide?'unlimited':'fixed',lane,version,action,cap:cap.toString(),fast,hash,steps,qualification:'Pending. Verify targets, policy version, risk and open obligations before each proposal.'};
 }
+
+// Offline plan. Changing this worksheet does not add a constructor privilege.
+export function planSource(c,row){
+  const [origin,symbol,app,service,remote,token,amount,review,version,...more]=row.trim().split(/\s+/);
+  const chain=BigInt(c.chain);
+  const asset=c.assets.find(a=>a.symbol===symbol);
+  const u=ethers.utils;
+  if(more.length||!asset||!/^[1-9]\d*$/.test(origin)||BigInt(origin)===chain||
+    !/^(0|[1-9]\d*)$/.test(version)||BigInt(version)>=4294967295n)
+    throw Error('Check the source chain, configured asset and previous version.');
+  if([app,service,review].some(x=>!u.isHexString(x,32)||BigInt(x)===0n))
+    throw Error('Provide nonzero bytes32 application, service and review IDs.');
+  const local=asset.native?ethers.constants.AddressZero:u.getAddress(asset.token);
+  if([5042n,5042002n].includes(chain)&&local==='0x3600000000000000000000000000000000000000')
+    throw Error('Arc USDC cannot use a dynamic funded policy.');
+  if(!BigInt(u.getAddress(remote))||!BigInt(u.getAddress(token)))throw Error('Enter real source addresses.');
+  const cap=limitAmount(amount,asset.decimals,'Source exposure',c.capacity==='unlimited');
+  const api=new u.Interface(['function configureSource(uint256,address,bytes32,bytes32,address,address,uint256,bytes32,uint32)','function schedule(bytes32)']);
+  const data=api.encodeFunctionData('configureSource',[origin,local,app,service,remote,token,cap,review,version]);
+  const key=u.keccak256(u.defaultAbiCoder.encode(['uint256','address','bytes32'],[origin,local,app]));
+  const steps=[{target:c.cctp?'Vault.evidence().registry()':'Vault.evidence()',data}];
+  if(!c.cctp)steps.unshift({target:'Vault',data:api.encodeFunctionData('schedule',[u.keccak256(data)]),wait:'POLICY_DELAY'});
+  return {destination:c.chain,key,previous:version,cap:String(cap),steps,requires:'Contract governance, approved selectors and timelock. Verify the current version and read the commitment after execution.'};
+}

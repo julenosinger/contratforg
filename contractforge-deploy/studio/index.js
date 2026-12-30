@@ -150,7 +150,7 @@ async function importFiles(input){
 // Flattened Treasury projects contain libraries and a verifier deployed by the Vault.
 // Never preselect one of those helpers as the contract the user meant to deploy.
 function treasuryEntry(source){
-  if(!/^\/\/ ContractForge T[234](?:\.[12])? \| maturity: experimental/m.test(source||''))return;
+  if(!/^\/\/ ContractForge T[234](?:\.[123])? \| maturity: experimental/m.test(source||''))return;
   const target=source.match(/^contract (\w+) is ReentrancyGuard \{/m)?.[1];
   const chain=Number(source.match(/require\(block\.chainid\s*==\s*(\d+)\s*\);/)?.[1]);
   return {target,chain};

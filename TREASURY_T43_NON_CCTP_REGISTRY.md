@@ -1,0 +1,15 @@
+# AUD-T42-06 · Governed sources
+
+Medium. `sources.js` emits the policy in TreasuryRouteRegistry for Circle builds and in TreasuryEvidence for funded-only builds. Existing constructors can start with an empty list. Unconfigured funded sources fail closed. Use linked multisig governance. A standalone EOA owner cannot enroll dynamic sources. A generic contract owner must be vetted for its own quorum and delay.
+
+## Enrollment and withdrawal of authority
+
+In Intent & Fulfillment select **Prepare a governed Non-CCTP source**. Enter the source chain ID, configured destination symbol, application bytes32, service bytes32, source emitter address, source token address, human exposure, review hash and previous version. Export the proposal. No key is used and export does not activate a source.
+
+- Compute `key = keccak256(abi.encode(uint256(chain), asset, application))`. Verify the canonical chain, contract implementation, event ABI, asset normalization, application terms, finality policy and review evidence off-chain. Never reuse a Circle burn as an independent funded order.
+- Approve target and selector with multisig and timelock. In a Circle profile bind the directory to the Vault first. For funded-only deployments execute Vault.schedule on the calldata hash and wait the additional policy delay.
+- Submit `configureSource(uint256,address,bytes32,bytes32,address,address,uint256,bytes32,uint32)`. The expected previous version rejects stale changes. A zero cap closes ingress. Rotation creates a new immutable row. A guardian may call `suspendSource(key,reason)` to invalidate queued versions immediately. The suspension increments the version without creating a usable policy. Only governance can resume via a fresh configuration.
+- Read the new commitment from `sources(key,version)`. It binds destination chain, policy contract, key, version and complete calldata including service and review. Sign this value in `Order.payloadHash` with `routeVersion=0` and zero Circle fields. The verifier must check the actual service. A single service is active per key. Use distinct application IDs for simultaneous policies. A first scoped policy permanently disables the legacy blanket emitter for new authorizations on that source chain.
+- Signed gross consumes source exposure across versions plus the usual asset, application, operator and chain budgets. Existing orders retain their authorization during rotation or suspension. Halt fulfillment separately for suspected fraud. Release on cancellation or funded settlement. Never erase historical usage.
+
+Signed orders require admin plus the independent quorum. Arc USDC is excluded from dynamic funded policies. The Circle register also rejects funded orders on an existing lane. Legacy funded-only profiles retain their original ingress behavior. A review hash commits evidence supplied by governance. It cannot verify a remote log by itself. `testSourceGovernance` exercises wrong application, wrong token, Arc exclusion, stale revision, suspension, disabled cap, settlement, rotation and re-enrollment. The browser exports the calldata and checks unit conversion.

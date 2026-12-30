@@ -40,8 +40,7 @@ export function settlement(c) {
         r.status=Resolution.Finalized;
         _state[id]=State.Settled;
         escrowed[i.asset]-=i.gross;
-        evidence.release(id,true);
-        outstanding[i.asset]--;
+        _release(id,i.asset,true);
         Book storage b=_books[i.asset];
         b.pending-=i.gross;
         b.retained-=i.fee;
@@ -94,7 +93,7 @@ ${c.cctp?`
         return keccak256(abi.encode(TRANSMITTER.codehash,MESSENGER.codehash,USDC.codehash,SERVICE.codehash));
     }
     function receiveCctp(bytes32 id,bytes calldata m,bytes calldata attestation) external only(Role.Settlement) open(128) nonReentrant {
-        require((_state[id]==State.Fulfilled || _state[id]==State.Settled) && attestation.length>0);
+        require(_state[id]>=State.Fulfilled && attestation.length>0);
         require(dependencies==_dependencies());
         address asset=intents[id].asset;
         (uint256 n,bytes32 nonce,bytes32 hook)=evidence.verify(id,m);
@@ -105,7 +104,30 @@ ${c.cctp?`
         require(pendingHook==0 && dependencies==_dependencies() && _balance(asset,address(this))==held+n);
         _capital[asset]+=n;
         bytes32 proof=keccak256(m);
-        _credit(id,proof,n);
+        _classify(id,asset,n,proof);
         emit Mint(id,nonce,proof);
+    }
+    function _classify(bytes32 id,address asset,uint256 n,bytes32 proof) private {
+        if(_state[id]==State.Failed){
+            _active(256);
+            require(!usedProof[proof] && n!=0);
+            usedProof[proof]=true;
+            intents[id].proof=proof;
+            escrowed[asset]+=n;
+            refundable[id]=n;
+            emit UserEscrow(id,intents[id].beneficiary,n);
+        }else _credit(id,proof,n);
+    }
+    mapping(bytes32=>uint256) public refundable;
+    event UserEscrow(bytes32 indexed id,address indexed beneficiary,uint256 remaining);
+    // Anyone may relay. The verified beneficiary is immutable and cannot be redirected.
+    function claimCancelled(bytes32 id,uint256 n) external open(272) nonReentrant {
+        Intent storage i=intents[id];
+        address a=i.asset;
+        _withdrawal(a,n);
+        refundable[id]-=n;
+        escrowed[a]-=n;
+        _push(a,i.beneficiary,n);
+        emit UserEscrow(id,i.beneficiary,refundable[id]);
     }`:''}`;
 }

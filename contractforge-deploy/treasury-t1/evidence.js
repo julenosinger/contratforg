@@ -1,3 +1,4 @@
+import {sources} from './sources.js';
 import {ledger} from './fees.js';
 import {quorum} from './quorum.js';
 // The evidence contract has no spending authority. Only the deploying vault can consume orders.
@@ -26,6 +27,7 @@ interface IReview {
     function independent(address a) external view returns(bool);
 }
 contract TreasuryEvidence {
+    ${c.cctp?'':sources(false,c.arc)}
     ${quorum(c)}
     ${ledger(c)}
     address public immutable vault;
@@ -41,6 +43,11 @@ contract TreasuryEvidence {
     event Replaced(bytes32 indexed id,bytes32 indexed previous,bytes32 indexed next);
     event MessageBound(bytes32 indexed id,bytes32 indexed nonce);
     event RouteStatus(uint32 indexed domain,bool enabled);
+    function _role(uint8 role,address account) private view returns(bool){
+        return IReview(vault).roles(role,account);
+    }
+    function _sync(address a) private view {IReview(vault).accounted(a);}
+    function _stops() private view returns(uint256){return IReview(vault).stops();}
     modifier onlyVault(){require(msg.sender==vault);_;}
     constructor(${c.cctp?'address initialOwner':''}){
         vault=msg.sender;
@@ -71,11 +78,11 @@ ${c.cctp?`        address directory=IRouteAuthority(initialOwner).directory();
     function configureRoute(uint32 d,address asset,uint32 version,${c.amountType} cap,uint8 action,bool fast) public {
         IReview v=IReview(vault);
         require(address(registry).codehash==registryCode);
-        v.accounted(asset);
+        _sync(asset);
         if(msg.sender==v.owner()){
             v.consumeChange(msg.sender,(action==2||action==3)?bytes32(0):keccak256(msg.data),false);
         }else{
-            require((action==2||action==3) && v.roles(1,msg.sender));
+            require((action==2||action==3) && _role(1,msg.sender));
             // Invalidate delayed reactivation queued before the incident.
             v.consumeChange(v.owner(),bytes32(0),false);
         }
@@ -83,14 +90,18 @@ ${c.cctp?`        address directory=IRouteAuthority(initialOwner).directory();
         registry.change(d,asset,version,cap,action,fast);
     }
 `:''}
-    function order(bytes32 id) external view returns(Order memory){return orders[id];}
+    function order(bytes32 id) external view returns(Order memory){
+        // 24 static fields. Copy with Solidity packing rules before returning ABI words.
+        Order memory o=orders[id];
+        assembly ("memory-safe") {return(o,768)}
+    }
     function digest(Order calldata o) public view returns(bytes32){
         return keccak256(abi.encodePacked(hex"1901",separator,keccak256(abi.encode(TYPEHASH,o))));
     }
     function authorize(Order calldata o,bytes calldata signature) external {
         IReview v=IReview(vault);
         require(o.id!=0 && o.beneficiary!=address(0) && o.beneficiary!=vault && o.deadline>block.timestamp);
-        require(o.epoch==v.permissionEpoch() && v.roles(3,o.operator));
+        require(o.epoch==v.permissionEpoch() && _role(3,o.operator));
         require(block.chainid==${c.chain});
         ${c.cctp?'':`require(o.sourceChain!=0 && o.sourceChain!=block.chainid && o.sourceTx!=0);
         require(o.application!=0 && o.emitter!=address(0));
@@ -100,7 +111,7 @@ ${c.cctp?`        address directory=IRouteAuthority(initialOwner).directory();
         require(!consumed[op] && !nonces[o.nonce]);
         bytes32 d=digest(o);
         address signer=${c.cctp?'registry.verifyQuorum':'_verifyQuorum'}(d,signature);
-        require(v.roles(0,signer));
+        require(_role(0,signer));
         consumed[op]=true;
         nonces[o.nonce]=true;
         orders[o.id]=o;
@@ -110,7 +121,8 @@ ${c.cctp?`        address directory=IRouteAuthority(initialOwner).directory();
             reservedNonce[o.circleNonce]=o.id;
         }
         registry.reserve(o.id);`:`
-        require(o.routeVersion==0 && o.finality==0 && o.payloadHash==0 && o.emitter==emitter[o.sourceChain] && o.circleNonce==0 && o.maxFee==0 && o.burnAmount==0);`}
+        require(o.routeVersion==0 && o.finality==0 && o.circleNonce==0 && o.maxFee==0 && o.burnAmount==0);
+        _source(o,true);`}
         _claim(o.application,o.id);
         _register(o);
         emit Bound(o.id,op,d,signer);
@@ -124,7 +136,7 @@ ${c.cctp?`        address directory=IRouteAuthority(initialOwner).directory();
     mapping(bytes32=>bool) public usedNonce;
     function bindMessage(bytes32 id,bytes32 nonce) external {
         IReview v=IReview(vault);
-        require(v.roles(0,msg.sender) && (v.stops()&256)==0 && (v.intentState(id)==2 || v.intentState(id)==3));
+        require(_role(0,msg.sender) && (_stops()&256)==0 && v.intentState(id)>=2);
         require(reservedNonce[nonce]==id && nonce!=0 && assigned[nonce]==0 && expected[id]==0 && orders[id].burnAmount!=0);
         assigned[nonce]=id;
         expected[id]=nonce;
@@ -132,7 +144,7 @@ ${c.cctp?`        address directory=IRouteAuthority(initialOwner).directory();
     }
     // Keep the prior nonce assigned forever, even after correction.
     function correctBinding(bytes32 id,bytes32 oldNonce,bytes32 next) external policy {
-        require(IReview(vault).stops()&256==0 && !usedNonce[oldNonce]);
+        require(_stops()&256==0 && !usedNonce[oldNonce] && IReview(vault).intentState(id)!=4);
         require(oldNonce!=0 && expected[id]==oldNonce && next!=0 && assigned[next]==0 && reservedNonce[next]==0);
         reservedNonce[next]=id;
         expected[id]=next;

@@ -26,7 +26,11 @@ export function ledger(c){
     mapping(address=>uint256) public refundedRevenue;
     event Billed(bytes32 indexed key,bytes32 indexed app,bytes32 indexed operation,address asset,bytes32 module,address payer,uint256 due,uint256 version);
     event Disbursed(bytes32 indexed key,uint256 amount,bool refund);
-    function receipt(bytes32 key) external view returns(Receipt memory){IReview(vault).accounted(address(0));return receipts[key];}
+    function receipt(bytes32 key) external view returns(Receipt memory){_sync(address(0));
+        Receipt memory r=receipts[key];
+        // Ten static words. No dynamic offsets.
+        assembly ("memory-safe") {return(r,320)}
+    }
     function _bill(bytes32 key,Receipt memory r) private {
         require(r.payer!=address(0) && r.operation!=0 && receipts[key].payer==address(0));
         receipts[key]=r;
@@ -35,8 +39,8 @@ export function ledger(c){
     function bill(address a,bytes32 module,bytes32 application,bytes32 operation,address payer,uint256 gross)
       external returns(bytes32 key) {
         IReview v=IReview(vault);
-        v.accounted(a);
-        require(v.roles(0,msg.sender) && v.stops()&8==0);
+        _sync(a);
+        require(_role(0,msg.sender) && _stops()&8==0);
         require(module!=TURBO && application!=0${c.unlimited?'':' && gross<=type(uint128).max'});
         key=_claim(application,operation);
         uint256 rate=v.feeBps(a,module);
@@ -82,7 +86,7 @@ export function fees(native){
     }
     function disburse(bytes32 key,uint256 n,bool refund) external governance open(16) nonReentrant {
         (address a,address payer)=evidence.debit(key,n,refund);
-        require(policies[a].withdraw && n<=policies[a].limits[8]);
+        _withdrawal(a,n);
         if(!refund)emit RevenuePaid(a,n);
         _books[a].revenue-=n;
         _push(a,refund?payer:owner,n);

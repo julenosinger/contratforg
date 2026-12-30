@@ -282,6 +282,18 @@ contract T1 is Signing {
     function settle(bytes32 id,bytes memory m,bytes memory att) internal {
         vm.prank(actor(9));v.receiveCctp(id,m,att);
     }
+    function testFixedCancellationAndLateReceipt() public {
+        auth(ID,20e6);lock(ID,20e6);
+        vm.prank(actor(5));v.unlockLiquidity(USD,20e6,ID);
+        vm.prank(actor(5));ev.bindMessage(ID,bytes32(uint256(99)));
+        bytes memory m=message(ID,20e6);
+        settle(ID,m,hex"01");
+        require(v.getAvailableLiquidity(USD)==90e6 && v.escrowed(USD)==20e6);
+        vm.expectRevert();pay(ID,20e6);
+        v.claimCancelled(ID,20e6);
+        require(t.balanceOf(TO)==20e6 && v.books(USD).earned==0);
+        vm.expectRevert();settle(ID,m,hex"01");
+    }
     function testCctpAndAccounting() public {
         vm.expectRevert();pay(ID,20e6);
         auth(ID,20e6);lock(ID,20e6);pay(ID,20e6);
@@ -1098,7 +1110,7 @@ contract Flow is Signing {
 }
 
 contract FundedTest is Signing {
-    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V4.1");}
+    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V4.3 Fixed");}
     Vm constant vm=Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
     function actor(uint256 i) internal pure returns(address){if(i==5)return vm.addr(0xa11ce);return address(uint160(uint256(keccak256(abi.encodePacked("local test ",vm.toString(i))))));}
     function testExactPullAndZeroFee() public {
@@ -1145,7 +1157,7 @@ contract NativeTest {
     Vm constant vm=Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
     NativeVault vault;
     bool reject;
-    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V4.1");}
+    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V4.3 Fixed");}
     receive() external payable {
         require(!reject);
         (bool ok,)=address(vault).call(abi.encodeCall(NativeVault.withdraw,(address(0),1)));

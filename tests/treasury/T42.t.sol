@@ -230,15 +230,26 @@ contract CapacityTests is Signing {
         pay(bytes32(uint256(18)),1);pay(bytes32(uint256(17)),1);
         require(v.books(USD).pending==2);
     }
-    function testKnownCancelledCircleReceiptGap() public {
+    function testCancelledCircleReceiptEscrow() public {
         deposit(USD,100);
         lock(ID,100);
         vm.prank(actor(5));v.unlockLiquidity(USD,100,ID);
-        vm.expectRevert();vm.prank(actor(5));e.bindMessage(ID,ID);
         vm.expectRevert();receiveUSD(100);
         require(v.intentState(ID)==B.State.Failed && v.accounted(USD)==100);
+        vm.prank(actor(5));e.bindMessage(ID,ID);
+        receiveUSD(100);
+        require(v.accounted(USD)==200 && v.refundable(ID)==100 && v.escrowed(USD)==100);
+        require(v.getAvailableLiquidity(USD)==100 && v.books(USD).earned==0);
+        vm.expectRevert();receiveUSD(100);
+        vm.expectRevert();pay(ID,100);
+        vm.expectRevert();vm.prank(address(g));v.withdrawUSDC(101);
+        v.claimCancelled(ID,40);
+        vm.expectRevert();v.claimCancelled(ID,61);
+        v.claimCancelled(ID,60);
+        require(v.intentState(ID)==B.State.Failed && t.balanceOf(TO)==100 && v.escrowed(USD)==0 && v.accounted(USD)==100);
+        vm.expectRevert();v.claimCancelled(ID,1);
     }
-    function testKnownClosedAssetSurplusGap() public {
+    function testClosedAssetSurplusRecovery() public {
         deposit(USD,100);lock(ID,100);pay(ID,100);
         vm.prank(actor(5));e.bindMessage(ID,ID);
         delay(abi.encodeCall(E.approveRecovery,(ID,TO,100,ID)));
@@ -248,8 +259,120 @@ contract CapacityTests is Signing {
         vm.prank(address(g));v.closeAsset(USD);
         receiveUSD(100);
         require(v.surplus(USD)==100);
-        delay(abi.encodeCall(B.reconcile,(USD,100,true)));
         vm.expectRevert();vm.prank(address(g));v.reconcile(USD,100,true);
+        delay(abi.encodeCall(B.reconcile,(USD,100,true)));
+        vm.prank(address(g));v.reconcile(USD,100,true);
+        require(v.surplus(USD)==0 && v.books(USD).pending==0 && v.books(USD).earned==1);
+        t.mint(address(v),3);
+        delay(abi.encodeCall(B.reconcile,(USD,3,false)));
+        vm.prank(address(g));v.reconcile(USD,3,false);
+        vm.prank(address(g));v.withdrawUSDC(103);
+        require(v.accounted(USD)==101);
+        vm.expectRevert();vm.prank(actor(7));v.depositUSDC(1);
+    }
+    function testCancelledCCTPxAfterIsolationAndClosure() public {
+        lane(0,EUR,0,10e6,0);lane(0,EUR,1,0,1);
+        delay(abi.encodeCall(B.setFulfillment,(EUR,true)));
+        vm.prank(address(g));v.setFulfillment(EUR,true);
+        Order memory o=orderFor(ID,10e6);
+        o.asset=EUR;o.emitter=SVC;
+        bytes32 tokenId;
+        (o.sourceToken,tokenId,)=g.directory().assets(0,EUR);
+        bytes memory body=abi.encode(ID,tokenId,EUR,o.gross);o.payloadHash=keccak256(body);
+        submitOrder(o);
+        vm.prank(actor(5));v.unlockLiquidity(EUR,o.gross,ID);
+        vm.prank(actor(5));e.bindMessage(ID,ID);
+        bytes memory m=abi.encodePacked(uint32(1),uint32(0),uint32(26),ID,word(SVC),word(SVC),word(address(v)),uint32(2000),uint32(2000),body);
+        lane(0,EUR,1,0,3);lane(0,EUR,1,0,4);
+        vm.expectRevert();vm.prank(actor(9));v.receiveCctp(ID,m,hex"07");
+        lane(0,EUR,1,0,5);
+        delay(abi.encodeCall(B.closeAsset,(EUR)));
+        vm.prank(address(g));v.closeAsset(EUR);
+        vm.expectRevert();vm.prank(actor(9));v.receiveCctp(ID,m,hex"08");
+        vm.prank(actor(9));v.receiveCctp(ID,m,hex"07");
+        require(v.surplus(EUR)==0 && v.escrowed(EUR)==10e6 && v.refundable(ID)==10e6);
+        delay(abi.encodeCall(B.reconcile,(EUR,10e6,false)));
+        vm.expectRevert();vm.prank(address(g));v.reconcile(EUR,10e6,false);
+        v.claimCancelled(ID,10e6);
+        require(Token(EUR).balanceOf(TO)==10e6 && v.accounted(EUR)==0);
+        vm.expectRevert();vm.prank(actor(9));v.receiveCctp(ID,m,hex"07");
+    }
+    function testExpiredAfterBurn() public {
+        submitOrder(orderFor(ID,100));vm.warp(block.timestamp+501);
+        v.unlockLiquidity(USD,100,ID);
+        vm.prank(actor(5));e.bindMessage(ID,ID);
+        vm.prank(actor(6));v.setStop(8,true);
+        vm.expectRevert();receiveUSD(100);
+        require(!e.usedNonce(ID));
+        vm.prank(address(g));v.setStop(8,false);
+        receiveUSD(100);
+        require(v.getAvailableLiquidity(USD)==0);
+        vm.prank(actor(6));v.setStop(4,true);
+        vm.expectRevert();v.claimCancelled(ID,100);
+        vm.prank(address(g));v.unpause();
+        vm.expectRevert();v.claimCancelled(ID,100);
+        vm.prank(address(g));v.setStop(4,false);
+        v.claimCancelled(ID,100);
+        require(v.outstanding(USD)==0 && t.balanceOf(TO)==100 && v.accounted(USD)==0);
+    }
+    function denied(A.Action k,address a,bytes memory data) internal {
+        uint256 id=propose(k,a,address(0),0,data);
+        vm.prank(actor(2));g.approve(id);vm.warp(block.timestamp+61);
+        vm.expectRevert();g.execute(id);
+    }
+    function testRosterBothDirections() public {
+        admin(address(g.directory()),abi.encodeCall(R.bindVault,(address(v))));
+        denied(A.Action.AddSigner,actor(8),"");
+        denied(A.Action.AddSigner,vm.addr(0xb001),"");
+        run(A.Action.Route,address(v),address(0),1,abi.encodePacked(B.addOperator.selector));
+        denied(A.Action.Call,address(v),abi.encodeCall(B.addOperator,(actor(1))));
+        require(!v.operators(actor(1)) && !g.signer(actor(8)));
+    }
+    function sourceCall(uint32 prev,uint256 cap) internal pure returns(bytes memory){
+        return abi.encodeCall(R.configureSource,(123456,EUR,keccak256("app"),keccak256("Turbo Bridge"),actor(31+prev),actor(32),cap,ID,prev));
+    }
+    function funded(bytes32 id,bytes32 commitment) internal view returns(Order memory o){
+        o=orderFor(id,100);
+        o.asset=EUR;o.sourceChain=123456;o.routeVersion=0;o.finality=0;
+        o.emitter=actor(31);o.sourceToken=actor(32);o.payloadHash=commitment;o.circleNonce=0;o.burnAmount=0;
+    }
+    function rejected(Order memory o) internal {
+        bytes memory sig=signature(e.digest(o));
+        vm.expectRevert();e.authorize(o,sig);
+    }
+    function testSourceGovernance() public {
+        R r=g.directory();
+        admin(address(r),abi.encodeCall(R.bindVault,(address(v))));
+        delay(abi.encodeCall(B.setFulfillment,(EUR,true)));
+        vm.prank(address(g));v.setFulfillment(EUR,true);
+        bytes32 k=keccak256(abi.encode(uint256(123456),EUR,keccak256("app")));
+        rejected(funded(ID,0));
+        admin(address(r),sourceCall(0,100));
+        (,,,,,bytes32 commitment)=r.sources(k,1);
+        Order memory o=funded(ID,commitment);
+        o.asset=USD;rejected(o);
+        o=funded(ID,commitment);o.application=ID;rejected(o);
+        o=funded(ID,commitment);o.sourceToken=actor(33);rejected(o);
+        deposit(EUR,100);
+        submitOrder(funded(ID,commitment));
+        vm.prank(actor(8));v.lockLiquidity(EUR,100,ID);
+        bytes32 another=bytes32(uint256(101));
+        rejected(funded(another,commitment));
+        vm.prank(actor(6));r.suspendSource(k,ID);
+        denied(A.Action.Call,address(r),sourceCall(1,BIG));
+        require(r.sourceExposure(k)==100 && r.suspended(k));
+        run(A.Action.Call,address(r),address(0),0,sourceCall(2,0));
+        rejected(funded(another,commitment));
+        vm.prank(actor(8));v.fulfillAndPayWithFee(EUR,100,1,ID,TO);
+        Token(EUR).mint(actor(9),100);
+        vm.prank(actor(9));v.settleLiquidity(EUR,100,ID);
+        require(r.sourceExposure(k)==0 && v.books(EUR).earned==1);
+        run(A.Action.Call,address(r),address(0),0,sourceCall(3,BIG));
+        rejected(funded(another,commitment));
+        (,,,,,commitment)=r.sources(k,4);
+        o=funded(another,commitment);o.emitter=actor(34);
+        submitOrder(o);
+        require(r.sourceExposure(k)==100);
     }
     function testFuzzGrowth(uint256 amount) public {
         if(amount==0)return;

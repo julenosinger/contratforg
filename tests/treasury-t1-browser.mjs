@@ -57,9 +57,9 @@ try{
    await click('Copy complete source');
    const copied=await page.evaluate(()=>navigator.clipboard.readText());
    if(wide){
-     assert.match(copied,/^\/\/ SPDX-License-Identifier: MIT\n\/\/ ContractForge T4\.2 .*\npragma solidity/);
+     assert.match(copied,/^\/\/ SPDX-License-Identifier: MIT\n\/\/ ContractForge T4\.3 .*\npragma solidity/);
      assert.match(copied,/UNLIMITED_STRUCTURAL_CAPACITY=true/);
-   }else assert.match(copied,/^\/\/ SPDX-License-Identifier: MIT\n\/\/ ContractForge T4\.1 .*\npragma solidity/);
+   }else assert.match(copied,/^\/\/ SPDX-License-Identifier: MIT\n\/\/ ContractForge T4\.3 .*\npragma solidity/);
    assert.equal(copied,await page.evaluate(()=>pendingSource.code));
    for(const type of ['source','ABI','bytecode','review',...(name.includes('Vault')?['Evidence ABI']:['Registry ABI'])]){
 
@@ -141,6 +141,14 @@ try{
  assert.equal(await page.locator('#t1-list [data-network]').count(),29);
  for(const k of [...permissions,'destinations','quorum','verifiers','emitters'])await fill(k,vault[k]);
  for(const [i,a] of vault.assets.entries())for(const k of risk)await fill(i+'-'+k,a[k]);
+ const commitment='0x'+'01'.repeat(32);
+ await page.locator('#t1-policy').evaluate(el=>{el.closest('details').parentElement.closest('details').open=true;});
+ await fill('policy',['123456','EURC',commitment,commitment,vault.Admin,vault.Settlement,'0.5',commitment,'0'].join(' '));
+ const sourceDownload=page.waitForEvent('download');
+ await click('Export source proposal');
+ const scoped=JSON.parse(fs.readFileSync(await (await sourceDownload).path(),'utf8'));
+ assert.equal(scoped.cap,'500000');
+ assert.equal(scoped.steps[0].target,'Vault.evidence().registry()');
  await fill('Admin',gov.signers.split('\n')[0]);
  assert.match(await page.locator('#treAdvanced aside').innerText(),/Shared wallet · Treasury signers \/ Vault Admin/);
  await fill('Admin',vault.Admin);
