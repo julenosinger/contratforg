@@ -107,7 +107,7 @@ for (const o of [...origins('rpc').filter(o=>o!==w.location.origin), ...origins(
 ok(P['img-src'].includes('https://api.qrserver.com'), 'img-src has the QR service');
 ok(JSON.stringify(P['script-src']) === JSON.stringify(["'self'", "'wasm-unsafe-eval'"]), "script-src is 'self' + 'wasm-unsafe-eval' (no external host)", JSON.stringify(P['script-src']));
 ok(JSON.stringify(P['worker-src']) === JSON.stringify(["'self'"]), "worker-src is 'self'", JSON.stringify(P['worker-src']));
-const everything = sources.map((s) => s[1]).join('\n') + fs.readFileSync(path.join(dir, 'solc-worker.js'), 'utf8');
+const everything = fs.readFileSync(path.join(dir, 'treasury-t1/identities.js'), 'utf8') + sources.map((s) => s[1]).join('\n') + fs.readFileSync(path.join(dir, 'solc-worker.js'), 'utf8');
 for (const [d, vals] of Object.entries(P)) for (const v of vals.filter((x) => x.startsWith('https://'))) {
   const used = everything.includes(v) || N.some((n) => Object.values(n).some((x) => typeof x === 'string' && x.startsWith(v)));
   ok(used, `${d}: ${v} is used by the code (an unused host is removed)`);

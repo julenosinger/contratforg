@@ -11,6 +11,8 @@ const eq = (a, b, m) => ok(a === b, m + ' (got ' + JSON.stringify(a) + ', want '
 const KEYS = JSON.parse(ev('JSON.stringify(Object.keys(NETWORKS))'));
 
 /* ---- 1. Characterization: non-GenLayer networks keep their identity, gaining only vm:'evm' / solidityDeploy:true ---- */
+eq(ev("NETWORKS.robinhoodMain.chainIdDec"),46623,'legacy drafts retain their historical ID');
+eq(ev("netSolidityDeployOk('robinhoodMain')"),false,'retired ID is never deployable');
 const FROZEN = {
   ethereum: ['Ethereum', '0x1', 1, true, 'ETH'],
   polygon: ['Polygon', '0x89', 137, true, 'POL'],
@@ -19,7 +21,7 @@ const FROZEN = {
   optimism: ['Optimism', '0xa', 10, true, 'ETH'],
   avalanche: ['Avalanche C-Chain', '0xa86a', 43114, true, 'AVAX'],
   bnb: ['BNB Chain', '0x38', 56, true, 'BNB'],
-  robinhoodMain: ['Robinhood Chain', '0xB61F', 46623, true, 'ETH'],
+  robinhoodVerified: ['Robinhood Chain', '0x1237', 4663, true, 'ETH'],
   arcMain: ['Arc Mainnet', '0x13b2', 5042, true, 'USDC'],
   arc: ['Arc Testnet', '0x4cef52', 5042002, false, 'USDC'],
   hyperMain: ['HyperEVM Mainnet', '0x3e7', 999, true, 'HYPE'],

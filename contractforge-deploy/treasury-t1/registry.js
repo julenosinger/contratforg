@@ -7,7 +7,7 @@ export const registryInterface=c=>`
 interface IRouteAuthority { function directory() external view returns(address); }
 interface IRouteBook {
     function governor() external view returns(address);
-    function checkSuccessor(address vault,address next) external view;
+    function checkSuccessor(address vault,address next,bool accept) external;
     function destinationChain() external view returns(uint256);
     function verifyQuorum(bytes32 d,bytes calldata sig) external view returns(address);
     function seed(uint256 selected,uint256 fast,uint256 cap) external;
@@ -82,11 +82,16 @@ contract TreasuryRouteRegistry {
         emit AuthorityBound(vault,msg.sender,authorityCode);
         delete founder;
     }
-    function checkSuccessor(address vault,address next) external view {
-        require(vault==authorityVault && vault!=address(0) && next.codehash==authorityCode);
+    function checkSuccessor(address vault,address next,bool accept) external {
+        require(vault==authorityVault && vault!=address(0) && next.code.length!=0);
         require(next!=governor() && IVaultLink(vault).evidence()==msg.sender);
         require(IGovernanceProfile(next).threshold()>=2 && IGovernanceProfile(next).count()>=IGovernanceProfile(next).threshold());
         require(!IGovernanceProfile(next).paused());
+        // Only this Vault's original Evidence can advance the pin during atomic acceptance.
+        if(accept){
+            authorityCode=next.codehash;
+            emit AuthorityBound(vault,next,authorityCode);
+        }
     }
     bytes32 public controlReceipt;
     event NetworkAdded(uint32 indexed domain,uint256 indexed chain,bytes32 indexed review,address token,address messenger,address transmitter);

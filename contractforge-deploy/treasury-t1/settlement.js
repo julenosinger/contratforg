@@ -8,7 +8,7 @@ export function settlement(c) {
     mapping(address=>uint256) public surplus;
     event Credit(bytes32 indexed id,bytes32 indexed proof,uint256 amount,uint256 received,uint256 excess);
     function progress(bytes32 id) external view stable returns(Reconciliation memory){
-        Reconciliation storage r=_progress[id];
+        Reconciliation storage r=_resolution(id);
         assembly ("memory-safe") {
             let out:=mload(0x40)
             for {let j:=0} lt(j,4) {j:=add(j,1)} {mstore(add(out,mul(j,32)),sload(add(r.slot,j)))}
@@ -16,8 +16,8 @@ export function settlement(c) {
         }
     }
     function _credit(bytes32 id,bytes32 proof,uint256 n) private {
-        Intent storage i=intents[id];
-        Reconciliation storage r=_progress[id];
+        Intent storage i=_intent(id);
+        Reconciliation storage r=_resolution(id);
         require(n>0 && proof!=0 && !usedProof[proof]);
         usedProof[proof]=true;
         if(i.proof==0)i.proof=proof;
@@ -33,15 +33,15 @@ export function settlement(c) {
     }
     function finalize(bytes32 id) external open(64) nonReentrant {_settle(id);}
     function _settle(bytes32 id) private {
-        Intent storage i=intents[id];
-        Reconciliation storage r=_progress[id];
-        require(_state[id]==State.Fulfilled && r.status==Resolution.Funded && r.received==i.gross);
+        Intent storage i=_intent(id);
+        Reconciliation storage r=_resolution(id);
+        require(_statusOf(id)==State.Fulfilled && r.status==Resolution.Funded && r.received==i.gross);
         require(_balance(i.asset,address(this))>=_capital[i.asset]);
         r.status=Resolution.Finalized;
         _state[id]=State.Settled;
         escrowed[i.asset]-=i.gross;
         _release(id,i.asset,true);
-        Book storage b=_books[i.asset];
+        Book storage b=_book(i.asset);
         b.pending-=i.gross;
         b.retained-=i.fee;
         b.reimbursed+=i.gross;
@@ -53,31 +53,32 @@ export function settlement(c) {
     event Restored(bytes32 indexed id,address indexed asset,address indexed from,uint256 amount,bytes32 provenance);
     function restore(bytes32 id,uint256 n,bytes32 provenance) external ${c.assets.some(a=>a.native)?'payable ':''}open(384) nonReentrant {
         evidence.recover(id,msg.sender,n,provenance);
-        address a=intents[id].asset;
+        address a=_intent(id).asset;
         _fund(a,n,id);
         emit Restored(id,a,msg.sender,n,provenance);
     }
     function settleLiquidity(address asset,uint256 amount,bytes32 intentId) external only(Role.Settlement) open(128) nonReentrant {
         require(asset!=address(0));
-        ${c.cctp?'if(evidence.circleOrder(intentId))require(_progress[intentId].status==Resolution.Partial);':''}
+        ${c.cctp?'if(_isCircle(intentId))require(_resolution(intentId).status==Resolution.Partial);':''}
         _fund(asset,amount,intentId);
     }
 ${c.assets.some(a=>a.native)?`    function settleNative(bytes32 id) external payable only(Role.Settlement) open(128) nonReentrant {
         _fund(address(0),msg.value,id);
     }`:''}
     function _fund(address a,uint256 n,bytes32 id) private {
-        Intent storage i=intents[id];
+        Intent storage i=_intent(id);
         require(i.asset==a);
-        if(_state[id]==State.Failed){
-            ${c.cctp?'require(!evidence.circleOrder(id));':''}
-        }else require(_state[id]==State.Fulfilled);
-        uint256 prior=_progress[id].received;
+        if(_statusOf(id)==State.Failed){
+            ${c.cctp?'require(!_isCircle(id));':''}
+        }else require(_statusOf(id)==State.Fulfilled);
+        uint256 prior=_resolution(id).received;
         if(prior!=0)require((stops&256)==0);
         require(n<=i.gross-prior);
         _pull(a,n);
         _classify(id,a,n,keccak256(abi.encode("funded",address(this),block.chainid,id,a,n,msg.sender,prior)));
     }
 ${c.cctp?`
+    function _isCircle(bytes32 id) private view returns(bool){return evidence.circleOrder(id);}
     address public constant TRANSMITTER=${c.transmitter};
     address public constant MESSENGER=${c.messenger};
 
@@ -96,9 +97,9 @@ ${c.cctp?`
         return keccak256(abi.encode(TRANSMITTER.codehash,MESSENGER.codehash,USDC.codehash,SERVICE.codehash));
     }
     function receiveCctp(bytes32 id,bytes calldata m,bytes calldata attestation) external only(Role.Settlement) open(128) nonReentrant {
-        require(_state[id]>=State.Fulfilled && attestation.length>0);
+        require(_statusOf(id)>=State.Fulfilled && attestation.length>0);
         require(dependencies==_dependencies());
-        address asset=intents[id].asset;
+        address asset=_intent(id).asset;
         (uint256 n,bytes32 nonce,bytes32 hook)=evidence.verify(id,m);
         pendingHook=hook;
         uint256 held=_balance(asset,address(this));
@@ -111,22 +112,22 @@ ${c.cctp?`
         emit Mint(id,nonce,proof);
     }`:''}
     function _classify(bytes32 id,address asset,uint256 n,bytes32 proof) private {
-        if(_state[id]==State.Failed){
+        if(_statusOf(id)==State.Failed){
             _active(256);
             require(!usedProof[proof] && n!=0);
             usedProof[proof]=true;
-            intents[id].proof=proof;
+            _intent(id).proof=proof;
             escrowed[asset]+=n;
-            _progress[id].received+=n;
+            _resolution(id).received+=n;
             refundable[id]+=n;
-            emit UserEscrow(id,intents[id].beneficiary,refundable[id]);
+            emit UserEscrow(id,_intent(id).beneficiary,refundable[id]);
         }else _credit(id,proof,n);
     }
     mapping(bytes32=>uint256) public refundable;
     event UserEscrow(bytes32 indexed id,address indexed beneficiary,uint256 remaining);
     // Anyone may relay. The verified beneficiary is immutable and cannot be redirected.
     function claimCancelled(bytes32 id,uint256 n) external open(272) nonReentrant {
-        Intent storage i=intents[id];
+        Intent storage i=_intent(id);
         address a=i.asset;
         _withdrawal(a,n);
         refundable[id]-=n;

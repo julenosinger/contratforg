@@ -1,5 +1,5 @@
 export const methods={
- 'bindVault(address)':1,
+ 'setAppFee(address,bytes32,bytes32,uint256,bool)':5,'bindVault(address)':1,'review(bytes32,bytes32)':2,
  'configureSource(uint256,address,bytes32,bytes32,address,address,uint256,bytes32,uint32)':9,
  'admitPair(uint32,address,address,bytes32,uint8,bytes32)':6,
  'admitDomain(uint32,uint256,address,address,address,bytes32)':6,

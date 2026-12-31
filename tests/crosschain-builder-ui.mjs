@@ -58,7 +58,7 @@ async function w_try(a, expr) { try { await a.w.eval(expr); return ''; } catch (
   const nets = JSON.parse(ev('JSON.stringify(Object.keys(NETWORKS))'));
   const V2 = JSON.parse(ev('JSON.stringify(Object.keys(CCTP_DOMAINS))'));
   eq(V2.length, 13, 'CCTP V2 data exists for 13 of the 23 networks');
-  eq(nets.filter((k) => !V2.includes(k)).sort(), ['bnb', 'elysium', 'elysiumMain', 'genlayerClarke', 'genlayerStudio', 'genlayerStudioDev', 'hyper', 'hyperMain', 'robinhood', 'robinhoodMain'], 'and not for BNB Chain, Robinhood and the GenLayer networks');
+  eq(nets.filter((k) => !V2.includes(k)).sort(), ['bnb', 'elysium', 'elysiumMain', 'genlayerClarke', 'genlayerStudio', 'genlayerStudioDev', 'hyper', 'hyperMain', 'robinhood', 'robinhoodVerified'], 'and not for BNB Chain, Robinhood and the GenLayer networks');
   const bridgeBodies = new Set();
   for (const dm of ['single', 'portable', 'multi', 'cross']) {
     ev(`setMultichainMode('${dm}')`);
@@ -169,7 +169,7 @@ async function w_try(a, expr) { try { await a.w.eval(expr); return ''; } catch (
   ok(ev("typeof reqBlockReason === 'function' && typeof matIsApproved === 'function' && typeof matGate === 'function'"), 'gates: reqBlockReason, matIsApproved and matGate still exist');
   for (const dm of ['single', 'portable']) {
     ev(`setMultichainMode('${dm}')`);
-    for (const k of ['ethereum', 'polygon', 'base', 'arbitrum', 'optimism', 'avalanche', 'bnb', 'robinhoodMain', 'arcMain']) {
+    for (const k of ['ethereum', 'polygon', 'base', 'arbitrum', 'optimism', 'avalanche', 'bnb', 'robinhoodVerified', 'arcMain']) {
       await a.net(k); a.set('cc_tokenmessenger', TM); a.set('cc_msgtransmitter', MT); a.set('cc_usdc', UC); await a.gen();
       const hash = ev('matHash(pendingSource.code)');
       eq(ev(`matIsApproved('${hash}', '${k}')`), false, `gate/${dm}/${k}: a fresh contract is not approved`);

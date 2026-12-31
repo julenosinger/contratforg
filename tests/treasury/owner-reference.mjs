@@ -4,7 +4,13 @@ import os from 'node:os';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
-import {reference} from '../../contractforge-deploy/treasury-t1/reference.js';
+import {oz} from '../treasury-config.mjs';
+import {migrate} from '../../contractforge-deploy/treasury-t1/migration.js';
+async function reference(kind,text){
+  if(!text.includes('CF-Treasury-4.'))return legacy(kind,text);
+  return {...(await migrate(text,kind,5042,oz)).draft,confirmed:false};
+}
+import {reference as legacy} from '../../contractforge-deploy/treasury-t1/reference.js';
 import {source,addr} from '../treasury-config.mjs';
 
 const cfg=async(kind,file)=>reference(kind,fs.readFileSync(path.join(process.env.FIXTURES,file),'utf8'));
@@ -13,7 +19,8 @@ const [s1,s2,s3]=a.signers.split('\n'),verifiers=b.verifiers.split('\n');
 const roles=[s1,s2,s3,a.guardian,b.Guardian,b.Admin,b.Operator,b.Depositor,b.Settlement,...verifiers];
 assert.equal(new Set(roles.map(a=>a.toLowerCase())).size,12);
 assert(a.capacity==='unlimited'&&b.capacity==='unlimited'&&b.domains.length===24&&b.fastDomains.length===0);
-assert(!b.Rebalancer&&b.quorum===2&&b.rolling&&a.rolling&&b.assets.every(x=>x.minimum==='0'));
+assert(!b.Rebalancer&&Number(b.quorum)===2&&b.rolling&&a.rolling&&b.assets.every(x=>x.minimum==='0'));
+assert.equal(Number(a.delay),86400);assert.equal(Number(a.ttl),604800);assert.equal(Number(b.absoluteFee),500);assert.deepEqual(b.assets.map(x=>x.fulfill),[true,false,false]);
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'cf-private-'));
 try{
   for(const [file,c] of [['A',a],['B',b]])fs.writeFileSync(path.join(root,file+'.sol'),source({...c,confirmed:true}));

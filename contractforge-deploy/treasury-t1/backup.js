@@ -37,5 +37,5 @@ export function backup(input){
 }
 export function capsule(input){
   const text=JSON.stringify(backup(input));
-  return '// CF-Treasury-4.4 '+ethers.utils.base64.encode(ethers.utils.toUtf8Bytes(text));
+  return '// CF-Treasury-4.5 '+ethers.utils.base64.encode(ethers.utils.toUtf8Bytes(text));
 }

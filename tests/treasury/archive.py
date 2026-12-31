@@ -9,7 +9,8 @@ versions = {
     '4': '1abb3e5f1d28614f9eac3ec0d1a9b01bd8707bf7',
     '4.1': '61c19f89de2a2bbb52e8f63182a473c7d93ff8ba',
     '4.2': '5fd0589bad4456dd36338ec22ec730e4e8fed97e',
-    '4.3': '6f1fddcccd2b09d2125a38d197f554a0812bd60b'
+    '4.3': '6f1fddcccd2b09d2125a38d197f554a0812bd60b',
+    '4.4': 'e8f5c0a541d0164b9c322b067ab41e698d1ba234'
 }
 modules = {}
 
@@ -20,6 +21,7 @@ def bundle(commit, path):
 
     src = subprocess.check_output(['git', 'show', commit + ':' + folder + path],
                                   cwd=root, text=True)
+    src = src.replace('from "./backup.js";', "from './backup.js';")
     src = re.sub(r"^import \{([^}]+)\} from '\./([^']+)';", link, src, flags=re.M)
     names = re.findall(r'^export (?:function|const) (\w+)', src, re.M)
     src = re.sub(r'^export \{schema\};', '', src, flags=re.M)

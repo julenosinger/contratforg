@@ -1,5 +1,11 @@
 // FIXTURES and OUT must point outside the repo. No address output.
-import {reference} from '../../contractforge-deploy/treasury-t1/reference.js';
+import {oz} from '../treasury-config.mjs';
+import {migrate} from '../../contractforge-deploy/treasury-t1/migration.js';
+async function reference(kind,text){
+  if(!text.includes('CF-Treasury-4.'))return legacy(kind,text);
+  return {...(await migrate(text,kind,5042,oz)).draft,confirmed:false};
+}
+import {reference as legacy} from '../../contractforge-deploy/treasury-t1/reference.js';
 import {source} from '../treasury-config.mjs';
 import fs from 'node:fs';
 import path from 'node:path';

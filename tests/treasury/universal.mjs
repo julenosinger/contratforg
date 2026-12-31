@@ -8,13 +8,31 @@ import {ethers} from 'ethers';
 import {gov,config,source,oz} from '../treasury-config.mjs';
 import {arc} from '../../contractforge-deploy/treasury-t1/generator.js';
 import {migrate} from '../../contractforge-deploy/treasury-t1/migration.js';
+import {alternatives,genesis} from '../../contractforge-deploy/treasury-t1/identities.js';
 import {routes} from '../../contractforge-deploy/treasury-t1/routes.js';
 const app=fs.readFileSync(new URL('../../contractforge-deploy/app.js',import.meta.url),'utf8');
 const networks=runInNewContext(app.slice(app.indexOf('const NETWORKS'),app.indexOf('/* ---- Network capability'))+'\nNETWORKS');
 const compiler=process.env.TREASURY_SOLC||'solc';
 async function run(net){
  const chain=net.chainIdDec;
- const proc=spawn('anvil',['--host','127.0.0.1','--port','0','--chain-id',String(chain)]);
+ // Optional read-only fork of one explicit public destination, with synthetic inputs only.
+ let block=Number(process.env.FORK_BLOCK||0);
+ const endpoint=alternatives[chain]||net.rpc;
+ const fresh=process.env.FORK_HEAD==='1';
+ if(fresh){
+   assert(Number(process.env.CHECK_CHAIN)===chain&&!block);
+   function read(method,params){
+     const body=JSON.stringify({jsonrpc:'2.0',id:1,method,params});
+     return JSON.parse(execFileSync('curl',['-fsS','--max-time','12','-H','Content-Type: application/json','--data',body,endpoint],{encoding:'utf8'})).result;
+   }
+   assert.equal(Number(read('eth_chainId',[])),chain);
+   assert.equal(read('eth_getBlockByNumber',['0x0',false]).hash,genesis[chain]);
+   block=Number(read('eth_blockNumber',[]));
+   assert(block>0);
+ }
+ if(block)assert(Number(process.env.CHECK_CHAIN)===chain&&Number.isSafeInteger(block)&&block>0);
+ const backend=block?['--fork-url',alternatives[chain]||net.rpc,'--fork-block-number',String(block)]:['--chain-id',String(chain)];
+ const proc=spawn('anvil',['--host','127.0.0.1','--port','0',...backend],{stdio:['ignore','pipe','inherit']});
  try{
   let log='';
   while(!/Listening on 127\.0\.0\.1:\d+/.test(log))log+=String((await once(proc.stdout,'data'))[0]);
@@ -28,6 +46,8 @@ async function run(net){
   }
   assert.match(await rpc('web3_clientVersion'),/anvil/i);
   assert.equal(Number(await rpc('eth_chainId')),chain);
+  if(block)assert.equal(Number(await rpc('eth_blockNumber')),block);
+  if(block&&!fresh&&alternatives[chain])assert.equal((await rpc('eth_getBlockByNumber','0x0',false)).hash,genesis[chain]);
   const [from]=await rpc('eth_accounts');
   const b=config(chain);
   if(arc[chain]){
@@ -57,7 +77,7 @@ async function run(net){
       }
       const bytecode=result['<stdin>:'+c.name].bin;
       const data='0x'+bytecode+(owner?owner.slice(2).padStart(64,'0'):'');
-      const tx=await rpc('eth_sendTransaction',{from,data,gas:ethers.utils.hexValue(30000000)});
+      const tx=await rpc('eth_sendTransaction',{from,data,gas:ethers.utils.hexValue(block&&[998,999].includes(chain)?3000000:30000000)});
       let receipt;
       for(let n=0;n<100&&!receipt;n++){
         receipt=await rpc('eth_getTransactionReceipt',tx);
@@ -67,7 +87,7 @@ async function run(net){
       const deployed=await rpc('eth_getCode',receipt.contractAddress,'latest');
       assert.equal(deployed.length/2-1,sizes[c.name].runtime);
       owner=receipt.contractAddress;
-      console.log(JSON.stringify({chain,capacity,kind:c.kind,sizes,gas:Number(receipt.gasUsed),source:ethers.utils.id(code)}));
+      console.log(JSON.stringify({chain,forkBlock:block||undefined,capacity,kind:c.kind,sizes,gas:Number(receipt.gasUsed),source:ethers.utils.id(code)}));
     }
   }
  }finally{proc.kill();}

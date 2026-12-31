@@ -133,7 +133,7 @@ function render(){
         const info=kind+' · T'+version+' · '+net.label+' ('+chain+') · '+next.capacity+
           '\nFile validated locally. Identity and financial readiness remain unverified.'+
           '\nThis replaces the local draft and saves addresses in this browser. Review permissions, fees and limits again.';
-        const detail='File (UTF-8) · '+ethers.utils.id(text)+'\nOriginal source · '+original+'\nT4.4 source · '+hash+'\n\n'+(diff||'No configuration differences.');
+        const detail='File (UTF-8) · '+ethers.utils.id(text)+'\nOriginal source · '+original+'\nT4.5 source · '+hash+'\n\n'+(diff||'No configuration differences.');
         if(!await decide(title,info,'Confirm Import',detail)||checkpoint!==revision||current!==c)return;
         if(gov)governanceBuilds.clear();
         Object.assign(c,next);
@@ -272,7 +272,7 @@ function render(){
     render();
   };
   if(wide)note(identity,'A compromised quorum can raise budgets up to technical limits. Separate signing keys from operational roles. No permanent commercial amount ceiling. Every payment still needs positive amounts, a governed budget and available capital. Zero reserve means no floor. Zero exposure blocks exposure. Use permissions to disable operations. Fee ceilings remain fixed. Amounts and cumulative totals must fit uint256. Network, token and Circle limits still apply.');
-  note(identity,'Import T4–T4.4 reviews, T4.4 Solidity or a recognized legacy reference source. Use the same chain and contract type. Exports include public addresses. Keep backups private.');
+  note(identity,'Import T4–T4.5 reviews, T4.5 Solidity or a recognized legacy reference source. Use the same chain and contract type. Exports include public addresses. Keep backups private.');
   note(identity,'Deployment mode · '+(gov?'Governed signer changes · fixed chain':c.linked?'Governance address at construction':'Fixed owner and chain'));
   if(arc[chain]&&!gov)note(identity,'Use the verified asset buttons below. Limits are entered in whole tokens or fractions. The Vault never adds native USDC to the ERC-20 balance.');
   const roles=group(2,'Governance & Signers',true);
@@ -319,7 +319,7 @@ function render(){
     field(liquidity,c,'rolling','Rolling 24 hours including the oldest overlapping hour. Unchecked uses UTC calendar days.','checkbox');
     note(liquidity,'Choose once per contract. UTC allows adjacent budgets at midnight. Rolling is conservative. Funding spends the Treasury budget. Vault outflows count actual debits and fulfillment separately counts gross payments.');
     note(liquidity,'The per-asset exposure cap covers all routes combined. A route limit can only narrow it. Custody enables deposits and withdrawals. Fulfillment also needs liquidity, an authorized order and verifier quorum.');
-    note(liquidity,'Use token amounts, not base units. Emergency ≤ minimum ≤ target. Set all fulfillment limits to 0 for custody-only assets.');
+    note(liquidity,'Use token amounts, not base units. A zero reserve leaves no operating buffer. Commitments and escrow stay protected. Emergency ≤ minimum ≤ target. Set all fulfillment limits to 0 for custody-only assets.');
     const intents=group(6,'Intent & Fulfillment');
     note(intents,'Unregistered transfers · recoverOrder requires a fresh admin and verifier quorum over the confirmed source and beneficiary, with zero operator and fee. Claims require actual receipts. Never retry an uncertain payment as a recovery.');
     field(intents,c,'life','Maximum authorization lifetime · seconds');
@@ -423,7 +423,7 @@ function render(){
       exportRow.replaceChildren();
       note(exportRow,'Workspace: choose Import current builder. Save any existing edits first.');
       const valid=()=>serial===revision && pendingSource===src;
-      if(!src.code.startsWith('// SPDX-License-Identifier: MIT\n// ContractForge '+'T4.4') ||
+      if(!src.code.startsWith('// SPDX-License-Identifier: MIT\n// ContractForge '+'T4.5') ||
         !src.code.includes('pragma solidity ^0.8.24;') || !src.code.includes('contract '+src.name+' is ReentrancyGuard') ||
         !src.code.trimEnd().endsWith('}'))throw Error('Incomplete Treasury source. Regenerate before export.');
       const digest=ethers.utils.id(src.code);
@@ -446,7 +446,7 @@ function render(){
           button(exportRow,'Export review',()=>{
             if(!valid()||window.cfTreasury.reason(src))return;
             const args=ctorSummary();
-            const report={schemaVersion:'4.4',...manifest,configuration,
+            const report={schemaVersion:'4.5',...manifest,configuration,
               constructorFields:args,constructorStatus:args.length?'Pending on-chain governance verification':'No parameters'};
             if(!gov)report.authorization={schema,domain:{name:'ContractForge Treasury',version:'4',chainId:chain,verifyingContract:'Requires deployed Vault address'}};
             if(c.cctp)report.destination={domain:26,transmitter:arc[chain][2],messenger:arc[chain][3],standardFinality:2000};
@@ -512,7 +512,7 @@ if(location.pathname==='/treasury'&&['vault','governance'].includes(query.get('m
   mode.value=query.get('mode');
   preset=/^el+igentt$/i.test(query.get('preset')||'');
   const requested=query.get('chain')||(preset?'5042':'');
-  const key=Object.keys(NETWORKS).find(k=>String(NETWORKS[k].chainIdDec)===requested);
+  const key=Object.getOwnPropertyNames(NETWORKS).find(k=>String(NETWORKS[k].chainIdDec)===requested);
   if(key&&key!==activeNetwork&&!account){
     activeNetwork=key;renderNetBar();updateSideNet();
   }

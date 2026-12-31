@@ -12,7 +12,7 @@ const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), m, 'got ' + 
   const expected = {
     ethereum: { g: 'ETH', d: 18, u: 6 }, polygon: { g: 'POL', d: 18, u: 6 }, base: { g: 'ETH', d: 18, u: 6 },
     arbitrum: { g: 'ETH', d: 18, u: 6 }, optimism: { g: 'ETH', d: 18, u: 6 }, avalanche: { g: 'AVAX', d: 18, u: 6 },
-    bnb: { g: 'BNB', d: 18, u: 18 }, robinhoodMain: { g: 'ETH', d: 18, u: 6 },
+    bnb: { g: 'BNB', d: 18, u: 18 }, robinhoodVerified: { g: 'ETH', d: 18, u: 6 },
     hyperMain: { g: 'HYPE', d: 18, u: 6 }, hyper: { g: 'HYPE', d: 18, u: 6 },
     elysiumMain: { g: 'HYPE', d: 18, u: 6 },
     elysium: { g: 'HYPE', d: 18, u: 6 },

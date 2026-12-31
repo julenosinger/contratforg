@@ -90,6 +90,7 @@ contract MockService {
     }
 }
 contract Messenger {
+    function mark(bytes32 nonce,uint256 value) external {usedNonces[nonce]=value;}
     mapping(bytes32=>uint256) public usedNonces;
     function receiveMessage(bytes calldata m,bytes calldata att) external returns(bool){
         require(att[0]!=0);
@@ -1111,7 +1112,7 @@ contract Flow is Signing {
 }
 
 contract FundedTest is Signing {
-    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V4.4 Fixed");}
+    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V4.5 Fixed");}
     Vm constant vm=Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
     function actor(uint256 i) internal pure returns(address){if(i==5)return vm.addr(0xa11ce);return address(uint160(uint256(keccak256(abi.encodePacked("local test ",vm.toString(i))))));}
     function testExactPullAndZeroFee() public {
@@ -1158,7 +1159,7 @@ contract NativeTest is Signing {
     Vm constant vm=Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
     NativeVault vault;
     bool reject;
-    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V4.4 Fixed");}
+    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V4.5 Fixed");}
     receive() external payable {
         require(!reject);
         (bool ok,)=address(vault).call(abi.encodeCall(NativeVault.withdraw,(address(0),1)));
@@ -1193,7 +1194,13 @@ contract NativeTest is Signing {
         o.gross=1;o.net=1;o.beneficiary=address(421);o.deadline=block.timestamp+60;
         o.epoch=vault.permissionEpoch();o.application=id;o.nonce=id;
         o.emitter=address(uint160(uint256(keccak256("local test 17"))));
-        vault.evidence().recoverOrder(o,signature(vault.evidence().digest(o)));
+        o.epoch=vault.permissionEpoch()+1;
+        o.deadline=block.timestamp+86460;
+        bytes32 subject=vault.evidence().digest(o);
+        vault.schedule(keccak256(abi.encodeWithSignature("review(bytes32,bytes32)",subject,id)));
+        vm.warp(block.timestamp+86401);
+        vault.evidence().review(subject,id);
+        vault.evidence().recoverOrder(o,signature(subject));
         address payer=address(uint160(uint256(keccak256("local test 9"))));
         vm.deal(payer,2);vm.prank(payer);vault.settleNative{value:1}(id);
         vm.expectRevert();vm.prank(payer);vault.settleNative{value:1}(id);

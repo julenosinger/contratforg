@@ -213,7 +213,7 @@ async function w_try(a, expr) { try { await a.w.eval(expr); return ''; } catch (
   ok(ev("typeof reqBlockReason === 'function' && typeof matIsApproved === 'function' && typeof matGate === 'function'"), 'gates: reqBlockReason, matIsApproved and matGate still exist');
   for (const id of IDS) {
     await a.pick(id);
-    for (const k of ['ethereum', 'polygon', 'base', 'arbitrum', 'optimism', 'avalanche', 'bnb', 'robinhoodMain', 'arcMain']) {
+    for (const k of ['ethereum', 'polygon', 'base', 'arbitrum', 'optimism', 'avalanche', 'bnb', 'robinhoodVerified', 'arcMain']) {
       await a.net(k); await a.fill(GOOD[id]); await a.gen(id);
       const hash = ev('matHash(pendingSource.code)');
       eq(ev(`matIsApproved('${hash}', '${k}')`), false, `gate/${id}/${k}: a fresh contract is not approved`);

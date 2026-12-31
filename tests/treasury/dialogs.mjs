@@ -64,6 +64,8 @@ try{
     assert.equal(await input('name').inputValue(),'ImportedPolicy');
     console.log('PASS',kind,chain,'invalid, cancel, keyboard, import, reload');
   }
+  await p.goto(url+'vault&chain=4663');
+  await p.getByText(/Robinhood Chain · 4663/).first().waitFor();
   await p.goto(url+'vault&chain=46623');
   await p.getByText(/Network identity conflict/).first().waitFor();
   assert.equal(await input('capacity').inputValue(),'fixed');

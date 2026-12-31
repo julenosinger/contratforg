@@ -10,6 +10,12 @@ inventory = subprocess.check_output(['node', 'universal.mjs'], cwd=here,
                                     env=dict(os.environ, INVENTORY='1'), text=True)
 
 
+fallbacks = {1: 'https://ethereum-rpc.publicnode.com',
+             137: 'https://polygon.publicnode.com',
+             11155111: 'https://ethereum-sepolia-rpc.publicnode.com',
+             80002: 'https://polygon-amoy-bor-rpc.publicnode.com'}
+
+
 def read(net):
     def rpc(method, params):
         message = dict(jsonrpc='2.0', id=1, method=method, params=params)
@@ -32,11 +38,24 @@ def read(net):
             return dict(r, status='Chain mismatch')
         block = rpc('eth_getBlockByNumber', ['latest', False])
         r.update(block=int(block['number'], 16), gasLimit=int(block['gasLimit'], 16))
-        return dict(r, status='Read')
+        r['status'] = 'Read'
+        try:
+            r['genesis'] = rpc('eth_getBlockByNumber', ['0x0', False])['hash']
+        except (TypeError, ValueError, KeyError):
+            r['genesis'] = None
+        return r
     except (TypeError, ValueError, KeyError) as error:
         return dict(r, status='Pending: ' + str(error)[:65])
 
 
+def verified(net):
+    row = read(net)
+    if row['chain'] in fallbacks:
+        alt = fallbacks[row['chain']]
+        row['alternative'] = dict(read(dict(net, rpc=alt)), rpc=alt)
+    return row
+
+
 with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
-    for item in pool.map(read, map(json.loads, inventory.splitlines())):
+    for item in pool.map(verified, map(json.loads, inventory.splitlines())):
         print(json.dumps(item), flush=True)

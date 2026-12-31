@@ -1,0 +1,9 @@
+# Consolidated ledger
+
+Take one snapshot per finalized chain, height and asset. The reference `consolidate` combines recognized Treasury capital and Vault accounted custody. Custody also includes unidentified transfers. Available Vault capital is max(0, accounted − locked − retained fees − recognized revenue − escrow − surplus − minimum). A real balance below the ledger, or a ledger below commitments, halts consolidation. Pending gross receivables are disclosed separately. Paid net has already left custody. It must not be subtracted a second time.
+
+On Arc, Treasury native USDC is divided by 10¹² for a six-decimal consolidated view. Cross-check both representations, disclose dust separately, and do not sum the mirrors. Treasury funding requires an exact multiple. Direct returns remain unrecognized until verified. Other chains use the native asset or token's own denomination. Keep separate rows across assets and chains, including unknown deposits. Never classify a balance increase as an earned fee.
+
+Fixed retains asset ceilings. Unlimited omits commercial monetary ceilings but retains positive operating caps, checked integer arithmetic, scope exposure, per-route budgets and absolute fee limits. A zero minimum floor is an explicit choice with no extra liquidity buffer. It does not release collateral. Changing limits does not delete a spent bucket. Rolling mode includes the current hour and the preceding 24 buckets, conservative by less than one hour. UTC admits distinct spending on either side of midnight.
+
+A funded return, refund or revenue withdrawal must satisfy role, stop and outflow limits. Reconcile B payment and revenue events against A's real balance and recognition before counting capital as spendable. Invariants exercise donations, concurrent claims and usage. Production consolidation needs an authenticated, reorg-aware index.

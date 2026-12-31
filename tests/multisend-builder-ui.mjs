@@ -135,7 +135,7 @@ async function w_try(a, expr) { try { await a.w.eval(expr); return ''; } catch (
 {
   const a = fresh(); const { ev } = a;
   ok(ev("typeof reqBlockReason === 'function' && typeof matIsApproved === 'function' && typeof matGate === 'function'"), 'gates: reqBlockReason, matIsApproved and matGate still exist');
-  for (const k of ['ethereum', 'polygon', 'base', 'arbitrum', 'optimism', 'avalanche', 'bnb', 'robinhoodMain', 'arcMain']) {
+  for (const k of ['ethereum', 'polygon', 'base', 'arbitrum', 'optimism', 'avalanche', 'bnb', 'robinhoodVerified', 'arcMain']) {
     a.net(k); a.set('ms_mode', 'both'); await a.gen();
     const hash = ev('matHash(pendingSource.code)');
     eq(ev(`matIsApproved('${hash}', '${k}')`), false, `gate/${k}: a fresh multisend is not approved`);

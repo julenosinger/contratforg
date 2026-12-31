@@ -374,6 +374,102 @@ contract CapacityTests is Signing {
         submitOrder(o);
         require(r.sourceExposure(k)==100);
     }
+    function testConsumedNonceCorrectionAndRetry() public {
+        Order memory o=orphan();
+        e.recoverOrder(o,signature(e.digest(o)));
+        vm.prank(actor(5));e.bindMessage(ID,ID);
+        bytes32 next=keccak256("replacement");
+        delay(abi.encodeCall(E.correctBinding,(ID,ID,next)));
+        Messenger(MT).mark(next,1);
+        vm.expectRevert();vm.prank(address(g));e.correctBinding(ID,ID,next);
+        Messenger(MT).mark(next,0);Messenger(MT).mark(ID,1);
+        vm.expectRevert();vm.prank(address(g));e.correctBinding(ID,ID,next);
+        require(e.expected(ID)==ID && e.assigned(next)==0);
+        Messenger(MT).mark(ID,0);
+        vm.prank(address(g));e.correctBinding(ID,ID,next);
+        require(e.expected(ID)==next && e.assigned(ID)==ID);
+    }
+    function testGloballyConsumedBinding() public {
+        Order memory o=orphan();
+        e.recoverOrder(o,signature(e.digest(o)));
+        Messenger(MT).mark(ID,1);
+        vm.expectRevert();vm.prank(actor(5));e.bindMessage(ID,ID);
+        require(e.expected(ID)==0);
+    }
+    function testStalePolicyOnIncident() public {
+        bytes32 change=keccak256(abi.encodeCall(B.updateGlobal,(100,3600)));
+        vm.prank(address(g));v.schedule(change);
+        vm.prank(actor(6));v.setStop(0,true);
+        vm.warp(block.timestamp+86401);
+        vm.expectRevert();vm.prank(address(g));v.updateGlobal(100,3600);
+    }
+    function testBroadPauseWinsOverIndividualResume() public {
+        vm.prank(actor(6));v.pause();
+        vm.prank(address(g));v.setStop(2,false);
+        require(v.broadPause() && v.stops()&63==63);
+    }
+    function testThirdPartyOrphanNeedsIndependentReview() public {
+        Order memory o=orphan();o.beneficiary=actor(8);
+        bytes memory sig=signature(e.digest(o));
+        vm.expectRevert();e.recoverOrder(o,sig);
+        require(v.intentState(ID)==B.State.None);
+    }
+
+    function testDelayedApplicationPolicy() public {
+        bytes32 app=keccak256("app");
+        bytes32 service=keccak256("Invoices");
+        bytes memory change=abi.encodeCall(E.setAppFee,(USD,service,app,17,true));
+        vm.expectRevert();vm.prank(address(g));e.setAppFee(USD,service,app,17,true);
+        delay(change);
+        vm.prank(address(g));e.setAppFee(USD,service,app,17,true);
+        require(e.quoteFee(USD,service,app,10001)==17 && e.quoteFee(USD,service,ID,10001)==v.feeBps(USD,service));
+        vm.prank(actor(5));bytes32 bill=e.bill(USD,service,app,ID,TO,10001);
+        delay(abi.encodeCall(E.setAppFee,(USD,service,app,501,true)));
+        vm.expectRevert();vm.prank(address(g));e.setAppFee(USD,service,app,501,true);
+        delay(abi.encodeCall(E.setAppFee,(USD,service,app,0,true)));
+        vm.prank(address(g));e.setAppFee(USD,service,app,0,true);
+        require(e.receipt(bill).due==17 && e.quoteFee(USD,service,app,10001)==0);
+    }
+    function testHandoverPinsDifferentRuntimeAndPreservesEscrow() public {
+        R r=g.directory();
+        admin(address(r),abi.encodeCall(R.bindVault,(address(v))));
+        Order memory o=orphan();
+        e.recoverOrder(o,signature(e.digest(o)));
+        vm.prank(actor(5));e.bindMessage(ID,ID);
+        receiveUSD(100);
+        vm.prank(actor(6));v.pause();
+        A successor=new A();
+        address next=address(successor);
+        bytes memory code=next.code;
+        code[code.length-16]^=bytes1(uint8(1)); // Distinct build metadata, identical behavior.
+        vm.etch(next,code);
+        require(next.codehash!=address(g).codehash);
+        vm.expectRevert();vm.prank(address(g));v.transferOwnership(next);
+        bytes32 key=keccak256(abi.encode("handover",block.chainid,address(v),address(g),next,next.codehash,v.permissionEpoch()+1));
+        delay(abi.encodeCall(E.review,(key,ID)));
+        admin(address(e),abi.encodeCall(E.review,(key,ID)));
+        admin(address(v),abi.encodeCall(B.transferOwnership,(next)));
+        A prior=g;g=successor;
+        admin(address(v),abi.encodeCall(B.acceptOwnership,()));
+        require(r.governor()==next && v.owner()==next && e.reviews(key)==0);
+        vm.expectRevert();vm.prank(address(prior));v.unpause();
+        admin(address(v),abi.encodeCall(B.unpause,()));
+        v.claimCancelled(ID,100);
+        require(t.balanceOf(TO)==100 && v.escrowed(USD)==0);
+        vm.expectRevert();v.claimCancelled(ID,1);
+    }
+    function testIncidentCancelsPendingSuccessor() public {
+        R r=g.directory();admin(address(r),abi.encodeCall(R.bindVault,(address(v))));
+        A successor=new A();
+        vm.prank(address(g));v.transferOwnership(address(successor));
+        vm.prank(actor(6));v.pause();
+        vm.expectRevert();vm.prank(address(successor));v.acceptOwnership();
+        require(v.owner()==address(g)&&r.governor()==address(g));
+    }
+    function testFuzzFeeBound(uint256 gross) public view {
+        uint256 quote=e.quoteFee(USD,v.TURBO(),ID,gross);
+        require(quote==gross/100);
+    }
     function orphan() internal view returns(Order memory o){
         o=orderFor(ID,100);o.operator=address(0);o.fee=0;o.net=o.gross;
     }

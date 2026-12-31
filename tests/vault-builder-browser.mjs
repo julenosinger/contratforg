@@ -46,7 +46,7 @@ for (const [name, vp] of [['desktop', { width: 1366, height: 800 }], ['tablet', 
   // a mainnet is flagged in the overview, a testnet is not
   const netText = async (key) => { await page.evaluate((k) => { activeNetwork = k; updateSideNet(); }, key); await page.waitForTimeout(80); return page.evaluate(() => [...document.querySelectorAll('#vltSummary .bld-row')].find((r) => r.querySelector('dt').textContent === 'Network').textContent); };
   ok(/Mainnet: real funds/.test(await netText('ethereum')) && !/Mainnet/.test(await netText('sepolia')), name + ': the Network row warns on a mainnet only');
-  await page.evaluate(() => { activeNetwork = 'robinhoodMain'; updateSideNet(); });
+  await page.evaluate(() => { activeNetwork = 'robinhoodVerified'; updateSideNet(); });
   await page.click('#sec-vault .bld-actions .btn-primary'); await page.waitForSelector('#vaultCode pre'); await page.waitForTimeout(200);
   ok(await page.evaluate(() => document.querySelector('#vltProgress li:nth-child(2)').dataset.state === 'draft' && document.querySelector('#vltProgress li:nth-child(4)').dataset.state === 'locked' && document.getElementById('btnCompileDeploy').disabled), name + ': a network without a default asset gives a DRAFT: deployment locked');
   await page.evaluate(() => { activeNetwork = 'arc'; updateSideNet(); }); await page.waitForTimeout(80);

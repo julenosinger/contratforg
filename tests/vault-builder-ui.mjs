@@ -96,7 +96,7 @@ async function w_try(a, expr) { try { await a.w.eval(expr); return ''; } catch (
 {
   const a = fresh(); const { d, ev } = a;
   ev("window.__calls = []; ['compileAndDeploy','compileSource','compilePending','deployCompiled'].forEach((n) => { window[n] = () => { window.__calls.push(n); }; });");
-  a.net('robinhoodMain'); await a.gen();
+  a.net('robinhoodVerified'); await a.gen();
   eq(a.alerts.length, 0, 'draft: no alert');
   eq(ev('pendingSource.problems.join("|")'), 'Asset is required: Robinhood Chain has no default for it', 'draft: the generator recorded its own problem');
   ok(/^Draft: /.test(ev('reqBlockReason()')) && d.getElementById('btnCompileDeploy').disabled, 'draft: the deploy page refuses it');
@@ -179,7 +179,7 @@ async function w_try(a, expr) { try { await a.w.eval(expr); return ''; } catch (
   const a = fresh(); const { ev } = a;
   ok(ev("typeof reqBlockReason === 'function' && typeof matIsApproved === 'function' && typeof matGate === 'function'"), 'gates: reqBlockReason, matIsApproved and matGate still exist');
   // the gates: every mainnet needs the maturity confirmation for this exact source
-  for (const k of ['ethereum', 'polygon', 'base', 'arbitrum', 'optimism', 'avalanche', 'bnb', 'robinhoodMain', 'arcMain']) {
+  for (const k of ['ethereum', 'polygon', 'base', 'arbitrum', 'optimism', 'avalanche', 'bnb', 'robinhoodVerified', 'arcMain']) {
     a.net(k); a.set('vault_asset', ASSET); await a.gen();
     const hash = ev('matHash(pendingSource.code)');
     eq(ev(`matIsApproved('${hash}', '${k}')`), false, `gate/${k}: a fresh vault is not approved`);

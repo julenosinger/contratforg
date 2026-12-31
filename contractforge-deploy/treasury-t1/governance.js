@@ -151,7 +151,13 @@ ${c.routes.map(t=>'        _route('+(c.unlimited?t.slice(0,4):t).join(', ')+', t
         }
     }
     function _length(bytes4 k) private pure returns(uint256) {
-${Object.entries(controlMethods(c.unlimited)).map(([sig,n])=>'        if(k==bytes4(keccak256("'+sig+'")))return '+(4+32*n)+';').join('\n')}
+        // Packed selector / argument count records. No caller-provided table or arbitrary selector.
+        bytes memory table=hex"${Object.entries(controlMethods(c.unlimited)).map(([sig,n])=>ethers.utils.id(sig).slice(2,10)+n.toString(16).padStart(2,'0')).join('')}";
+        for(uint256 i=0;i<table.length;i+=5){
+            bytes4 key;
+            assembly ("memory-safe") { key:=shl(224,mload(add(add(table,4),i))) }
+            if(k==key)return 4+32*uint256(uint8(table[i+4]));
+        }
         return 0;
     }
     function _route(address a,bytes4 selector,bool yes) private {
@@ -290,6 +296,7 @@ ${Object.entries(controlMethods(c.unlimited)).map(([sig,n])=>'        if(k==byte
                     selector==bytes4(keccak256("removeAuthorizedDepositor(address)")) ||
                     selector==bytes4(keccak256("unlockLiquidity(address,uint256,bytes32)")) ||
                     selector==bytes4(keccak256("schedule(bytes32)")) ||
+                    selector==bytes4(keccak256("review(bytes32,bytes32)")) ||
                     selector==bytes4(keccak256("approveRecovery(bytes32,address,uint256,bytes32)")) ||
                     selector==bytes4(keccak256("correctBinding(bytes32,bytes32,bytes32)")));
             }

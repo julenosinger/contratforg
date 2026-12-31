@@ -57,9 +57,9 @@ try{
    await click('Copy complete source');
    const copied=await page.evaluate(()=>navigator.clipboard.readText());
    if(wide){
-     assert.match(copied,/^\/\/ SPDX-License-Identifier: MIT\n\/\/ ContractForge T4\.4 .*\npragma solidity/);
+     assert.match(copied,/^\/\/ SPDX-License-Identifier: MIT\n\/\/ ContractForge T4\.5 .*\npragma solidity/);
      assert.match(copied,/UNLIMITED_STRUCTURAL_CAPACITY=true/);
-   }else assert.match(copied,/^\/\/ SPDX-License-Identifier: MIT\n\/\/ ContractForge T4\.4 .*\npragma solidity/);
+   }else assert.match(copied,/^\/\/ SPDX-License-Identifier: MIT\n\/\/ ContractForge T4\.5 .*\npragma solidity/);
    assert.equal(copied,await page.evaluate(()=>pendingSource.code));
    for(const type of ['source','ABI','bytecode','review',...(name.includes('Vault')?['Evidence ABI']:['Registry ABI'])]){
 

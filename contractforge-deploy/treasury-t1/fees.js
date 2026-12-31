@@ -43,9 +43,8 @@ export function ledger(c){
         require(_role(0,msg.sender) && _stops()&8==0);
         require(module!=TURBO && application!=0${c.unlimited?'':' && gross<=type(uint128).max'});
         key=_claim(application,operation);
-        uint256 rate=v.feeBps(a,module);
-        uint256 due=${c.unlimited?'gross/10000*rate+(gross%10000)*rate/10000':'gross*rate/10000'};
-        require(rate<=v.feeLimit() && due>0 && due<=v.depositLimit(a));
+        uint256 due=quoteFee(a,module,application,gross);
+        require(due>0 && due<=v.depositLimit(a));
         _bill(key,Receipt(a,module,application,operation,payer,v.feeVersion(),due,0,0,0));
     }
     function charge(bytes32 id) external onlyVault {
@@ -79,7 +78,7 @@ export function ledger(c){
 export function fees(native){
  return `
     function collectFee(address a,bytes32 module,bytes32 key,uint256 amount) external ${native?'payable ':''}open(8) nonReentrant {
-        require(policies[a].deposit && amount<=policies[a].limits[7]);
+        require(_policy(a).deposit && amount<=_policy(a).limits[7]);
         evidence.collect(a,module,key,amount,msg.sender);
         _pull(a,amount);
         _earn(a,module,key,amount);
@@ -88,7 +87,7 @@ export function fees(native){
         (address a,address payer)=evidence.debit(key,n,refund);
         _withdrawal(a,n);
         if(!refund)emit RevenuePaid(a,n);
-        _books[a].revenue-=n;
+        _book(a).revenue-=n;
         _push(a,refund?payer:owner,n);
     }`;
 }

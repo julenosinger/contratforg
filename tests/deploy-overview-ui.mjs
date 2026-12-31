@@ -197,7 +197,7 @@ async function w_try(a, expr) { try { await a.w.eval(expr); return ''; } catch (
   eq(ev('JSON.stringify(window.__calls)'), '[]', 'and still never reached the compiler for a draft');
   ok(ev("typeof reqBlockReason === 'function' && typeof matIsApproved === 'function' && typeof matGate === 'function' && typeof mainnetDeployConfirm === 'function'"), 'the gates and the confirmation dialog still exist');
   a.GEN.erc20();
-  for (const k of ['ethereum', 'polygon', 'base', 'arbitrum', 'optimism', 'avalanche', 'bnb', 'robinhoodMain', 'arcMain']) {
+  for (const k of ['ethereum', 'polygon', 'base', 'arbitrum', 'optimism', 'avalanche', 'bnb', 'robinhoodVerified', 'arcMain']) {
     await a.net(k); const hash = ev('matHash(pendingSource.code)');
     ok(/Mainnet deploy blocked/.test(await w_try(a, `window.__orig_deployCompiled({ name: 'X', abi: [], bytecode: '0x', sourceHash: '${hash}' }, [], '${k}')`)), `gate/${k}: deployCompiled still refuses without the maturity confirmation`);
   }

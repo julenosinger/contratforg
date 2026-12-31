@@ -75,8 +75,16 @@ const NETWORKS = {
     cctp:{ tokenMessenger:'', messageTransmitter:'' },
     explorerApi:'https://api.bscscan.com/api',
   },
+  robinhoodVerified: {
+    label:'Robinhood Chain', chainIdHex:'0x1237', chainIdDec:4663, isMainnet:true, vm:'evm', solidityDeploy:true,
+    rpc:'https://rpc.mainnet.chain.robinhood.com', explorer:'https://robinhoodchain.blockscout.com',
+    gasSymbol:'ETH', gasDecimals:18, walletDailyDefault:'0.1',
+    usdc:'', eurc:'', usdcDecimals:6,
+    cctp:{ tokenMessenger:'', messageTransmitter:'' },
+    explorerApi:'',
+  },
   robinhoodMain: {
-    label:'Robinhood Chain', chainIdHex:'0xB61F', chainIdDec:46623, isMainnet:true, vm:'evm', solidityDeploy:true,
+    label:'Robinhood Legacy (46623 · review only)', chainIdHex:'0xB61F', chainIdDec:46623, isMainnet:true, vm:'evm', solidityDeploy:true,
     rpc:'https://rpc.chain.robinhood.com', explorer:'https://explorer.chain.robinhood.com',
     gasSymbol:'ETH', gasDecimals:18, walletDailyDefault:'0.1',
     usdc:'', eurc:'', usdcDecimals:6,
@@ -223,6 +231,8 @@ const NETWORKS = {
   },
 };
 
+// Saved projects can refer to the retired key. Never map it to a different chain.
+Object.defineProperty(NETWORKS,'robinhoodMain',{enumerable:false});
 /* ---- Network capability model (Phase 15) ---- */
 /* A network can deploy Solidity bytecode unless it is a GenVM simulator (Python Intelligent Contracts, no EVM). The
    default is deployable: only networks with vm 'genvm-sim' or solidityDeploy:false are refused. */
@@ -231,7 +241,7 @@ function browserRpc(net){
 }
 function netSolidityDeployOk(key){
   const n = NETWORKS[key];
-  if(!n) return false;
+  if(!n || n.chainIdDec===46623) return false;
   return !(n.vm === 'genvm-sim' || n.solidityDeploy === false);
 }
 /* The reason shown in the deploy panel (English, the UI language), falling back to a generic sentence. */
@@ -4014,15 +4024,21 @@ async function finishDeploy(compiled, op){
     compiled.confirmedFields=JSON.stringify(ctorSummary());
     if(ctorValues.length){
       const authority=new ethers.Contract(ctorValues[0],['function treasuryAuthority() view returns(bytes32)'],signer.provider);
-      const expected='ContractForge Governance V4.4 '+(pendingSource.capacity==='unlimited'?'Unlimited':'Fixed');
+      const expected='ContractForge Governance V4.5 '+(pendingSource.capacity==='unlimited'?'Unlimited':'Fixed');
       if(await authority.treasuryAuthority()!==ethers.utils.id(expected))throw Error('Incompatible Treasury governance');
     }
+    const check=await window.cfTreasury.preflight(compiled,activeNetwork,ctorValues,signer);
     assertOpUnchanged(op);
-    pendingSource.facts=pendingSource.facts.slice(0,3).concat([['Init code hash',ethers.utils.keccak256(ethers.utils.hexConcat([compiled.bytecode,compiled.confirmedArgs]))]]);
+    pendingSource.facts=pendingSource.facts.slice(0,3).concat([['Chain fingerprint',check.fingerprint],['Estimated creation gas',check.gas+' / '+check.blockBudget],['Init code hash',ethers.utils.keccak256(ethers.utils.hexConcat([compiled.bytecode,compiled.confirmedArgs]))]]);
   }
   if(!(await mainnetDeployConfirm({ args: typeof ctorSummary === 'function' ? ctorSummary() : [], maturity: matDialogInfo(pendingSource.template), facts: compilerFacts(compiled).concat(pendingSource.facts || []), acks: pendingSource.acks || [] }))){ logConsole('warn','Mainnet deployment cancelled.'); return; }
   assertOpUnchanged(op);   // the confirmation dialog is the last chance before signing
   await assertWalletIdentity(op);   // independent wallet-account confirmation before the single signature
+  if(compiled.treasuryBinding){
+    await window.cfTreasury.preflight(compiled,activeNetwork,ctorValues,signer);
+    assertOpUnchanged(op);
+    compiled.treasuryChecked=true;
+  }
   await deployCompiled(compiled, ctorValues, activeNetwork);
 }
 
@@ -4109,6 +4125,10 @@ async function compilePending(explicitTarget){
 /* Sends the deployment (constructor values already validated) on network netKey. */
 async function deployCompiled(compiled, ctorValues, netKey){
   if(typeof window!=='undefined')window.cfTreasury?.verify(compiled,netKey,ctorValues);
+  if(compiled.treasuryBinding){
+    if(!compiled.treasuryChecked)throw Error('Treasury preflight required.');
+    delete compiled.treasuryChecked;
+  }
   // Central Solidity-deploy guard: every deploy path funnels here. A GenVM simulator (Studionet/Studio Dev) runs
   // Python Intelligent Contracts, not an EVM, so no Solidity bytecode can be deployed there.
   if(!netSolidityDeployOk(netKey)){

@@ -15,7 +15,7 @@ export function controls(c){
     uint256 public constant POLICY_DELAY=${c.policyDelay};
     mapping(bytes32=>uint256) public eta;
     mapping(address=>uint256) public outstanding;
-    function depositLimit(address a) external view returns(uint256){return policies[a].deposit?policies[a].limits[7]:0;}
+    function depositLimit(address a) external view returns(uint256){return _policy(a).deposit?_policy(a).limits[7]:0;}
     mapping(address=>bool) public closed;
     bytes32 public controlReceipt;
     event Breaker(uint256 previous,uint256 current,address indexed caller);
@@ -31,13 +31,16 @@ export function controls(c){
     function paused() external view returns(bool){return stops!=0;}
     function _stop(uint256 next) private {
         emit Breaker(stops,next,msg.sender);
-        if((next & ~stops)!=0)++permissionEpoch;
+        if((next & ~stops)!=0){
+            ++permissionEpoch;++policyVersion;
+            if(pendingOwner!=address(0))_clearPending();
+        }
         stops=next;
         emit Halt(msg.sender,next!=0);
         _receipt();
     }
     function pause() external stable {
-        require(roles[Role.Guardian][msg.sender]||msg.sender==owner);
+        require(_hasRole(Role.Guardian,msg.sender)||msg.sender==owner);
         broadPause=true;
         emit Incident(9,true,keccak256("exposure freeze"),msg.sender);
         _stop(stops|63);
@@ -50,17 +53,18 @@ export function controls(c){
     }
     function setStop(uint8 domain,bool stop) external {respond(domain,stop,keccak256("manual control"));}
     function respond(uint8 domain,bool stop,bytes32 reason) public stable {
-        require(reason!=0 && domain<9 && (msg.sender==owner || (stop && roles[Role.Guardian][msg.sender])));
+        require(reason!=0 && domain<9 && (msg.sender==owner || (stop && _hasRole(Role.Guardian,msg.sender))));
         uint256 bit=1<<domain;
         incident=stop?incident|bit:incident & ~bit;
         emit Incident(domain,stop,reason,msg.sender);
-        _stop(stop?stops|bit:stops & ~bit);
+        _stop(incident | (broadPause?63:0));
     }
     function consumeChange(address principal,bytes32 hash,bool rotation) external stable {
-        require(msg.sender==address(evidence) && principal==owner);
+        _onlyEvidence();require( principal==owner);
         if(hash==0)++policyVersion;else _wait(hash);
         ++permissionEpoch;
         if(rotation)++generation;
+        if(hash!=0)++feeVersion; // A delayed Evidence update can change application terms.
     }
 
     function independent(address a) external view returns(bool){
@@ -88,7 +92,7 @@ export function controls(c){
     event AssetControl(address indexed token,${c.unlimited?'':'uint256 ceiling,'}bool fulfillment);
     function addAsset(address a,uint8 decimals,${c.unlimited?'':'uint128 ceiling,'}bytes32 fingerprint) external governance {
         _delay();
-        Policy storage p=policies[a];
+        Policy storage p=_policy(a);
         require(a.code.length>0 && a!=address(this) && ${c.unlimited?'!p.enrolled':'p.single==0 && ceiling>0'} && a.codehash==fingerprint && decimals<=36);
         require(IMetadata(a).decimals()==decimals);
         tokenHash[a]=fingerprint;
@@ -102,17 +106,17 @@ export function controls(c){
     }
     function setFulfillment(address a,bool enabled) external governance {
         _delay();
-        Policy storage p=policies[a];
-        require(!closed[a] && ${c.unlimited?'p.enrolled':'p.single!=0'} && (!enabled || p.limits[5]>0));
+        Policy storage p=_policy(a);
+        require(!_closed(a) && ${c.unlimited?'p.enrolled':'p.single!=0'} && (!enabled || p.limits[5]>0));
         p.fulfill=enabled;
         ++permissionEpoch;
         emit AssetControl(a,${c.unlimited?'':'p.single,'}enabled);
     }
     function applyRisk(address a,uint256[10] calldata x) external {
-        require(msg.sender==address(evidence));
-        Policy storage p=policies[a];
-        Book storage b=_books[a];
-        if(closed[a]){
+        _onlyEvidence();
+        Policy storage p=_policy(a);
+        Book storage b=_book(a);
+        if(_closed(a)){
             for(uint256 j=0;j<7;j++)require(x[j]==p.limits[j]);
         }
         require(${c.unlimited?'p.enrolled':'x[7]<=p.single && x[8]<=p.single && x[5]<=p.single'});
@@ -124,8 +128,8 @@ export function controls(c){
         p.limits=x;
     }
     function reduceExposure(address a,uint256 cap) external only(Role.Guardian) stable {
-        Policy storage p=policies[a];
-        require(!closed[a] && cap<p.limits[3] && cap>=_books[a].locked+_books[a].pending);
+        Policy storage p=_policy(a);
+        require(!_closed(a) && cap<p.limits[3] && cap>=_book(a).locked+_book(a).pending);
         uint256[10] memory old=p.limits;
         _receipt();
         p.limits[3]=cap;
@@ -133,14 +137,14 @@ export function controls(c){
     }
     function closeAsset(address a) external governance {
         _delay();
-        require(!closed[a] && ${c.unlimited?'policies[a].enrolled':'policies[a].single>0'} && outstanding[a]==0 && _books[a].locked==0 && _books[a].pending==0);
-        require(policies[a].limits[7]>0 && policies[a].limits[8]>0);
+        require(!_closed(a) && ${c.unlimited?'_policy(a).enrolled':'_policy(a).single>0'} && outstanding[a]==0 && _book(a).locked==0 && _book(a).pending==0);
+        require(_policy(a).limits[7]>0 && _policy(a).limits[8]>0);
         closed[a]=true;
-        policies[a].limits[0]=0;
-        policies[a].limits[2]=0;
-        policies[a].deposit=false;
-        policies[a].fulfill=false;
-        policies[a].withdraw=true;
+        _policy(a).limits[0]=0;
+        _policy(a).limits[2]=0;
+        _policy(a).deposit=false;
+        _policy(a).fulfill=false;
+        _policy(a).withdraw=true;
         emit Closed(a);
     }
 `;
