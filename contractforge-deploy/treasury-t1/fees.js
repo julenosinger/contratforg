@@ -17,6 +17,8 @@ export function ledger(c){
     mapping(bytes32=>Receipt) private receipts;
     // One economic operation per application, across all assets and modules.
     mapping(bytes32=>bool) private committed;
+    // Service operation must be the canonical origin leg, not a relayer request ID.
+    mapping(bytes32=>bool) private invoiced;
     function _claim(bytes32 application,bytes32 operation) private returns(bytes32 key){
         key=keccak256(abi.encode(application,operation));
         require(!committed[key]);
@@ -42,6 +44,8 @@ export function ledger(c){
         _sync(a);
         require(_role(0,msg.sender) && _stops()&8==0);
         require(module!=TURBO && application!=0${c.unlimited?'':' && gross<=type(uint128).max'});
+        require(!invoiced[operation] && !consumed[operation]);
+        invoiced[operation]=true;
         key=_claim(application,operation);
         uint256 due=quoteFee(a,module,application,gross);
         require(due>0 && due<=v.depositLimit(a));

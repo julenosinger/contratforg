@@ -7,36 +7,83 @@ export const registryInterface=c=>`
 interface IRouteAuthority { function directory() external view returns(address); }
 interface IRouteBook {
     function governor() external view returns(address);
-    function checkSuccessor(address vault,address next,bool accept) external;
+    function checkSuccessor(address vault,address next,bool accept) external returns(bytes32 reviewed);
     function destinationChain() external view returns(uint256);
     function verifyQuorum(bytes32 d,bytes calldata sig) external view returns(address);
     function seed(uint256 selected,uint256 fast,uint256 cap) external;
     function change(uint32 d,address a,uint32 version,${c.amountType} cap,uint8 action,bool fast) external;
     function legacy(uint32 d) external view returns(uint256,address,address,bool);
     function status(uint32 d,address a) external view returns(uint32,uint8);
-    function reserve(bytes32 id) external;
+    function reserve(bytes32 id) external returns(bool historical);
     function release(bytes32 id) external;
     function validate(bytes32 id,bytes calldata m,address vault) external view returns(uint256,bytes32);
 }`;
 
 // Created by Governance on Arc. Each Evidence instance has a private namespace keyed by
 // msg.sender. The directory has no call, approval, callback receiver or asset withdrawal API.
+// Both directory and standalone profiles use this exact handover predicate.
+export function successor(directory){
+ return `
+    mapping(bytes32=>bool) private endorsed;
+    event Endorsed(bytes32 indexed digest);
+    function _subject(address next) private view returns(bytes32 key){
+        address b=${directory?'authorityVault':'vault'};
+        ${directory?'IVaultLink':'IReview'} v=${directory?'IVaultLink':'IReview'}(b);
+        address old=v.owner();
+        ${directory?'IGovernanceProfile':'ICandidate'} candidate=${directory?'IGovernanceProfile':'ICandidate'}(next);
+        require(next.code.length>0 && v.stops()&63==63);
+        require(candidate.DELAY()>=${directory?'IGovernanceProfile':'ICandidate'}(old).DELAY());
+        require(candidate.treasuryAuthority()==${directory?'IGovernanceProfile':'ICandidate'}(old).treasuryAuthority());
+        require(candidate.threshold()>=2 && candidate.threshold()<=candidate.count() && candidate.count()<=32 && !candidate.paused());
+        return keccak256(abi.encode("handover",block.chainid,b,old,next,next.codehash,v.permissionEpoch(),candidate.governanceProfile()));
+    }
+    // The report is scheduled by the outgoing multisig. A separate financial
+    // quorum and Admin attest its exact post-review digest before nomination.
+    function endorsement(address next) public view returns(bytes32){
+        bytes32 key=_subject(next);
+        bytes32 report=${directory?'IEvidenceLink(IVaultLink(authorityVault).evidence()).reviews(key)':'reviews[key]'};
+        require(report!=0);
+        return keccak256(abi.encode("ContractForge handover 4.6",address(this),key,report));
+    }
+    function endorse(address next,bytes calldata signatures) external {
+        bytes32 d=endorsement(next);
+        ${directory?`IVaultLink v=IVaultLink(authorityVault);
+        require(v.roles(0,_verify(v.evidence(),d,signatures)));`:'require(_role(0,_verifyQuorum(d,signatures)));'}
+        endorsed[d]=true;
+        emit Endorsed(d);
+    }
+    function _approved(address next,bool accept) private returns(bytes32) {
+        bytes32 d=endorsement(next);
+        require(endorsed[d]);
+        if(accept)delete endorsed[d];
+        return _subject(next);
+    }`;
+}
+export const candidateProfile=`
+    function governanceProfile() external view returns(bytes32);
+    function treasuryAuthority() external view returns(bytes32);
+    function DELAY() external view returns(uint256);`;
+
 export function registry(c){
  const check=ethers.utils.getAddress;
  const usdc=destination(c.chain);
  return `
 ${orderType}
 interface IGovernanceProfile {
+    ${candidateProfile}
     function threshold() external view returns(uint256);
     function count() external view returns(uint256);
     function paused() external view returns(bool);
 }
 interface IVaultLink {
+    function permissionEpoch() external view returns(uint256);
+    function stops() external view returns(uint256);
     function roles(uint8,address) external view returns(bool);
     function owner() external view returns(address);
     function evidence() external view returns(address);
 }
 interface IEvidenceLink {
+    function reviews(bytes32 key) external view returns(bytes32);
     function registry() external view returns(address);
     function vault() external view returns(address);
 }
@@ -65,6 +112,7 @@ contract TreasuryRouteRegistry {
     event AuthorityBound(address indexed vault, address indexed governance, bytes32 fingerprint);
     // Only a governed, one-time opt-in can anchor registry admission to a Vault.
     // Resolve the current owner on every admission, including after migration.
+    ${successor(true)}
     function governor() public view returns(address current){
         if(authorityVault==address(0))return founder;
         require(authorityVault.codehash==vaultCode);
@@ -82,11 +130,12 @@ contract TreasuryRouteRegistry {
         emit AuthorityBound(vault,msg.sender,authorityCode);
         delete founder;
     }
-    function checkSuccessor(address vault,address next,bool accept) external {
+    function checkSuccessor(address vault,address next,bool accept) external returns(bytes32 reviewed) {
         require(vault==authorityVault && vault!=address(0) && next.code.length!=0);
         require(next!=governor() && IVaultLink(vault).evidence()==msg.sender);
         require(IGovernanceProfile(next).threshold()>=2 && IGovernanceProfile(next).count()>=IGovernanceProfile(next).threshold());
         require(!IGovernanceProfile(next).paused());
+        if(next.codehash!=authorityCode)reviewed=_approved(next,accept);
         // Only this Vault's original Evidence can advance the pin during atomic acceptance.
         if(accept){
             authorityCode=next.codehash;
@@ -212,7 +261,7 @@ ${pairs(c.chain).map(p=>'        _pair('+[p.domain,check(p.token),check(p.source
         Revision storage v=l.revisions[l.version];
         emit RouteChange(msg.sender,d,a,l.version,l.state,v.cap,v.fast,v.identity);
     }
-    function reserve(bytes32 id) external {
+    function reserve(bytes32 id) external returns(bool historical) {
         Order memory o=ISignedOrigin(msg.sender).order(id);
         Lane storage l=lanes[msg.sender][o.source][o.asset];
         Network storage n=networks[o.source];
@@ -222,10 +271,10 @@ ${pairs(c.chain).map(p=>'        _pair('+[p.domain,check(p.token),check(p.source
         if(o.routeVersion==0){
             // Independent funded settlement is never an alternative ingress to a Circle lane.
             require(o.asset!=USD && o.finality==0 && o.circleNonce==0 && o.maxFee==0 && o.burnAmount==0);
-            _source(o,true);
+            historical=_source(o,true);
             uint32 known=domainOf[o.sourceChain];
             require(networks[known].chain!=o.sourceChain || (o.source==known && lanes[msg.sender][known][o.asset].version==0));
-            return;
+            return historical;
         }
         Revision storage v=l.revisions[o.routeVersion];
         require(o.sourceChain==n.chain && !l.isolated);
@@ -277,12 +326,15 @@ ${pairs(c.chain).map(p=>'        _pair('+[p.domain,check(p.token),check(p.source
         return (o.burnAmount-charged,0);
     }
     function verifyQuorum(bytes32 d,bytes calldata sig) external view returns(address admin){
-        require(sig.length==65*(ISignedOrigin(msg.sender).threshold()+1));
+        return _verify(msg.sender,d,sig);
+    }
+    function _verify(address origin,bytes32 d,bytes calldata sig) private view returns(address admin){
+        require(sig.length==65*(ISignedOrigin(origin).threshold()+1));
         admin=ECDSA.recover(d,sig[:65]);
         address previous=address(0);
         for(uint256 j=65;j<sig.length;j+=65){
             address current=ECDSA.recover(d,sig[j:j+65]);
-            require(current>previous && current!=admin && ISignedOrigin(msg.sender).verifier(current));
+            require(current>previous && current!=admin && ISignedOrigin(origin).verifier(current));
             previous=current;
         }
     }

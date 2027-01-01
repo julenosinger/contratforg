@@ -11,7 +11,7 @@ const current=signatures.filter(s=>s.startsWith('review(')||s.startsWith('setApp
 const historical=signatures.filter(s=>!current.includes(s));
 assert.equal(historical.length,39);
 for(const dir of ['original','generated']){
-  const selected=dir==='original'?historical:signatures;
+  const selected=dir==='original'&&process.env.REFERENCE_VERSION==='4.4'?historical:signatures;
   const methods=new Map();
   let gov;
   for(const f of fs.readdirSync(path.join(folder,dir)).filter(x=>x.endsWith('.sol'))){

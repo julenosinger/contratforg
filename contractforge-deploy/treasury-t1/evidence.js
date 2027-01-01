@@ -2,14 +2,14 @@ import {sources} from './sources.js';
 import {ledger} from './fees.js';
 import {quorum} from './quorum.js';
 // The evidence contract has no spending authority. Only the deploying vault can consume orders.
-import {schema,orderType,registryInterface} from './registry.js';
+import {successor,candidateProfile,schema,orderType,registryInterface} from './registry.js';
 export {schema};
 export function evidence(c){
  return `
 ${orderType}
 ${c.cctp?registryInterface(c):''}
 interface ICandidate {
-    function DELAY() external view returns(uint256);
+    ${candidateProfile}
     function count() external view returns(uint256);
     function threshold() external view returns(uint256);
     function paused() external view returns(bool);
@@ -106,6 +106,9 @@ ${c.cctp?`        address directory=IRouteAuthority(initialOwner).directory();
     }
     function quoteFee(address a,bytes32 module,bytes32 app,uint256 gross) public view returns(uint256){
         uint256 entry=overridesBps[keccak256(abi.encode(a,module,app))];
+        return _price(a,module,gross,entry);
+    }
+    function _price(address a,bytes32 module,uint256 gross,uint256 entry) private view returns(uint256){
         uint256 rate=entry==0?IReview(vault).feeBps(a,module):entry-1;
         require(rate<=IReview(vault).feeLimit());
         return gross/10000*rate+(gross%10000)*rate/10000;
@@ -116,18 +119,13 @@ ${c.cctp?`        address directory=IRouteAuthority(initialOwner).directory();
         reviews[subject]=report;
         emit Review(subject,report);
     }
+    ${!c.cctp&&(c.linked||c.unlimited)?successor(false):''}
     ${c.cctp||c.linked||c.unlimited?`function checkSuccessor(address next,bool accept) external onlyVault {
-        IReview v=IReview(vault);
-        address old=v.owner();
-        if(next.codehash!=old.codehash){
-            bytes32 key=keccak256(abi.encode("handover",block.chainid,vault,old,next,next.codehash,v.permissionEpoch()));
-            require(reviews[key]!=0 && _stops()&63==63);
-            ICandidate candidate=ICandidate(next);
-            require(candidate.DELAY()>=ICandidate(old).DELAY());
-            ${c.cctp?'':'require(candidate.threshold()>=2 && candidate.threshold()<=candidate.count() && !candidate.paused());'}
-            if(accept)delete reviews[key];
-        }
-        ${c.cctp?'require(address(registry).codehash==registryCode);registry.checkSuccessor(vault,next,accept);':''}
+        ${c.cctp?`require(address(registry).codehash==registryCode);
+        bytes32 key=registry.checkSuccessor(vault,next,accept);`:
+        `bytes32 key;
+        if(next.codehash!=IReview(vault).owner().codehash)key=_approved(next,accept);`}
+        if(accept && key!=0)delete reviews[key];
     }`:''}
     function order(bytes32 id) external view returns(Order memory){
         // 24 static fields. Copy with Solidity packing rules before returning ABI words.
@@ -139,7 +137,9 @@ ${c.cctp?`        address directory=IRouteAuthority(initialOwner).directory();
     }
     function authorize(Order calldata o,bytes calldata signature) external {
         require(o.operator!=address(0) && _role(3,o.operator));
-        require(o.fee==quoteFee(o.asset,TURBO,o.application,o.gross));
+        bytes32 lane=keccak256(abi.encode(TURBO,o.sourceChain,o.source,o.routeVersion,o.emitter));
+        uint256 entry=overridesBps[keccak256(abi.encode(o.asset,lane,o.application))];
+        require(o.fee==(entry==0?quoteFee(o.asset,TURBO,o.application,o.gross):_price(o.asset,TURBO,o.gross,entry)));
         _accept(o,signature);
     }
     // An Order signed with operator zero is exclusively a recovery instruction.
@@ -158,14 +158,11 @@ ${c.cctp?`        address directory=IRouteAuthority(initialOwner).directory();
         require(o.sourceSender!=address(0) && o.sourceToken!=address(0) && o.nonce!=0);`}
         require(o.net+o.fee==o.gross && o.net>0 && orders[o.id].id==0);
         bytes32 op=keccak256(abi.encode(o.sourceChain,o.sourceTx,o.logIndex));
-        require(!consumed[op] && !nonces[o.nonce]);
+        require(!consumed[op] && !nonces[o.nonce] && (o.operator==address(0) || !invoiced[op]));
         bytes32 d=digest(o);
         address signer=${c.cctp?'registry.verifyQuorum':'_verifyQuorum'}(d,signature);
         require(_role(0,signer));
-        if(o.operator==address(0) && o.sourceSender!=o.beneficiary){
-            require(reviews[d]!=0);
-            delete reviews[d];
-        }
+        bool historical;
         consumed[op]=true;
         nonces[o.nonce]=true;
         orders[o.id]=o;
@@ -175,10 +172,15 @@ ${c.cctp?`        address directory=IRouteAuthority(initialOwner).directory();
             require(reservedNonce[o.circleNonce]==0);
             reservedNonce[o.circleNonce]=o.id;
         }
-        registry.reserve(o.id);`:`
+        historical=registry.reserve(o.id);`:`
         require(o.routeVersion==0 && o.finality==0 && o.circleNonce==0 && o.maxFee==0 && o.burnAmount==0);
-        _source(o,true);`}
-        _claim(o.application,o.id);
+        historical=_source(o,true);`}
+        if(o.operator==address(0)){
+            if(historical || o.sourceSender!=o.beneficiary){
+                require(reviews[d]!=0);
+                delete reviews[d];
+            }
+        }else _claim(o.application,o.id);
         _register(o);
         emit Bound(o.id,op,d,signer);
     }

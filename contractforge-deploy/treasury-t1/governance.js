@@ -90,6 +90,10 @@ ${c.routes.map(t=>'        _route('+(c.unlimited?t.slice(0,4):t).join(', ')+', t
     // migration, and every privileged change to either roster.
     address[] private members;
     address public pairedVault;
+    // The roster commitment remains stable during a selector approval.
+    function governanceProfile() external view returns(bytes32) {
+        return keccak256(abi.encode(block.chainid,members,guardian,threshold,DELAY,TTL));
+    }
     ${c.arc?'':'event Paired(address indexed vault);'}
     function _separate(address who) private view {
         address b=pairedVault;

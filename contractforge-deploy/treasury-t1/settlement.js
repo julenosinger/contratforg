@@ -36,7 +36,7 @@ export function settlement(c) {
         Intent storage i=_intent(id);
         Reconciliation storage r=_resolution(id);
         require(_statusOf(id)==State.Fulfilled && r.status==Resolution.Funded && r.received==i.gross);
-        require(_balance(i.asset,address(this))>=_capital[i.asset]);
+        require(_held(i.asset)>=_capital[i.asset]);
         r.status=Resolution.Finalized;
         _state[id]=State.Settled;
         escrowed[i.asset]-=i.gross;
@@ -102,10 +102,10 @@ ${c.cctp?`
         address asset=_intent(id).asset;
         (uint256 n,bytes32 nonce,bytes32 hook)=evidence.verify(id,m);
         pendingHook=hook;
-        uint256 held=_balance(asset,address(this));
+        uint256 held=_held(asset);
         require(ITransmitter(TRANSMITTER).receiveMessage(m,attestation));
         require(ITransmitter(TRANSMITTER).usedNonces(nonce)==1);
-        require(pendingHook==0 && dependencies==_dependencies() && _balance(asset,address(this))==held+n);
+        require(pendingHook==0 && dependencies==_dependencies() && _held(asset)==held+n);
         _capital[asset]+=n;
         bytes32 proof=keccak256(m);
         _classify(id,asset,n,proof);

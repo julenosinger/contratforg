@@ -29,9 +29,9 @@ export function controls(c){
     modifier stable(){_stable();_;}
     function _receipt() private {controlReceipt=keccak256(abi.encode(controlReceipt,msg.sender,keccak256(msg.data)));}
     function paused() external view returns(bool){return stops!=0;}
-    function _stop(uint256 next) private {
+    function _stop(uint256 next,bool restrictive) private {
         emit Breaker(stops,next,msg.sender);
-        if((next & ~stops)!=0){
+        if(restrictive){
             ++permissionEpoch;++policyVersion;
             if(pendingOwner!=address(0))_clearPending();
         }
@@ -41,23 +41,25 @@ export function controls(c){
     }
     function pause() external stable {
         require(_hasRole(Role.Guardian,msg.sender)||msg.sender==owner);
+        bool fresh=!broadPause;
         broadPause=true;
         emit Incident(9,true,keccak256("exposure freeze"),msg.sender);
-        _stop(stops|63);
+        _stop(stops|63,fresh);
     }
     function unpause() external {
         _checkOwner();
         broadPause=false;
         emit Incident(9,false,keccak256("resume exposure"),msg.sender);
-        _stop(incident);
+        _stop(incident,false);
     }
     function setStop(uint8 domain,bool stop) external {respond(domain,stop,keccak256("manual control"));}
     function respond(uint8 domain,bool stop,bytes32 reason) public stable {
         require(reason!=0 && domain<9 && (msg.sender==owner || (stop && _hasRole(Role.Guardian,msg.sender))));
         uint256 bit=1<<domain;
+        bool fresh=stop && incident&bit==0;
         incident=stop?incident|bit:incident & ~bit;
         emit Incident(domain,stop,reason,msg.sender);
-        _stop(incident | (broadPause?63:0));
+        _stop(incident | (broadPause?63:0),fresh);
     }
     function consumeChange(address principal,bytes32 hash,bool rotation) external stable {
         _onlyEvidence();require( principal==owner);
@@ -94,10 +96,9 @@ export function controls(c){
         _delay();
         Policy storage p=_policy(a);
         require(a.code.length>0 && a!=address(this) && ${c.unlimited?'!p.enrolled':'p.single==0 && ceiling>0'} && a.codehash==fingerprint && decimals<=36);
-        require(IMetadata(a).decimals()==decimals);
         tokenHash[a]=fingerprint;
-        _balance(a,address(this));
         p.decimals=decimals;
+        _held(a);
         p.deposit=true;
         p.withdraw=true;
         ${c.unlimited?'p.enrolled=true;':'p.single=ceiling;'}

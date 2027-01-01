@@ -1112,7 +1112,7 @@ contract Flow is Signing {
 }
 
 contract FundedTest is Signing {
-    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V4.5 Fixed");}
+    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V4.6 Fixed");}
     Vm constant vm=Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
     function actor(uint256 i) internal pure returns(address){if(i==5)return vm.addr(0xa11ce);return address(uint160(uint256(keccak256(abi.encodePacked("local test ",vm.toString(i))))));}
     function testExactPullAndZeroFee() public {
@@ -1159,7 +1159,7 @@ contract NativeTest is Signing {
     Vm constant vm=Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
     NativeVault vault;
     bool reject;
-    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V4.5 Fixed");}
+    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V4.6 Fixed");}
     receive() external payable {
         require(!reject);
         (bool ok,)=address(vault).call(abi.encodeCall(NativeVault.withdraw,(address(0),1)));

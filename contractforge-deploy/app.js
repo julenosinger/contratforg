@@ -4024,12 +4024,12 @@ async function finishDeploy(compiled, op){
     compiled.confirmedFields=JSON.stringify(ctorSummary());
     if(ctorValues.length){
       const authority=new ethers.Contract(ctorValues[0],['function treasuryAuthority() view returns(bytes32)'],signer.provider);
-      const expected='ContractForge Governance V4.5 '+(pendingSource.capacity==='unlimited'?'Unlimited':'Fixed');
+      const expected='ContractForge Governance V4.6 '+(pendingSource.capacity==='unlimited'?'Unlimited':'Fixed');
       if(await authority.treasuryAuthority()!==ethers.utils.id(expected))throw Error('Incompatible Treasury governance');
     }
     const check=await window.cfTreasury.preflight(compiled,activeNetwork,ctorValues,signer);
     assertOpUnchanged(op);
-    pendingSource.facts=pendingSource.facts.slice(0,3).concat([['Chain fingerprint',check.fingerprint],['Estimated creation gas',check.gas+' / '+check.blockBudget],['Init code hash',ethers.utils.keccak256(ethers.utils.hexConcat([compiled.bytecode,compiled.confirmedArgs]))]]);
+    pendingSource.facts=pendingSource.facts.slice(0,3).concat([['Chain fingerprint',check.fingerprint],['Dependency fingerprint',check.dependencies],['Estimated creation gas',check.gas+' / '+check.blockBudget],['Init code hash',ethers.utils.keccak256(ethers.utils.hexConcat([compiled.bytecode,compiled.confirmedArgs]))]]);
   }
   if(!(await mainnetDeployConfirm({ args: typeof ctorSummary === 'function' ? ctorSummary() : [], maturity: matDialogInfo(pendingSource.template), facts: compilerFacts(compiled).concat(pendingSource.facts || []), acks: pendingSource.acks || [] }))){ logConsole('warn','Mainnet deployment cancelled.'); return; }
   assertOpUnchanged(op);   // the confirmation dialog is the last chance before signing
@@ -4098,7 +4098,9 @@ async function compileSource(name, code, explicitTarget){
   const bytecodeKeccak256 = (typeof ethers !== 'undefined' && ethers.utils && ethers.utils.keccak256) ? ethers.utils.keccak256(bytecode) : '';
 
   logConsole('ok','Compiled successfully: '+target+' ('+abi.length+' ABI items).');
-  return { name, target, abi, evidenceAbi:contracts.TreasuryEvidence?.abi, registryAbi:contracts.TreasuryRouteRegistry?.abi, bytecode, runtimeBytes:(artifact.evm.deployedBytecode?.object||'').length/2, sourceHash: matHash(code), compilerVersion: SOLC_VERSION, compilerSha256: SOLC_SHA256, bytecodeKeccak256, warnings: (output.errors || []).filter(e=>e.severity==='warning') };
+  return { name, target, abi, evidenceAbi:contracts.TreasuryEvidence?.abi, registryAbi:contracts.TreasuryRouteRegistry?.abi, bytecode, runtimeHash:bytecodeKeccak256 && artifact.evm.deployedBytecode?.object ? ethers.utils.keccak256('0x'+artifact.evm.deployedBytecode.object) : undefined,
+    directoryHash:bytecodeKeccak256 && contracts.TreasuryRouteRegistry?.evm?.deployedBytecode?.object ?ethers.utils.keccak256('0x'+contracts.TreasuryRouteRegistry.evm.deployedBytecode.object):undefined,
+    runtimeBytes:(artifact.evm.deployedBytecode?.object||'').length/2, sourceHash: matHash(code), compilerVersion: SOLC_VERSION, compilerSha256: SOLC_SHA256, bytecodeKeccak256, warnings: (output.errors || []).filter(e=>e.severity==='warning') };
 }
 
 async function compilePending(explicitTarget){

@@ -1,10 +1,11 @@
+import {deploymentDependencies} from './assurance.js';
 import {preflight,checkBuild,buildSettings} from './preflight.js';
 import {decide} from './dialog.js';
 // Bind previews and the final signing boundary to the same in-memory build.
 const get=id=>document.getElementById(id);
 const historyKey='cf:treasury:history:2';
 const hash=x=>ethers.utils.id(typeof x==='string'?x:JSON.stringify(x));
-const isTreasury=s=>s?.template==='treasury'||s?.template?.startsWith('treasury-')||/ContractForge T[1234](?:\.[12345])? \| maturity: experimental/.test(s?.code||'');
+const isTreasury=s=>s?.template==='treasury'||s?.template?.startsWith('treasury-')||/ContractForge T[1234](?:\.[123456])? \| maturity: experimental/.test(s?.code||'');
 const advanced=s=>isTreasury(s)&&s.template!=='treasury';
 let selected, last, archive=[];
 try{const rows=JSON.parse(localStorage.getItem(historyKey)||'[]');if(Array.isArray(rows))archive=rows;}catch{}
@@ -68,14 +69,17 @@ export function archivePanel(p){
 }
 export function recordBuild(s,result,display){
   if(pendingSource!==s||s.chain!==NETWORKS[activeNetwork].chainIdDec||result.target!==s.name)throw Error('Treasury selection changed');
-  const b={chain:s.chain,template:s.template,target:s.name,source:hash(s.code),abi:hash(result.abi),registryAbi:result.registryAbi?hash(result.registryAbi):undefined,evidenceAbi:result.evidenceAbi?hash(result.evidenceAbi):undefined,bytecode:ethers.utils.keccak256(result.bytecode),
+  const parent=s.labGovernance?.verifiedBuild;
+  const plan={chain:s.chain,parent,operations:s.operations,tokens:s.labTokens,endpoints:s.labEndpoints};
+  const b={chain:s.chain,runtimeHash:result.runtimeHash,directoryHash:result.directoryHash,dependencyPlan:hash(plan),template:s.template,target:s.name,source:hash(s.code),abi:hash(result.abi),registryAbi:result.registryAbi?hash(result.registryAbi):undefined,evidenceAbi:result.evidenceAbi?hash(result.evidenceAbi):undefined,bytecode:ethers.utils.keccak256(result.bytecode),
     compiler:result.compilerVersion,compilerSHA256:result.compilerSha256,...buildSettings,initBytes:(result.bytecode.length-2)/2,runtimeBytes:result.runtimeBytes};
   const initSize=b.initBytes+new ethers.utils.Interface(result.abi).deploy.inputs.length*32;
   if(initSize>49152||b.runtimeBytes>24576)throw Error('EVM size limit exceeded · '+initSize+'/49152 creation bytes with arguments · '+b.runtimeBytes+'/24576 runtime bytes. Review the number of assets, unique fee tables and initial roles.');
   if(!b.runtimeBytes||!b.initBytes||!b.compilerSHA256)throw Error('Incomplete compiler result.');
   checkBuild(b,initSize-b.initBytes);
   const artifact=hash(b);
-  selected={s,b,artifact,display,version:get('solcVersion').value,code:result.bytecode,abi:result.abi};
+  if(s.roles)s.verifiedBuild={roles:s.roles,hash:b.runtimeHash,directory:b.directoryHash};
+  selected={s,b,plan,artifact,display,version:get('solcVersion').value,code:result.bytecode,abi:result.abi};
   s.facts=[['Source hash',b.source],['Bytecode hash',b.bytecode],['Artifact hash',artifact]];
   window.__lastCompiledABI=result.abi;window.__lastCompiledBytecode=result.bytecode;
   display.textContent='Compiled · Solidity '+b.compiler+' · '+b.runtimeBytes+' runtime bytes · '+(24576-b.runtimeBytes)+' bytes free · '+initSize+' creation bytes including arguments · '+(49152-initSize)+' bytes free · '+(200*b.runtimeBytes)+' gas for principal code deposit only (excludes constructor, transaction and child)\nArtifact '+artifact+'\nSource '+b.source+'\nBytecode '+b.bytecode;
@@ -120,12 +124,16 @@ export function verify(compiled,key,values){
 window.cfTreasury={onSelection,reason,publish,verify,bind:()=>advanced(pendingSource)?selected:null,
   async preflight(compiled,key,values,signer){
     verify(compiled,key,values);
-    const b=selected.b;
+    const {b,plan}=selected;
     if(compiled.runtimeBytes!==b.runtimeBytes||compiled.compilerVersion!==b.compiler||hash(b)!==selected.artifact)
       throw Error('Treasury compiler output changed.');
     const data=ethers.utils.hexConcat([compiled.bytecode,compiled.confirmedArgs]);
+    if(hash(plan)!==b.dependencyPlan)throw Error('Treasury dependency plan changed.');
+    const dependencies=await deploymentDependencies(plan,values[0]||selected.s.initialOwner,signer.provider);
+    if(compiled.dependencyPin && compiled.dependencyPin!==dependencies)throw Error('Dependency changed during confirmation.');
+    compiled.dependencyPin=dependencies;
     const result=await preflight(b,NETWORKS[key],signer.provider,await signer.getAddress(),data);
     verify(compiled,key,values);
-    return result;
+    return {...result,dependencies};
   },
   archivePanel,guarded:isTreasury};

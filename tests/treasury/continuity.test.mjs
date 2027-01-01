@@ -35,7 +35,7 @@ j.cancel();j.stage(b,manifest);j.finalize(root,a,id('finalized'));
 assert.throws(()=>j.activate(a));j.activate(manifest);
 assert.throws(()=>j.acquire(root,b));assert.throws(()=>j.acquire(id('2'),a));j.acquire(id('2'),b);
 assert.throws(()=>j.finalize(id('2'),b,id('finalized')));
-const migration={chain:1,vault:addr(3),owner:addr(4),next:addr(5),epoch:5,codeHash:a};
+const migration={chain:1,vault:addr(3),owner:addr(4),next:addr(5),epoch:5,codeHash:a,profile:b};
 assert.notEqual(handover(migration),handover({...migration,epoch:6}));
 db.close();
 console.log('PASS drain, cancellation, manifest, next epoch, retired issuer and cross-version replay');

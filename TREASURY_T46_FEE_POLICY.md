@@ -1,0 +1,11 @@
+# T4.6 · Fee policy and duplicate collection
+
+The chain and Vault scope a policy. For Turbo orders, derive the lane as keccak256 of ABI-encoded bytes32 id of Turbo Bridge, uint256 source chain, uint32 domain, uint32 revision and emitter address. The builder calculates the key locally. Use setAppFee with the asset, lane and app through the existing delayed policy. A route override wins over the application Turbo override and the module default. Explicit zero uses the stored rate plus one. The operating maximum and immutable fee ceiling still apply. Use floor(gross × bps / 10,000) in base units. Solidity splits quotient and remainder to avoid overflowing the initial product. Existing orders retain the signed amount and version.
+
+E.bill rejects a second service bill for the same operation across apps, modules or assets. Authorization also checks the origin event hash against invoices. Never reuse the ID for two legitimate legs. The EVM transfer key hashes chain, source transaction and log index. For a service, integration44.economicId uses an issuer, source, original event, index and a deliberate leg number. These namespaces differ. The consumer must map aliases to the same business event before reserving. Do not derive a second leg from a retry, destination change or application switch.
+
+Run assurance.test.mjs. A local journal checks the monitoring decision, reserves the writer, excludes backend billing, creates a bill in a compiled E and collects 20,001 base units from 1,000,050 in a local native Vault. A cross-app/module retry reverts. Duplicate collection fails gas estimation, with receipt and custody checked. continuity.test covers refunds, wrong writer, partial receipt, proof replay, withdrawal and uncertain cutover. RouteFeeAndAliasCollision and FuzzServiceLeg cover on-chain collisions.
+
+**External requirement.** Use one durable transactional writer for every collector, including Turbo and backend retries. Freeze on ambiguous receipts. The reference SQLite journal and synthetic monitoring inputs are local integration evidence only. No global on-chain lock spans unrelated Vaults or a backend that ignores this contract. A dishonest issuer inventing fresh roots or legs requires independent reconciliation.
+
+[Evidence and tool versions](tests/treasury/t46-results.json) · [Release gates](TREASURY_T46_MAINNET_READINESS.md)

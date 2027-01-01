@@ -1,0 +1,15 @@
+# T4.6 · Financial recovery
+
+T4.5 looked up the current source revision. Replacing it or suspending ingress could prevent a valid unregistered funded transfer from reaching escrow. Scoped source creation now records a reverse commitment lookup. A historical recovery must match the recorded chain, asset, app, token and emitter under that key. A previously unscoped emitter can be considered for recovery after scoping, subject to review. New payment authorizations still require the active policy and capacity.
+
+1. Establish the original finalized event, payer and actual beneficial owner independently. Check prior intent, consumption, signatures, delivery journal, balance and issuer restrictions. Do not assign an unidentified deposit to an operator.
+2. For a missing order use recoverOrder with zero operator and fee, net equal to gross, fresh epoch and deadline. Preserve the economic event. For a retired source commitment or a different beneficiary, schedule and execute E.review for the exact post-review digest with a nonzero report. Compute the epoch after the policy change. Other intervening epoch changes require fresh approval. Obtain Admin plus verifier quorum. The review is consumed atomically. This instruction can create only a Failed claim record.
+3. For an existing cancelled or expired order preserve its original binding. Confirm actual inbound funds through receiveCctp or the authorized funded path. No settlement is inferred from a retry, HTTP success, proof hash or donation. Relay claimCancelled in permitted installments to the recorded creditor. Both withdrawal and recovery must be open.
+4. For an already paid order use the original reimbursement. A partial arrival leaves the remaining debt. The explicit restore path requires approval, provenance and actual funding. A late duplicate mint cannot earn another fee. Quarantine excess. For interrupted settlement finalize only after coverage is complete.
+5. On RPC loss, fail closed on new work. Reconstruct canonical logs and on-chain usage before retry. An isolated lane blocks minting until reviewed. Suspension and retirement alone do not rewrite revision history. Never substitute an unapproved transmitter.
+
+Reproduction in T42.t.sol covers HistoricSourceReviewAndFundedEscrow, ThirdPartyOrphanNeedsIndependentReview, RecoveryOnlyAfterRetirement, RecoveryIsolationAndCorrection, IncidentCancelsPendingSuccessor and ResidualBudgetsNeverReopen. T1.t.sol covers expired, partial and late Circle outcomes. Both solc suites passed.
+
+**Residual high availability risk.** An unregistered funded event can still fail admission if a conflicting Circle lane was created for the same known network and asset, or evidence was never recorded. Preserve the provider record, stop the cutover and resolve this before enabling that lane. Missing independent attestations, an issuer block, an externally consumed nonce, a permanently isolated dependency or a rejecting beneficiary can prevent delivery. There is no discretionary redirection or debt write-off.
+
+[Evidence and tool versions](tests/treasury/t46-results.json) · [Release gates](TREASURY_T46_MAINNET_READINESS.md)

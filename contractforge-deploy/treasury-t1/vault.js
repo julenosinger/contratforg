@@ -268,22 +268,28 @@ ${c.unlimited?`            // Five packed bytes including enrollment, followed b
     function _rawBalance(address a,address who) private view returns(uint256){
         return IERC20(a).balanceOf(who);
     }
+    function _checkToken(address a) private view {
+        if(a!=address(0))require(a.codehash==tokenHash[a] && IMetadata(a).decimals()==_policy(a).decimals);
+    }
+    function _held(address a) private view returns(uint256){
+        return _balance(a,address(this));
+    }
     function _balance(address a,address who) private view returns(uint256) {
-        if(a!=address(0))require(a.codehash==tokenHash[a]);
+        _checkToken(a);
         return ${native?"a==address(0)?who.balance:":""}_rawBalance(a,who);
     }
     function getVaultBalance(address a) public view stable returns(uint256){
         require(${c.unlimited?'_policy(a).enrolled':'_policy(a).single>0'});
-        return _balance(a,address(this));
+        return _held(a);
     }
     function _coverage(address a,uint256 floor) private view returns(bool,uint256){
         Book storage b=_book(a);
         uint256 held=_capital[a];
 ${c.unlimited?`        uint256 committed=b.locked+b.retained+b.revenue+escrowed[a]+surplus[a];
-        if(_balance(a,address(this))<held || held<committed || held-committed<floor)return(false,0);
+        if(_held(a)<held || held<committed || held-committed<floor)return(false,0);
         return(true,held-committed-floor);
 `:`        uint256 committed=b.locked+b.retained+b.revenue+floor+escrowed[a]+surplus[a];
-        if(_balance(a,address(this))<held || held<committed)return(false,0);
+        if(_held(a)<held || held<committed)return(false,0);
         return(true,held-committed);
 `}    }
     function _free(address a,uint256 floor) private view returns(uint256 free){
@@ -300,30 +306,30 @@ ${c.unlimited?`        uint256 committed=b.locked+b.retained+b.revenue+escrowed[
         _capital[a]+=n;
         ${native?`if(a==address(0)){require(msg.value==n);return;}
         require(msg.value==0);`:''}
-        uint256 beforeBalance=_balance(a,address(this));
+        uint256 beforeBalance=_held(a);
         uint256 beforeUser=_balance(a,msg.sender);
         IERC20(a).safeTransferFrom(msg.sender,address(this),n);
-        require(_balance(a,address(this))==beforeBalance+n && _balance(a,msg.sender)+n==beforeUser);
+        require(_held(a)==beforeBalance+n && _balance(a,msg.sender)+n==beforeUser);
     }
     function _push(address a,address to,uint256 n) private {
         Policy storage p=_policy(a);
         require(to!=address(this) && to!=address(0) && n>0${c.unlimited?'':' && n<=p.single'});
         _consume(dailyOut[a],n,p.limits[9]);
-        uint256 beforeBalance=_balance(a,address(this));
+        uint256 beforeBalance=_held(a);
         require(beforeBalance>=_capital[a]);
         _capital[a]-=n;
         ${native?`if(a==address(0)){
             (bool ok,)=to.call{value:n}("");
             require(ok);
         }else`:''}{
-            _tokenOut(a,to,n);
+            _tokenOut(a,to,n,beforeBalance);
         }
-        require(_balance(a,address(this))+n==beforeBalance);
+        ${native?'if(a==address(0))require(address(this).balance+n==beforeBalance);else ':''}_checkToken(a);
     }
-    function _tokenOut(address a,address to,uint256 n) private {
+    function _tokenOut(address a,address to,uint256 n,uint256 beforeFrom) private {
         IERC20 t=IERC20(a);
         uint256 beforeTo=_rawBalance(a,to);
-        uint256 beforeFrom=_rawBalance(a,address(this));
+
         t.safeTransfer(to,n);
         require(_rawBalance(a,to)==beforeTo+n && _rawBalance(a,address(this))+n==beforeFrom);
     }
@@ -334,7 +340,7 @@ ${c.unlimited?`        uint256 committed=b.locked+b.retained+b.revenue+escrowed[
             require(n!=0 && msg.value==n*1e12);
             _capital[a]+=n;
         }else {require(msg.value==0);_pull(a,n);}`:native?'_pull(a,n);':'require(msg.value==0);_pull(a,n);'}
-        _book(a).deposits+=n;
+        _books[a].deposits+=n;
         emit Deposited(a,msg.sender,n);
     }
     function deposit(address a,uint256 n) external ${native?"payable ":""}{_deposit(a,n);}
@@ -343,13 +349,13 @@ ${c.unlimited?`        uint256 committed=b.locked+b.retained+b.revenue+escrowed[
         _delay();
         require((_policy(a).deposit || _closed(a)) && n>0 && n<=_policy(a).limits[7]);
         if(excess)surplus[a]-=n;else _capital[a]+=n;
-        require(_balance(a,address(this))>=_capital[a]);
+        require(_held(a)>=_capital[a]);
         emit Reconciled(a,n,excess);
     }
     function recoverToken(address a,uint256 n) external governance open(272) nonReentrant {
         _delay();
         require(a.code.length>0 && ${c.unlimited?'!_policy(a).enrolled':'_policy(a).single==0'} && n>0${c.arc?' && a!=0x3600000000000000000000000000000000000000':''});
-        _tokenOut(a,owner,n);
+        _tokenOut(a,owner,n,_rawBalance(a,address(this)));
         emit Withdrawn(a,owner,n);
     }
     function fundCapital(address a,uint256 n) external payable {require(msg.sender==owner);_deposit(a,n);}
@@ -390,7 +396,7 @@ ${legacy.map(a=>['deposit','withdraw'].map(k=>'    function '+k+(a.symbol==='cir
         _onlyEvidence();require( _statusOf(id)==State.None);
         Policy storage p=_policy(asset);
         Intent storage i=_intent(id);
-        i.asset=asset;i.beneficiary=to;i.gross=gross;i.fee=fee;
+        intents[id].asset=asset;i.beneficiary=to;i.gross=gross;i.fee=fee;
         i.net=gross-fee;i.deadline=deadline;i.operator=operator;i.epoch=generation;
         require(deadline<=block.timestamp+lifetime);
         if(operator==address(0)){
@@ -464,7 +470,7 @@ ${legacy.map(a=>['deposit','withdraw'].map(k=>'    function '+k+(a.symbol==='cir
         b.retained+=fee;${c.unlimited?`
         // Reserve counter headroom for every pending reimbursement and fee.
         require(b.pending<=type(uint256).max-b.reimbursed && b.retained<=type(uint256).max-b.earned);`:''}
-        _resolution(id).paidAt=block.timestamp;
+        _progress[id].paidAt=block.timestamp;
         _resolution(id).status=Resolution.Due;
         evidence.charge(id);
         _state[id]=State.Fulfilled;

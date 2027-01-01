@@ -17,7 +17,8 @@ async function run(net){
  const chain=net.chainIdDec;
  // Optional read-only fork of one explicit public destination, with synthetic inputs only.
  let block=Number(process.env.FORK_BLOCK||0);
- const endpoint=alternatives[chain]||net.rpc;
+ const secondary=chain===137 && process.env.POLYGON_SECONDARY==='1';
+ const endpoint=secondary?'https://polygon.drpc.org':alternatives[chain]||net.rpc;
  const fresh=process.env.FORK_HEAD==='1';
  if(fresh){
    assert(Number(process.env.CHECK_CHAIN)===chain&&!block);
@@ -31,7 +32,7 @@ async function run(net){
    assert(block>0);
  }
  if(block)assert(Number(process.env.CHECK_CHAIN)===chain&&Number.isSafeInteger(block)&&block>0);
- const backend=block?['--fork-url',alternatives[chain]||net.rpc,'--fork-block-number',String(block)]:['--chain-id',String(chain)];
+ const backend=block?['--fork-url',endpoint,'--fork-block-number',String(block)]:['--chain-id',String(chain)];
  const proc=spawn('anvil',['--host','127.0.0.1','--port','0',...backend],{stdio:['ignore','pipe','inherit']});
  try{
   let log='';
@@ -48,6 +49,15 @@ async function run(net){
   assert.equal(Number(await rpc('eth_chainId')),chain);
   if(block)assert.equal(Number(await rpc('eth_blockNumber')),block);
   if(block&&!fresh&&alternatives[chain])assert.equal((await rpc('eth_getBlockByNumber','0x0',false)).hash,genesis[chain]);
+  // This opt-in budget models a large block only on the local fork.
+  // It does not show that any particular wallet or public RPC can use it.
+  const large=process.env.MODEL_LARGE_BLOCK==='1';
+  if(large){
+    assert(block && [998,999].includes(chain));
+    await rpc('evm_setBlockGasLimit',ethers.utils.hexValue(30000000));
+    await rpc('evm_mine');
+    assert.equal(Number((await rpc('eth_getBlockByNumber','latest',false)).gasLimit),30000000);
+  }
   const [from]=await rpc('eth_accounts');
   const b=config(chain);
   if(arc[chain]){
@@ -77,7 +87,7 @@ async function run(net){
       }
       const bytecode=result['<stdin>:'+c.name].bin;
       const data='0x'+bytecode+(owner?owner.slice(2).padStart(64,'0'):'');
-      const tx=await rpc('eth_sendTransaction',{from,data,gas:ethers.utils.hexValue(block&&[998,999].includes(chain)?3000000:30000000)});
+      const tx=await rpc('eth_sendTransaction',{from,data,gas:ethers.utils.hexValue(block&&!large&&[998,999].includes(chain)?3000000:30000000)});
       let receipt;
       for(let n=0;n<100&&!receipt;n++){
         receipt=await rpc('eth_getTransactionReceipt',tx);
@@ -87,7 +97,7 @@ async function run(net){
       const deployed=await rpc('eth_getCode',receipt.contractAddress,'latest');
       assert.equal(deployed.length/2-1,sizes[c.name].runtime);
       owner=receipt.contractAddress;
-      console.log(JSON.stringify({chain,forkBlock:block||undefined,capacity,kind:c.kind,sizes,gas:Number(receipt.gasUsed),source:ethers.utils.id(code)}));
+      console.log(JSON.stringify({chain,modeledGasLimit:large?30000000:undefined,forkBlock:block||undefined,capacity,kind:c.kind,sizes,gas:Number(receipt.gasUsed),source:ethers.utils.id(code)}));
     }
   }
  }finally{proc.kill();}

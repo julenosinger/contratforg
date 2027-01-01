@@ -4,6 +4,22 @@ import {Token, BTC, Messenger, MockService, Shared, Signing, Vm, SVC} from "./T1
 import {WideTreasury as A,TreasuryRouteRegistry as R} from "./WideA.sol";
 import {WideVault as B,TreasuryEvidence as E,Order} from "./WideB.sol";
 
+// Different executable behavior. A successor guardian can permanently
+// revoke one ingress permission until a new multisig vote.
+contract Successor is A {
+    function stopSource(address source) external {
+        require(msg.sender==guardian && depositSource[source]);
+        depositSource[source]=false;
+        ++epoch;
+    }
+}
+
+contract VariableDecimals {
+    uint8 public decimals=6;
+    function change() external { decimals=18; }
+    function balanceOf(address) external pure returns(uint256){return 0;}
+}
+
 contract CapacityTests is Signing {
     Vm constant vm=Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
     address constant USD=0x3600000000000000000000000000000000000000;
@@ -430,7 +446,15 @@ contract CapacityTests is Signing {
         vm.prank(address(g));e.setAppFee(USD,service,app,0,true);
         require(e.receipt(bill).due==17 && e.quoteFee(USD,service,app,10001)==0);
     }
-    function testHandoverPinsDifferentRuntimeAndPreservesEscrow() public {
+    function testHandoverPinsDifferentRuntimeAndPreservesEscrow() public {_migrate(false);}
+    function testDifferentPolicyHandoverAndDepositRevocation() public {
+        _migrate(true);
+        run(A.Action.DepositSource,actor(31),address(0),1,"");
+        vm.expectRevert();Successor(payable(address(g))).stopSource(actor(31));
+        vm.prank(actor(4));Successor(payable(address(g))).stopSource(actor(31));
+        require(!g.depositSource(actor(31)));
+    }
+    function _migrate(bool changed) private {
         R r=g.directory();
         admin(address(r),abi.encodeCall(R.bindVault,(address(v))));
         Order memory o=orphan();
@@ -438,16 +462,21 @@ contract CapacityTests is Signing {
         vm.prank(actor(5));e.bindMessage(ID,ID);
         receiveUSD(100);
         vm.prank(actor(6));v.pause();
-        A successor=new A();
+        A successor=changed?A(new Successor()):new A();
         address next=address(successor);
         bytes memory code=next.code;
         code[code.length-16]^=bytes1(uint8(1)); // Distinct build metadata, identical behavior.
-        vm.etch(next,code);
+        if(!changed)vm.etch(next,code);
         require(next.codehash!=address(g).codehash);
         vm.expectRevert();vm.prank(address(g));v.transferOwnership(next);
-        bytes32 key=keccak256(abi.encode("handover",block.chainid,address(v),address(g),next,next.codehash,v.permissionEpoch()+1));
+        bytes32 key=keccak256(abi.encode("handover",block.chainid,address(v),address(g),next,next.codehash,v.permissionEpoch()+1,successor.governanceProfile()));
         delay(abi.encodeCall(E.review,(key,ID)));
         admin(address(e),abi.encodeCall(E.review,(key,ID)));
+        vm.expectRevert();vm.prank(address(g));v.transferOwnership(next);
+        bytes32 digest=r.endorsement(next);
+        bytes memory weak=signOne(0xa11ce,digest);
+        vm.expectRevert();r.endorse(next,weak);
+        r.endorse(next,signature(digest));
         admin(address(v),abi.encodeCall(B.transferOwnership,(next)));
         A prior=g;g=successor;
         admin(address(v),abi.encodeCall(B.acceptOwnership,()));
@@ -465,6 +494,73 @@ contract CapacityTests is Signing {
         vm.prank(actor(6));v.pause();
         vm.expectRevert();vm.prank(address(successor));v.acceptOwnership();
         require(v.owner()==address(g)&&r.governor()==address(g));
+    }
+    function testHistoricSourceReviewAndFundedEscrow() public {
+        R r=g.directory();admin(address(r),abi.encodeCall(R.bindVault,(address(v))));
+        admin(address(r),sourceCall(0,100));
+        bytes32 k=keccak256(abi.encode(uint256(123456),EUR,keccak256("app")));
+        (,,,,,bytes32 commitment)=r.sources(k,1);
+        vm.prank(actor(6));r.suspendSource(k,ID);
+        vm.prank(actor(6));v.setStop(0,true);
+        Order memory o=funded(ID,commitment);
+        o.operator=address(0);o.net=100;o.fee=0;
+        bytes memory sig=signature(e.digest(o));
+        vm.expectRevert();e.recoverOrder(o,sig);
+        run(A.Action.Call,address(r),address(0),0,sourceCall(2,100));
+        o.epoch=v.permissionEpoch()+1;o.deadline=block.timestamp+87000;
+        bytes32 d=e.digest(o);
+        delay(abi.encodeCall(E.review,(d,ID)));
+        vm.prank(address(g));e.review(d,ID);
+        o.emitter=actor(32);
+        sig=signature(e.digest(o));vm.expectRevert();e.recoverOrder(o,sig);
+        o.emitter=actor(31);sig=signature(e.digest(o));
+        e.recoverOrder(o,sig);
+        require(e.reviews(d)==0 && r.sourceExposure(k)==0 && v.intentState(ID)==B.State.Failed);
+        vm.expectRevert();e.recoverOrder(o,sig);
+        Token(EUR).mint(actor(9),100);
+        vm.prank(actor(9));v.settleLiquidity(EUR,100,ID);
+        require(v.getAvailableLiquidity(EUR)==0 && v.escrowed(EUR)==100);
+        v.claimCancelled(ID,100);
+        require(Token(EUR).balanceOf(TO)==100 && v.books(EUR).earned==0);
+        vm.expectRevert();v.claimCancelled(ID,1);
+    }
+    function testSelectiveStopInsideGeneralFreezeInvalidatesSchedule() public {
+        vm.prank(actor(6));v.pause();
+        vm.prank(address(g));v.schedule(keccak256(abi.encodeCall(B.updateGlobal,(100,3600))));
+        vm.prank(actor(6));v.setStop(1,true);
+        vm.warp(block.timestamp+86401);
+        vm.prank(address(g));v.unpause();
+        require(v.stops()==2);
+        vm.expectRevert();vm.prank(address(g));v.updateGlobal(100,3600);
+    }
+    function testRouteFeeAndAliasCollision() public {
+        Order memory o=orderFor(ID,10000);
+        bytes32 service=keccak256(abi.encode(keccak256("Turbo Bridge"),o.sourceChain,o.source,o.routeVersion,o.emitter));
+        delay(abi.encodeCall(E.setAppFee,(USD,service,o.application,44,true)));
+        vm.prank(address(g));e.setAppFee(USD,service,o.application,44,true);
+        o=orderFor(ID,10000);rejected(o);
+        o.fee=44;o.net=9956;submitOrder(o);
+        bytes32 root=keccak256(abi.encode(o.sourceChain,o.sourceTx,o.logIndex));
+        vm.expectRevert();vm.prank(actor(5));e.bill(USD,keccak256("Invoices"),ID,root,TO,10000);
+        vm.prank(actor(5));e.bill(USD,keccak256("Invoices"),ID,ID,TO,10000);
+        vm.expectRevert();vm.prank(actor(5));e.bill(EUR,keccak256("Payment Links"),keccak256("other"),ID,TO,10000);
+    }
+    function testFuzzServiceLeg(uint64 index) public {
+        bytes32 leg=keccak256(abi.encode(ID,index));
+        bytes32 next=keccak256(abi.encode(ID,uint256(index)+1));
+        vm.prank(actor(5));e.bill(USD,keccak256("Invoices"),ID,leg,TO,10000);
+        vm.expectRevert();vm.prank(actor(5));e.bill(USD,keccak256("Invoices"),bytes32(uint256(1)),leg,TO,10000);
+        vm.prank(actor(5));e.bill(USD,keccak256("Invoices"),ID,next,TO,10000);
+    }
+    function testSameCodePrecisionDriftIsRejected() public {
+        VariableDecimals d=new VariableDecimals();
+        address asset=address(d);
+        delay(abi.encodeCall(B.addAsset,(asset,6,asset.codehash)));
+        vm.prank(address(g));v.addAsset(asset,6,asset.codehash);
+        require(v.getVaultBalance(asset)==0);
+        d.change();
+        vm.expectRevert();v.getVaultBalance(asset);
+        vm.expectRevert();v.getAvailableLiquidity(asset);
     }
     function testFuzzFeeBound(uint256 gross) public view {
         uint256 quote=e.quoteFee(USD,v.TURBO(),ID,gross);

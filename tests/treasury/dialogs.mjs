@@ -22,6 +22,11 @@ const browser=await chromium.launch({executablePath:process.env.CHROME||undefine
   proxy:preview&&process.env.HTTPS_PROXY?{server:process.env.HTTPS_PROXY}:undefined});
 try{
   const p=await browser.newPage();
+  if(process.env.FIXTURES){
+    assert(!preview);
+    const origin='http://127.0.0.1:'+server.address().port;
+    await p.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
+  }
   const errors=[];
   p.on('dialog',d=>{errors.push('Native confirmation');d.dismiss();});
   p.on('pageerror',e=>errors.push(e.message));
@@ -31,6 +36,16 @@ try{
   await p.goto(url+'vault&preset=elligentt');
   await button('A · Configure Governance').waitFor();
   assert.equal(await input('name').inputValue(),'ElligenttTreasuryVaultV2');
+  const route=p.getByPlaceholder('Source chain, domain, version, emitter');
+  await route.evaluate(el=>{for(let node=el;node;node=node.parentElement)if(node.tagName==='DETAILS')node.open=true;});
+  await route.fill('1,0,2,0x1111111111111111111111111111111111111111');
+  await button('Calculate route module').click();
+  const {routeModule}=await import('../../contractforge-deploy/treasury-t1/assurance.js');
+  await p.getByText(routeModule(1,0,2,'0x1111111111111111111111111111111111111111'),{exact:true}).waitFor();
+  await p.getByPlaceholder('Signed dependency report JSON').fill('{}');
+  await button('Check report signatures').click();
+  await p.getByText(/Unverified. Check the chain/).waitFor();
+  console.log('PASS lane derivation and unsigned report refusal');
   await input('name').fill('LocalVault');
   await button('A · Configure Governance').click();
   await p.reload();await button('B · Configure Vault').click();
@@ -63,6 +78,30 @@ try{
     await p.reload();
     assert.equal(await input('name').inputValue(),'ImportedPolicy');
     console.log('PASS',kind,chain,'invalid, cancel, keyboard, import, reload');
+  }
+  if(process.env.FIXTURES){
+    const {migrate}=await import('../../contractforge-deploy/treasury-t1/migration.js');
+    const {source}=await import('../treasury-config.mjs');
+    for(const [kind,filename] of [['governance','A.sol'],['vault','B.sol']]){
+      const file=path.join(process.env.FIXTURES,filename);
+      const original=fs.readFileSync(file,'utf8');
+      const {draft}=await migrate(original,kind,5042,oz);
+      await p.goto(url+kind+'&preset=elligentt');
+      await p.locator('#treAdvanced input[type=file]').setInputFiles(file);
+      await button('Confirm Import').click();
+      await p.getByText(/Imported T4\.5/).first().waitFor();
+      await p.check('#t1-confirmed');
+      await button('Generate contract').click();
+      await p.waitForFunction(()=>document.querySelector('#treAdvanced [role=status]').textContent.includes('Generated'));
+      const expected=source({...draft,confirmed:true});
+      assert(await p.evaluate(x=>pendingSource.code===x,expected),'Offline reference source mismatch');
+      await button('Compile locally').click();
+      await p.waitForFunction(()=>document.querySelector('#treAdvanced [role=status]').textContent.includes('Compiled'),null,{timeout:90000});
+      const download=p.waitForEvent('download');
+      await button('Export source').click();
+      assert(fs.readFileSync(await (await download).path(),'utf8')===expected);
+      console.log('PASS offline private migration, compilation and export',kind);
+    }
   }
   await p.goto(url+'vault&chain=4663');
   await p.getByText(/Robinhood Chain · 4663/).first().waitFor();

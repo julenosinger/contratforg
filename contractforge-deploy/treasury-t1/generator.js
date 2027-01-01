@@ -105,7 +105,7 @@ export function generate(input,oz){
   check(input.capacity===undefined || ['fixed','unlimited'].includes(input.capacity),'Choose a valid financial capacity mode');
   const c={unlimited:input.capacity==='unlimited',name:input.name,chain:Number(number(input.chain,'Chain ID',Number.MAX_SAFE_INTEGER,1))};
   c.arc=!!arc[c.chain];
-  c.authority='ContractForge Governance V4.5 '+(c.unlimited?'Unlimited':'Fixed');
+  c.authority='ContractForge Governance V4.6 '+(c.unlimited?'Unlimited':'Fixed');
   c.amountType=c.unlimited?'uint256':'uint128';
   check(input.confirmed===true,'Review and confirm all public addresses');
   check(/^[A-Z][A-Za-z0-9_]{0,62}$/.test(c.name)&&!['ICandidate','IGovernanceProfile','IVaultLink','IEvidenceLink','ICircleTokens','IRouteBook','IRouteAuthority','TreasuryRouteRegistry','ISignedOrigin','Brake','IReview','ITokenDecimals','IAuthority','ITreasuryTarget','Order','TreasuryEvidence','ECDSA','Receipt','Domain','Resolution','Reconciliation','IERC20','IERC165','IERC1363','SafeERC20','ReentrancyGuard','IMetadata','ITransmitter','Policy','Intent','Book','State','Role','Action','Proposal'].includes(c.name),'Use a unique Solidity name starting with a capital letter');
@@ -187,8 +187,10 @@ export function generate(input,oz){
     // A blank list denies ingress until a scoped policy is approved.
     body=vault(c);
   }
-  const code='// SPDX-License-Identifier: MIT\n// ContractForge '+'T4.5'+' | maturity: experimental | NOT AUDITED\npragma solidity ^0.8.24;\n\n// OpenZeppelin Contracts 5.4.0 (MIT)\n'+capsule(input)+'\n'+dependencies(oz)+'\n'+body+'\n';
+  const code='// SPDX-License-Identifier: MIT\n// ContractForge '+'T4.6'+' | maturity: experimental | NOT AUDITED\npragma solidity ^0.8.24;\n\n// OpenZeppelin Contracts 5.4.0 (MIT)\n'+capsule(input)+'\n'+dependencies(oz)+'\n'+body+'\n';
   const labTokens=c.tokens?.map(([a,,,d])=>[a,d])||c.assets?.filter(a=>!a.native).map(a=>[a.token,a.values[0]])||[];
   const labEndpoints=c.cctp?[c.messenger,c.transmitter]:[];
-  return {name:c.name,capacity:c.unlimited?'unlimited':'fixed',code,labTokens,labEndpoints,template:'treasury-'+input.kind,problems:[],chain:c.chain};
+  const roles=c.signers?{signers:c.signers,guardian:c.guardian,threshold:String(c.threshold),delay:String(c.delay),ttl:String(c.ttl)}:undefined;
+  const operations=c.roles?[...c.roles.map(x=>x[1]),...c.verifiers]:[];
+  return {roles,operations,initialOwner:!c.linked&&(c.cctp||c.unlimited)&&c.owner||undefined,name:c.name,capacity:c.unlimited?'unlimited':'fixed',code,labTokens,labEndpoints,template:'treasury-'+input.kind,problems:[],chain:c.chain};
 }

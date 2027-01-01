@@ -1,0 +1,10 @@
+# T4.6 · Consumer rollout plan for separate approval
+
+1. Inventory active contracts, historical receipts, event checkpoints, outstanding payees and issuer restrictions. Preserve the old endpoint and database until reconciled. Add a versioned registry of chain, Vault, A/E/R code fingerprints, deployment height, source policy and ABI without redirecting current traffic.
+2. Independently operate the Admin and financial observers. Pin identities, finalized origin event and leg, exact asset, sender, beneficiary, amount, expiry, domain and Circle nonce. Review route pricing with no floating point. Connect a durable journal to every API writer. Require matching monitoring decisions before signing and admission.
+3. Shadow read only. Use adapter.prepare and relayPlan against the pinned deployment. Compare contract and backend digests. Exercise signature rotation, retries, duplicate logs, consumed nonces, fee conflicts, reorgs, worker crashes and stale route changes on isolated infrastructure.
+4. Build a replay-safe orchestrator. Persist prepared, submitted, included and finalized stages separately. Inspect on-chain effects before any retry. Process registration, lock, net payout, nonce assignment, inbound receipt, credit, release and revenue in order. Queue alternate funding and creditor escrow separately from ordinary payment work.
+5. Reconcile all assets at one finalized height per network. Maintain durable outbox and proof uniqueness. Freeze intake, drain pending deliveries and checkpoint liabilities before any cutover. Roll back intake on divergence, keeping the original recovery path accessible. Never replay a payment on the old writer.
+6. Require explicit authorization for each real trial, independent review, beneficiary and recovery testing, incident drills and operating limits before a canary. Expand one asset, route and finality mode at a time. No consumer change is part of this release.
+
+[Evidence and tool versions](tests/treasury/t46-results.json) · [Release gates](TREASURY_T46_MAINNET_READINESS.md)

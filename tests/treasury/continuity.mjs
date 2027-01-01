@@ -1,5 +1,6 @@
 // Reference control plane. Callers must authenticate inputs and pin the finalized
 // block via independent infrastructure before making a release decision. No signer.
+import {verifyObservation} from '../../contractforge-deploy/treasury-t1/assurance.js';
 import {ethers} from 'ethers';
 import {economicId} from './integration44.mjs';
 import {planFee} from './adapter.mjs';
@@ -44,8 +45,22 @@ export async function snapshot(provider,chain,block,dependencies){
     const kind=beacon!==zero?'beacon':implementation!==zero?'implementation':'direct';
     if(kind!==entry.kind)throw Error('Unexpected proxy classification');
     const admin=await lookup('admin');
+    const readings=[];
+    for(const check of entry.checks||[]){
+      const getters={
+        'decimals()':0,'paused()':0,'isBlacklisted(address)':1,'localDomain()':0,'localMinter()':0,
+        'resolveTokenManager(bytes32)':1,'resolveTokenAddress(bytes32)':1,'version()':0,
+        'getMinFeeAmount(uint256)':1,'signatureThreshold()':0,'owner()':0
+      };
+      if(!Object.hasOwn(getters,check.method)||getters[check.method]!==check.args.length)throw Error('Unsupported dependency read');
+      const iface=new u.Interface(['function '+check.method+' view returns(bytes32)']);
+      const data=iface.encodeFunctionData(check.method,check.args);
+      const reply=await provider.call({to:address,data},block);
+      if(!u.isHexString(reply,32)||reply.toLowerCase()!==check.expected.toLowerCase())throw Error('Dependency changed: '+entry.role+' '+check.method);
+      readings.push([data,reply.toLowerCase()]);
+    }
     items.push([entry.role,address,shell,kind,admin,beacon,beacon===zero?null:await code(beacon),
-      implementation,implementation===zero?null:await code(implementation)]);
+      implementation,implementation===zero?null:await code(implementation),readings]);
   }
   if(word((await provider.getBlock(block)).hash)!==anchor)throw Error('Reorg');
   items.sort((a,b)=>a[1].localeCompare(b[1],'en'));
@@ -66,10 +81,53 @@ export async function admission({provider,chain,vault,block,dependencies,evidenc
     return {allowNew:false,reason:error.message,actions:['Treasury.pause','Vault.pause','Vault.respond(7,true,incident)','Isolate affected lanes']};
   }
 }
-export function handover({chain,vault,owner,next,codeHash,epoch}){
+// Enforce two matching finalized reads and authenticated approval in the
+// consumer. The returned incident is an instruction for separate guardians.
+export async function monitor(spec){
+  const {chain,vault,provider,secondary,block,report,approved,dependencies,evidence,audit}=spec;
+  let result;
+  try{
+    if(!secondary||provider===secondary||!dependencies.length||!evidence.address)throw Error('Missing independent observation');
+    const digest=verifyObservation(report,spec,u);
+    const [a,b]=await Promise.all([provider,secondary].map(async rpc=>{
+      if(word((await rpc.getBlock(spec.identity.height))?.hash)!==word(spec.identity.hash) ||
+        !Number.isSafeInteger(spec.identity.height)||spec.identity.height<0||spec.identity.height>=block)
+        throw Error('Network identity mismatch');
+      const head=await rpc.getBlock('finalized');
+      if(!head||!Number.isSafeInteger(head.number)||block>head.number||head.number-block>spec.maxLag||
+         !Number.isSafeInteger(spec.maxLag)||spec.maxLag<0)throw Error('Stale finality');
+      const current=await snapshot(rpc,chain,block,dependencies);
+      const key=checkpoint(chain,vault,current.fingerprint);
+      const ev=evidence.connect(rpc),tag={blockTag:block};
+      if(account(await ev.vault(tag))!==account(vault)||word(await ev.reviews(key,tag))!==word(approved.report))throw Error('Missing governed review');
+      if(word((await rpc.getBlock(block)).hash)!==current.anchor)throw Error('Reorg during review');
+      return current;
+    }));
+    if(report.height!==block||report.anchor!==a.anchor||a.anchor!==b.anchor||a.fingerprint!==b.fingerprint||
+      report.manifest!==a.fingerprint||a.fingerprint!==word(approved.manifest))throw Error('Fingerprint or network divergence');
+    result={allowNew:true,chain,vault,block,manifest:a.fingerprint,digest};
+  }catch(error){
+    const reason=error.message;
+    const category=/finality|Reorg|identity|chain/.test(reason)?'network':
+      /Dependency changed|proxy|implementation|code|divergence/.test(reason)?'dependency':
+      /review|signatures|observation|checkpoint/.test(reason)?'authorization':'unavailable';
+    result={allowNew:false,chain,vault,block,category,alert:reason,lanes:spec.lanes,
+      action:'Stop admissions on affected lanes. Review escrow and issuer restrictions separately.'};
+  }
+  await audit(result);
+  return result;
+}
+// No retry or other writer can turn a failed gate into a bill.
+export async function admitCharge(spec,ledger,event,terms,writer){
+  const decision=await monitor(spec);
+  if(!decision.allowNew||uint(terms.destination)!==BigInt(decision.chain))
+    throw Error('Billing admission suspended');
+  return ledger.reserve(event,terms,writer);
+}
+export function handover({chain,vault,owner,next,codeHash,epoch,profile}){
   if(account(owner)===account(next))throw Error('Identical successor');
-  return hash(['string','uint256','address','address','address','bytes32','uint256'],
-    ['handover',chain,account(vault),owner,next,word(codeHash),uint(epoch)+1n]);
+  return hash(['string','uint256','address','address','address','bytes32','uint256','bytes32'],
+    ['handover',chain,account(vault),owner,next,word(codeHash),uint(epoch)+1n,word(profile)]);
 }
 // Single-writer journal shared across destination pairs, services and deployments.
 // Stable deduplication root independent of routing. Any change to immutable terms

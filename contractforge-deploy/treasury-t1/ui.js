@@ -1,3 +1,4 @@
+import {routeModule,verifyObservation} from './assurance.js';
 import {planSource} from './planning.js';
 import {migrate,seal} from './migration.js';
 import {decide} from './dialog.js';
@@ -133,7 +134,7 @@ function render(){
         const info=kind+' · T'+version+' · '+net.label+' ('+chain+') · '+next.capacity+
           '\nFile validated locally. Identity and financial readiness remain unverified.'+
           '\nThis replaces the local draft and saves addresses in this browser. Review permissions, fees and limits again.';
-        const detail='File (UTF-8) · '+ethers.utils.id(text)+'\nOriginal source · '+original+'\nT4.5 source · '+hash+'\n\n'+(diff||'No configuration differences.');
+        const detail='File (UTF-8) · '+ethers.utils.id(text)+'\nOriginal source · '+original+'\nT4.6 source · '+hash+'\n\n'+(diff||'No configuration differences.');
         if(!await decide(title,info,'Confirm Import',detail)||checkpoint!==revision||current!==c)return;
         if(gov)governanceBuilds.clear();
         Object.assign(c,next);
@@ -150,8 +151,9 @@ function render(){
   }
   const comparison=note(aside,'');
   comparison.setAttribute('aria-live','polite');
-  let confirmBox,exportRow,status;
+  let confirmBox,exportRow,status,signatureStatus;
   function update(edit=true){
+    if(signatureStatus)signatureStatus.textContent="";
     if(edit && gov)governanceBuilds.delete(labKey);
     invalidate();
     build.textContent="Not compiled";
@@ -272,7 +274,7 @@ function render(){
     render();
   };
   if(wide)note(identity,'A compromised quorum can raise budgets up to technical limits. Separate signing keys from operational roles. No permanent commercial amount ceiling. Every payment still needs positive amounts, a governed budget and available capital. Zero reserve means no floor. Zero exposure blocks exposure. Use permissions to disable operations. Fee ceilings remain fixed. Amounts and cumulative totals must fit uint256. Network, token and Circle limits still apply.');
-  note(identity,'Import T4–T4.5 reviews, T4.5 Solidity or a recognized legacy reference source. Use the same chain and contract type. Exports include public addresses. Keep backups private.');
+  note(identity,'Import T4–T4.6 reviews, T4.6 Solidity or a recognized legacy reference source. Use the same chain and contract type. Exports include public addresses. Keep backups private.');
   note(identity,'Deployment mode · '+(gov?'Governed signer changes · fixed chain':c.linked?'Governance address at construction':'Fixed owner and chain'));
   if(arc[chain]&&!gov)note(identity,'Use the verified asset buttons below. Limits are entered in whole tokens or fractions. The Vault never adds native USDC to the ERC-20 balance.');
   const roles=group(2,'Governance & Signers',true);
@@ -402,6 +404,32 @@ function render(){
     }
   }
   const review=group(10,'Review & Generate',true);
+  note(review,'T4.6 · Experimental. Compile A first for linked deployment. Review dependency implementations and administrators independently. A runtime hash alone cannot identify a proxy upgrade.');
+  if(!gov){
+    const panel=add(review,'details');add(panel,'summary','','Route pricing and recovery');
+    note(panel,'Use the signed origin chain ID, domain, route version and emitter. For funded orders use version 0. Apply the resulting module with setAppFee for this asset and application through delayed governance. An explicit zero waives the fee.');
+    const vault=add(panel,'input');vault.placeholder='Expected deployed Vault address';vault.setAttribute('aria-label',vault.placeholder);
+    const proof=add(panel,'textarea');proof.placeholder='Signed dependency report JSON';proof.setAttribute('aria-label',proof.placeholder);
+    const check=signatureStatus=add(panel,'pre','t1-review');
+    button(actions(panel),'Check report signatures',()=>{
+      try{
+        if(proof.value.length>32000)throw Error('Invalid report size');
+        const digest=verifyObservation(JSON.parse(proof.value),{chain,vault:vault.value.trim(),verifiers:c.verifiers.trim().split(/\s+/),quorum:Number(c.quorum),now:Math.floor(Date.now()/1000)});
+        check.textContent='Draft quorum signatures match · '+digest+' · Finality, on-chain review and live dependencies still require verification.';
+      }catch{check.textContent='Unverified. Check the chain, Vault, expiry and verifier quorum.';}
+    });
+    for(const item of [proof,vault])item.oninput=()=>{check.textContent='';};
+    const row=add(panel,'input');row.placeholder='Source chain, domain, version, emitter';row.setAttribute('aria-label',row.placeholder);
+    const response=add(panel,'pre','t1-review');
+    button(actions(panel),'Calculate route module',()=>{
+      try{
+        const parts=row.value.trim().split(/[ ,]+/);
+        if(parts.length!==4 || !parts.slice(0,3).every(s=>/^(0|[1-9][0-9]*)$/.test(s)))throw Error();
+        response.textContent=routeModule(...parts);
+      }catch{response.textContent='Enter three unsigned integers and a valid source address.';}
+    });
+    note(panel,'A superseded funded source requires a delayed review of the exact recovery digest and fresh signatures. Confirm actual funding and escrow before relaying a claim.');
+  }
   confirmBox=field(review,c,'confirmed','I reviewed the network, public addresses, roles and limits.','checkbox');
   status=note(review,'');status.setAttribute('role','status');
   const row=actions(review);exportRow=actions(review);
@@ -415,7 +443,7 @@ function render(){
       const oz=await openzeppelin();
       if(serial!==revision)return;
       const src=generate({...configuration,confirmed:c.confirmed},oz);
-      if(c.linked)src.labGovernance=governanceBuilds.get(labKey);
+      if(!gov && (c.linked||src.initialOwner))src.labGovernance=governanceBuilds.get(labKey);
       pendingSource=src;pendingCtorArgs=[];
       renderCtorArgs();byId('pendingContractLabel').value=src.name+'.sol ('+net.label+')';
       output.hidden=false;showCode(output.id,src.name+'.sol',src.code);
@@ -423,7 +451,7 @@ function render(){
       exportRow.replaceChildren();
       note(exportRow,'Workspace: choose Import current builder. Save any existing edits first.');
       const valid=()=>serial===revision && pendingSource===src;
-      if(!src.code.startsWith('// SPDX-License-Identifier: MIT\n// ContractForge '+'T4.5') ||
+      if(!src.code.startsWith('// SPDX-License-Identifier: MIT\n// ContractForge '+'T4.6') ||
         !src.code.includes('pragma solidity ^0.8.24;') || !src.code.includes('contract '+src.name+' is ReentrancyGuard') ||
         !src.code.trimEnd().endsWith('}'))throw Error('Incomplete Treasury source. Regenerate before export.');
       const digest=ethers.utils.id(src.code);
@@ -446,7 +474,8 @@ function render(){
           button(exportRow,'Export review',()=>{
             if(!valid()||window.cfTreasury.reason(src))return;
             const args=ctorSummary();
-            const report={schemaVersion:'4.5',...manifest,configuration,
+            const report={schemaVersion:'4.6',...manifest,configuration,
+              qualification:{financial:false,reviewed:false,monitored:false},
               constructorFields:args,constructorStatus:args.length?'Pending on-chain governance verification':'No parameters'};
             if(!gov)report.authorization={schema,domain:{name:'ContractForge Treasury',version:'4',chainId:chain,verifyingContract:'Requires deployed Vault address'}};
             if(c.cctp)report.destination={domain:26,transmitter:arc[chain][2],messenger:arc[chain][3],standardFinality:2000};
@@ -482,13 +511,13 @@ function showGuide(){
     '2. Generate A and B separately. B deploys its own TreasuryEvidence.',
     '3. Compile both locally with the same pinned Solidity version.',
     '4. Export complete sources, Registry and both Vault ABIs, bytecode and review manifests.',
-    '5. Compare hashes, constructor arguments, routes, source verifiers and limits.',
+    '5. Compare runtime and source hashes, dependency implementations, token precision, constructor arguments, roles, routes, verifiers and budgets.',
     '6. Rehearse both constructors in Test Lab and on an isolated fork.',
     '7. After separate approval, deploy A once. Recover any pending creation by hash first.',
     '8. Verify finality, A runtime and roles before binding initialGovernance in B.',
     '9. Verify A directory, B owner, evidence(), registry() and paused domains. Approve exact selectors on each target and a separate funding route.',
     '10. On Arc with Circle, approve bindVault(B) on the original directory through A and verify governor(), authorityVault() and matching Evidence. Outside Arc, approve PairVault (action 18) through A before funding. Test quorum, recognized capital, payment, reimbursement, late recovery and withdrawal.',
-    '11. Rehearse cancellation, user escrow claims, late surplus and scoped source suspensions before activation.',
+    '11. Verify guardian and signer separation. Simulate funding, selective pauses, escrow claims, source changes, emergency isolation and recovery. Require separate financial qualification.',
     '12. Reconcile legacy obligations. Vote on each domain before lifting the broad pause. The Balança controls below are unrelated.'
   ])note(card,s);
   const selectors=add(card,'details');add(selectors,'summary','','Vault selector reference');
