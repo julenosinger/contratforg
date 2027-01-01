@@ -11,7 +11,8 @@ versions = {
     '4.2': '5fd0589bad4456dd36338ec22ec730e4e8fed97e',
     '4.3': '6f1fddcccd2b09d2125a38d197f554a0812bd60b',
     '4.4': 'e8f5c0a541d0164b9c322b067ab41e698d1ba234',
-    '4.5': 'b33ca7c0efa6e3ac7b93666f21e5de54bc598d78'
+    '4.5': 'b33ca7c0efa6e3ac7b93666f21e5de54bc598d78',
+    '4.6': 'a69d781bf926ebdec083be3f41040b21a898e0f4'
 }
 modules = {}
 

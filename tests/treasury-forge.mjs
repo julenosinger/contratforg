@@ -19,7 +19,7 @@ try{
   writeFileSync(root+'/NativeGov.sol',source({...gov,name:'NativeGov',chain:1}));
   writeFileSync(root+'/Native.sol',source({...c,name:'NativeVault',chain:1,cctp:false,
     assets:[{...c.assets[0],native:true,decimals:18,symbol:'ETH'}]}));
-  writeFileSync(root+'/foundry.toml','[profile.default]\nsrc="."\ntest="."\noptimizer=true\noptimizer_runs=200\nsolc_version="0.8.24"\n[fuzz]\nruns=512\n[invariant]\nruns=128\ndepth=64\nfail_on_revert=true\n');
+  writeFileSync(root+'/foundry.toml','[profile.default]\nsrc="."\ntest="."\noptimizer=true\noptimizer_runs=200\nsolc_version="0.8.24"\n[fuzz]\nruns=512\n[invariant]\nruns=256\ndepth=64\nfail_on_revert=true\n');
   copyFileSync(new URL('./treasury/T1.t.sol',import.meta.url),root+'/T1.t.sol');
   const result=spawnSync('forge',['test','--root',root,'-vv'],{cwd:root,stdio:'inherit'});
   process.exitCode=result.status??1;

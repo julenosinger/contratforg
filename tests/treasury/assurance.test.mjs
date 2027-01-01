@@ -52,11 +52,21 @@ try{
   {input:source(c),encoding:'utf8',maxBuffer:3000000})).contracts;
  const A=compile(a)['<stdin>:'+a.name],B=compile(b);
  const deploy=async(x,...args)=>await (await new ethers.ContractFactory(x.abi,'0x'+x.bin,rpc.getSigner(0)).deploy(...args)).deployed();
+ const {simulateRuntime}=await import('../../contractforge-deploy/treasury-t1/preflight.js');
+ async function checkCreation(x,...args){
+   const {data}=new ethers.ContractFactory(x.abi,'0x'+x.bin).getDeployTransaction(...args);
+   const gas=await rpc.estimateGas({from:acc[0],data});
+   await simulateRuntime(rpc,acc[0],data,gas,u.keccak256('0x'+x['bin-runtime']),u);
+   await assert.rejects(simulateRuntime(rpc,acc[0],data,gas,anchor,u),/Simulated runtime/);
+ }
+ await checkCreation(A);
  const g=await deploy(A);
  const plan={chain,operations:[acc[1]],tokens:[],endpoints:[],parent:{roles:{signers,guardian:a.guardian,threshold:2,delay:60,ttl:3600},hash:u.keccak256('0x'+A['bin-runtime'])}};
  await deploymentDependencies(plan,g.address,rpc);
  await assert.rejects(deploymentDependencies({...plan,operations:signers},g.address,rpc));
  await assert.rejects(deploymentDependencies({...plan,parent:{...plan.parent,hash:anchor}},g.address,rpc));
+ await checkCreation(B['<stdin>:'+b.name],g.address);
+ console.log('PASS both creation simulations and mismatched runtime rejection');
  const v=await deploy(B['<stdin>:'+b.name],g.address);
  const e=new ethers.Contract(await v.evidence(),B['<stdin>:TreasuryEvidence'].abi,rpc.getSigner(1));
  const wait=async tx=>(await tx).wait();
@@ -92,3 +102,20 @@ try{
  db.close();
  console.log('PASS compiled governance identity, two proposals, service ledger to actual local Vault and duplicate rejection',row.fee,receipt.gasUsed.toString());
 }finally{child.kill()}
+
+const {watch,approval}=await import('./operations47.mjs');
+const obsDB=new DatabaseSync(':memory:');
+const watcher={...spec,version:1,lanes:['test'],approved:{...approved}};
+watcher.approved.report=approval(watcher);
+watcher.evidence={...evidence,reviews:async()=>watcher.approved.report};
+assert((await watch(obsDB,watcher)).allowNew);
+for(const change of [{version:2},{now:1300},{secondary:{...provider,getBlock:async()=>({hash:u.id('different')})}}])
+  assert(!(await watch(obsDB,{...watcher,...change})).allowNew);
+assert((await watch(obsDB,watcher)).allowNew);
+let link=ethers.constants.HashZero;
+for(const row of obsDB.prepare('SELECT * FROM observations ORDER BY seq').all()){
+  assert.equal(JSON.parse(row.entry).previous,link);
+  assert.equal(row.link,link=u.id(row.entry));
+}
+assert.equal(obsDB.prepare('SELECT COUNT(*) n FROM observations WHERE accepted=0').get().n,3);
+console.log('PASS versioned manifest, durable incident chain, stale observation, recovery and finalized divergence');

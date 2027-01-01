@@ -47,7 +47,7 @@ export async function inspect({prepared,receipt,blockHash,chain,message,route,bl
     expired=b.expiry!==0n&&b.expiry<=block;
     received=b.gross-b.charged;
   }else{
-    check(route.type==='CCTPx'&&(h.caller===vault||h.caller===ethers.constants.HashZero)&&
+    check(route.type==='CCTPx'&&h.caller===vault&&
       u.keccak256(h.body)===o.payloadHash.toLowerCase()&&BigInt(o.maxFee)===0n&&
       BigInt(o.burnAmount)===received,'Service payload');
   }

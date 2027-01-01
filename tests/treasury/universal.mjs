@@ -58,6 +58,13 @@ async function run(net){
     await rpc('evm_mine');
     assert.equal(Number((await rpc('eth_getBlockByNumber','latest',false)).gasLimit),30000000);
   }
+  const budget=block&&[998,999].includes(chain)?Number((await rpc('eth_getBlockByNumber','latest',false)).gasLimit):30000000;
+  if(process.env.EXPECT_LARGE_HEADER){
+    assert(!large&&block&&[998,999].includes(chain));
+    const header=await rpc('eth_getBlockByNumber',ethers.utils.hexValue(block),false);
+    assert.equal(header.hash,process.env.EXPECT_LARGE_HEADER);
+    assert.equal(budget,30000000);
+  }
   const [from]=await rpc('eth_accounts');
   const b=config(chain);
   if(arc[chain]){
@@ -87,7 +94,7 @@ async function run(net){
       }
       const bytecode=result['<stdin>:'+c.name].bin;
       const data='0x'+bytecode+(owner?owner.slice(2).padStart(64,'0'):'');
-      const tx=await rpc('eth_sendTransaction',{from,data,gas:ethers.utils.hexValue(block&&!large&&[998,999].includes(chain)?3000000:30000000)});
+      const tx=await rpc('eth_sendTransaction',{from,data,gas:ethers.utils.hexValue(budget)});
       let receipt;
       for(let n=0;n<100&&!receipt;n++){
         receipt=await rpc('eth_getTransactionReceipt',tx);

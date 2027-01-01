@@ -495,6 +495,67 @@ contract CapacityTests is Signing {
         vm.expectRevert();vm.prank(address(successor));v.acceptOwnership();
         require(v.owner()==address(g)&&r.governor()==address(g));
     }
+    // A scoped funded source existed before Circle was enabled for the same pair.
+    function _overlap(uint8 action) internal returns(Order memory o){
+        R r=g.directory();
+        admin(address(r),abi.encodeCall(R.bindVault,(address(v))));
+        admin(address(r),abi.encodeCall(R.configureSource,(1,EUR,keccak256("app"),keccak256("Turbo Bridge"),actor(31),actor(32),100,ID,0)));
+        bytes32 k=keccak256(abi.encode(uint256(1),EUR,keccak256("app")));
+        (,,,,,bytes32 commitment)=r.sources(k,1);
+        lane(0,EUR,0,10e6,0);
+        lane(0,EUR,1,0,1);
+        if(action>1)lane(0,EUR,1,0,action);
+        o=funded(ID,commitment);o.sourceChain=1;
+        o.operator=address(0);o.net=100;o.fee=0;
+    }
+    function _reviewRecovery(Order memory o) internal {
+        o.epoch=v.permissionEpoch()+1;
+        o.deadline=block.timestamp+87000;
+        bytes32 d=e.digest(o);
+        delay(abi.encodeCall(E.review,(d,ID)));
+        vm.prank(address(g));e.review(d,ID);
+    }
+    function testFuzzHistoricalLaneConflict(uint8 state,uint8 amount) public {
+        uint8 action=1+state%4;
+        Order memory o=_overlap(action);
+        bytes memory sig=signature(e.digest(o));
+        vm.expectRevert();e.recoverOrder(o,sig);
+        _reviewRecovery(o);
+        sig=signature(e.digest(o));e.recoverOrder(o,sig);
+        require(v.intentState(ID)==B.State.Failed && v.refundable(ID)==0);
+        vm.expectRevert();vm.prank(actor(8));v.lockLiquidity(EUR,100,ID);
+        vm.expectRevert();v.claimCancelled(ID,1);
+        uint256 first=1+amount%99;
+        Token(EUR).mint(actor(9),100);
+        vm.prank(actor(9));v.settleLiquidity(EUR,first,ID);
+        require(v.escrowed(EUR)==first && v.getAvailableLiquidity(EUR)==0);
+        vm.prank(actor(9));v.settleLiquidity(EUR,100-first,ID);
+        vm.expectRevert();vm.prank(actor(9));v.settleLiquidity(EUR,1,ID);
+        v.claimCancelled(ID,100);
+        require(Token(EUR).balanceOf(TO)==100 && v.books(EUR).earned==0);
+        (,uint32 version,uint8 status,uint256 gross)=g.directory().route(address(e),0,EUR,1);
+        require(version==1 && status==action && gross==0);
+        vm.expectRevert();e.recoverOrder(o,sig);
+    }
+    function testRejectRetroactiveFundedPolicy() public {
+        Order memory o=_overlap(3);
+        R r=g.directory();
+        admin(address(r),abi.encodeCall(R.configureSource,(1,EUR,keccak256("app"),keccak256("Turbo Bridge"),actor(31),actor(32),100,ID,1)));
+        bytes32 k=keccak256(abi.encode(uint256(1),EUR,keccak256("app")));
+        (,,,,,o.payloadHash)=r.sources(k,2);
+        _reviewRecovery(o);
+        bytes memory sig=signature(e.digest(o));
+        vm.expectRevert();e.recoverOrder(o,sig);
+        require(v.refundable(ID)==0 && !e.consumed(keccak256(abi.encode(o.sourceChain,o.sourceTx,o.logIndex))));
+    }
+    function testRejectWeakerQuorumOnMigration() public {
+        R r=g.directory();admin(address(r),abi.encodeCall(R.bindVault,(address(v))));
+        A next=new A();
+        vm.prank(actor(6));v.pause();
+        run(A.Action.Threshold,address(0),address(0),3,"");
+        vm.expectRevert();vm.prank(address(g));v.transferOwnership(address(next));
+        require(v.owner()==address(g) && r.governor()==address(g));
+    }
     function testHistoricSourceReviewAndFundedEscrow() public {
         R r=g.directory();admin(address(r),abi.encodeCall(R.bindVault,(address(v))));
         admin(address(r),sourceCall(0,100));

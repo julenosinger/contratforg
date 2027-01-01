@@ -43,7 +43,7 @@ export function successor(directory){
         bytes32 key=_subject(next);
         bytes32 report=${directory?'IEvidenceLink(IVaultLink(authorityVault).evidence()).reviews(key)':'reviews[key]'};
         require(report!=0);
-        return keccak256(abi.encode("ContractForge handover 4.6",address(this),key,report));
+        return keccak256(abi.encode("ContractForge handover 4.7",address(this),key,report));
     }
     function endorse(address next,bytes calldata signatures) external {
         bytes32 d=endorsement(next);
@@ -101,7 +101,7 @@ contract TreasuryRouteRegistry {
     struct Network {uint256 chain;address token;address messenger;address transmitter;bool fast;}
     struct Pair {address token;bytes32 tokenId;uint8 decimals;}
     struct Revision {${c.amountType} cap;uint64 activated;bool fast;bytes32 identity;}
-    struct Lane {uint32 version;uint8 state;bool isolated;uint256 gross;mapping(uint32=>Revision) revisions;}
+    struct Lane {uint32 version;uint8 state;bool isolated;uint256 gross;uint256 firstCircle;mapping(uint32=>Revision) revisions;mapping(uint32=>bytes32) managerPin;}
     mapping(uint32=>Network) public networks;
     mapping(uint256=>bool) private chainUsed;
     mapping(uint256=>uint32) private domainOf;
@@ -133,7 +133,7 @@ contract TreasuryRouteRegistry {
     function checkSuccessor(address vault,address next,bool accept) external returns(bytes32 reviewed) {
         require(vault==authorityVault && vault!=address(0) && next.code.length!=0);
         require(next!=governor() && IVaultLink(vault).evidence()==msg.sender);
-        require(IGovernanceProfile(next).threshold()>=2 && IGovernanceProfile(next).count()>=IGovernanceProfile(next).threshold());
+        require(IGovernanceProfile(next).threshold()>=IGovernanceProfile(governor()).threshold() && IGovernanceProfile(next).count()>=IGovernanceProfile(next).threshold());
         require(!IGovernanceProfile(next).paused());
         if(next.codehash!=authorityCode)reviewed=_approved(next,accept);
         // Only this Vault's original Evidence can advance the pin during atomic acceptance.
@@ -173,10 +173,12 @@ contract TreasuryRouteRegistry {
         controlReceipt=keccak256(abi.encode(controlReceipt,msg.sender,keccak256(msg.data)));
         emit PairAdded(d,asset,tokenId,source,review);
     }
-    function _resolve(address asset,Pair memory p) private view {
+    function _resolve(address asset,Pair memory p) private view returns(bytes32){
         require(ICircleTokens(SERVICE).resolveTokenAddress(p.tokenId)==asset);
-        require(ICircleTokens(SERVICE).resolveTokenManager(p.tokenId).code.length>0);
+        address manager=ICircleTokens(SERVICE).resolveTokenManager(p.tokenId);
+        require(manager.code.length>0);
         require(ITokenDecimals(asset).decimals()==p.decimals);
+        return keccak256(abi.encode(manager,manager.codehash,SERVICE.codehash));
     }
     mapping(address=>mapping(uint32=>mapping(address=>Lane))) private lanes;
     mapping(address=>bool) private seeded;
@@ -195,7 +197,7 @@ contract TreasuryRouteRegistry {
     constructor(){
         require(block.chainid==destinationChain);
         founder=msg.sender;
-        uint256[50] memory known=[uint256(5042),5042002,${[...routes(5042),...routes(5042002)].map(x=>x.chain).join(',')}];
+        uint256[${routes(5042).length+routes(5042002).length+2}] memory known=[uint256(5042),5042002,${[...routes(5042),...routes(5042002)].map(x=>x.chain).join(',')}];
         for(uint256 i=0;i<known.length;++i)chainUsed[known[i]]=true;
 ${routes(c.chain).map(r=>check(r.messenger)===check(usdc.messenger)&&check(r.transmitter)===check(usdc.transmitter)?'        _standard('+[r.domain,r.chain,check(r.token),r.fast].join(',')+');':'        _network('+[r.domain,r.chain,check(r.token),check(r.messenger),check(r.transmitter),r.fast].join(',')+');').join('\n')}
 ${pairs(c.chain).map(p=>'        _pair('+[p.domain,check(p.token),check(p.source),p.tokenId,p.decimals].join(',')+');').join('\n')}
@@ -244,7 +246,11 @@ ${pairs(c.chain).map(p=>'        _pair('+[p.domain,check(p.token),check(p.source
         if(action==0){
             require(cap>0 && (!fast || (a==USD && n.fast)));
             Pair storage p=assets[d][a];
-            if(a!=USD){require(p.token!=address(0));_resolve(a,p);}
+            if(a!=USD){
+                require(p.token!=address(0));
+                if(version==0)l.firstCircle=++policySequence;
+                l.managerPin[version+1]=_resolve(a,p);
+            }
             bytes32 lane=keccak256(abi.encode(block.chainid,address(this),msg.sender,d,a));
             bytes32 identity=keccak256(abi.encode(lane,n,p,cap,fast,version+1));
             l.revisions[++l.version]=Revision(cap,0,fast,identity);
@@ -273,7 +279,16 @@ ${pairs(c.chain).map(p=>'        _pair('+[p.domain,check(p.token),check(p.source
             require(o.asset!=USD && o.finality==0 && o.circleNonce==0 && o.maxFee==0 && o.burnAmount==0);
             historical=_source(o,true);
             uint32 known=domainOf[o.sourceChain];
-            require(networks[known].chain!=o.sourceChain || (o.source==known && lanes[msg.sender][known][o.asset].version==0));
+            if(networks[known].chain==o.sourceChain){
+                require(o.source==known);
+                if(l.version!=0){
+                    // Escrow only. No exposure and no authority to receive a Circle message.
+                    // Source must predate the first lane. A legacy emitter is constructor-bound.
+                    require(o.operator==address(0) && l.firstCircle!=0);
+                    if(o.payloadHash!=0)require(sourceBirth[o.payloadHash]!=0 && sourceBirth[o.payloadHash]<l.firstCircle);
+                    return true;
+                }
+            }
             return historical;
         }
         Revision storage v=l.revisions[o.routeVersion];
@@ -289,7 +304,7 @@ ${pairs(c.chain).map(p=>'        _pair('+[p.domain,check(p.token),check(p.source
             require(o.burnAmount>=o.gross && o.maxFee<o.burnAmount && o.maxFee<=o.gross/10 && o.burnAmount-o.gross<=o.maxFee);
         }else{
             Pair storage p=assets[o.source][o.asset];
-            _resolve(o.asset,p);
+            require(l.managerPin[o.routeVersion]==_resolve(o.asset,p));
             require(o.emitter==SERVICE && o.sourceToken==p.token && o.payloadHash!=0);
             require(o.burnAmount==o.gross && o.maxFee==0);
         }
@@ -308,14 +323,14 @@ ${pairs(c.chain).map(p=>'        _pair('+[p.domain,check(p.token),check(p.source
         require(bytes32(m[44:76])==_word(o.emitter) && uint32(bytes4(m[140:144]))==o.finality);
         uint32 executed=uint32(bytes4(m[144:148]));
         require(executed==2000 || (o.finality==1000 && executed==1000));
-        bytes32 caller=bytes32(m[108:140]);
+        require(bytes32(m[108:140])==_word(vault));
         if(o.asset!=USD){
-            _resolve(o.asset,assets[o.source][o.asset]);
-            require(bytes32(m[76:108])==_word(SERVICE) && (caller==0 || caller==_word(vault)));
+            require(l.managerPin[o.routeVersion]==_resolve(o.asset,assets[o.source][o.asset]));
+            require(bytes32(m[76:108])==_word(SERVICE));
             require(m.length>148 && keccak256(m[148:])==o.payloadHash);
             return (o.gross,_callback(o));
         }
-        require(m.length==408 && bytes32(m[76:108])==_word(TM) && caller==_word(vault));
+        require(m.length==408 && bytes32(m[76:108])==_word(TM));
         require(uint32(bytes4(m[148:152]))==1 && bytes32(m[152:184])==_word(o.sourceToken));
         require(bytes32(m[184:216])==_word(vault) && bytes32(m[376:408])==id);
         require(bytes32(m[248:280])==_word(o.sourceSender));

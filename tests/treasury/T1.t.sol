@@ -27,7 +27,7 @@ contract Shared {
 }
 contract Token {
     mapping(address=>mapping(address=>uint256)) public allowance;
-    function approve(address who,uint256 n) external returns(bool){allowance[msg.sender][who]=n;return true;}
+    function approve(address who,uint256 n) external returns(bool){allowance[msg.sender][who]=mode==5 && n>0?n+1:n;return true;}
     mapping(address=>uint256) public balanceOf;
     uint8 public mode;
     function set(uint8 m) external {mode=m;}
@@ -79,7 +79,9 @@ contract MockService {
         require(id==0x6ca9e29fa53becc29becaf4a90b9ca7a995ad4d2234880da13ca38c657fb241c);
         return 0xbEf5f6d51CB62b58e6A8f77868681825C6fe21c1;
     }
-    function resolveTokenManager(bytes32) external view returns(address){return address(this);}
+    address private replacement;
+    function changeManager(address next) external {replacement=next;}
+    function resolveTokenManager(bytes32) external view returns(address){return replacement==address(0)?address(this):replacement;}
     function deliver(address vault,bytes calldata body,bool bad) external {
         (bytes32 id,bytes32 tokenId,address token,uint256 amount)=abi.decode(body,(bytes32,bytes32,address,uint256));
         Token(token).mint(vault,amount);
@@ -97,6 +99,12 @@ contract Messenger {
         if(att[0]==0x04)return false;
         if(att[0]!=0x05)usedNonces[bytes32(m[12:44])]=1;
         if(att[0]==0x07 || att[0]==0x08){MockService(SVC).deliver(msg.sender,m[148:],att[0]==0x08);return true;}
+        if(att[0]==0x09 || att[0]==0x0a){
+            MockService(SVC).deliver(msg.sender,m[148:],false);
+            if(att[0]==0x09)MockService(SVC).deliver(msg.sender,m[148:],false);
+            else MockService(SVC).changeManager(address(this));
+            return true;
+        }
         if(att[0]==0x06){
             bytes32 id=bytes32(m[376:408]);
             (bool read,)=msg.sender.staticcall(abi.encodeCall(V.intentState,(id)));
@@ -108,6 +116,20 @@ contract Messenger {
         }
         Token(0x3600000000000000000000000000000000000000).mint(msg.sender,uint256(bytes32(m[216:248]))-uint256(bytes32(m[312:344]))-(att[0]==0x02?1:0)+(att[0]==0x03?1:0));
         return true;
+    }
+}
+contract DustReceiver {
+    address public owner;
+    uint256 public absorbed;
+    constructor(address g){owner=g;}
+    function accounted(address) external view returns(uint256){return absorbed;}
+    function getVaultBalance(address) external view returns(uint256){return address(this).balance/1e12;}
+    function fundCapital(address,uint256 credit) external payable {
+        absorbed+=credit;
+        (bool reentered,)=owner.call(abi.encodeWithSignature("execute(uint256)",uint256(1)));
+        require(!reentered);
+        // Extra dust is invisible in the ERC-20 mirror.
+        Vm(address(uint160(uint256(keccak256("hevm cheat code"))))).deal(address(this),address(this).balance+1);
     }
 }
 contract T1 is Signing {
@@ -420,6 +442,14 @@ contract T1 is Signing {
         require(v.getAvailableLiquidity(USD)==90e6 && v.surplus(USD)==700);
         require(v.progress(ID).excess==700);
     }
+    function testFuzzAuthenticatedEnvelopeMutation(uint16 seed,uint8 delta) public {
+        bytes memory m=prep(500,500);
+        uint256 index=uint256(seed)%m.length;
+        if(index>=312 && index<376)index=108;
+        m[index]^=bytes1(delta|1);
+        vm.expectRevert();settle(ID,m,hex"01");
+        require(!ev.usedNonce(bytes32(uint256(99))) && v.progress(ID).received==0);
+    }
     function testAllMessageFieldsAndExpiry() public {
         bytes memory m=prep(500,500);
         uint256[18] memory offsets=[uint256(0),4,8,12,44,76,108,140,144,148,152,184,216,248,280,312,344,376];
@@ -694,6 +724,28 @@ contract T1 is Signing {
         run(G.Action.Call,address(v),address(0),0,abi.encodeCall(V.withdrawEURC,(20e6)));
         require(g.unreconciled(EUR)==20e6 && v.accounted(EUR)==10e6 && v.getAvailableLiquidity(EUR)==0);
     }
+    function testFundingRejectsInvisibleDonation() external {
+        DustReceiver recv=new DustReceiver(address(g));
+        vm.deal(address(g),1 ether);
+        recognize(address(0),1 ether);
+        run(G.Action.FundingRoute,address(recv),address(0),1,"");
+        uint256 id=proposal(G.Action.Fund,address(0),address(recv),1 ether,"");
+        quorum(id);vm.expectRevert();g.execute(id);
+        require(g.recognized(address(0))==1 ether && address(g).balance==1 ether && recv.absorbed()==0);
+    }
+    function testFundingAllowanceAndCallbackRollback() external {
+        Token eur=Token(EUR);eur.mint(address(g),40e6);
+        run(G.Action.Register,EUR,address(0),30e6,abi.encode(uint8(6),40e6,30e6,40e6));
+        recognize(EUR,40e6);
+        run(G.Action.FundingRoute,address(v),address(0),1,"");
+        uint256 id=proposal(G.Action.Fund,EUR,address(v),30e6,"");
+        quorum(id);
+        for(uint8 m=4;m<=5;++m){
+            eur.set(m);vm.expectRevert();g.execute(id);
+            require(g.recognized(EUR)==40e6 && v.accounted(EUR)==0 && eur.allowance(address(g),address(v))==0);
+        }
+        eur.set(0);g.execute(id);require(v.accounted(EUR)==30e6);
+    }
     function testArcFundingDustAndRealConstructor() external {
         Real a=new Real();
         require(a.maximum(address(0))==1000 ether && a.daily(address(0))==5000 ether);
@@ -859,7 +911,9 @@ contract T1 is Signing {
         lane(3,EUR,0,2e6,0,false);
         vm.expectRevert();vm.prank(address(g));r.admitPair(3,EUR,source,id,6,ID);
     }
-    function testCCTPxCallbackMock() public {
+    function testCCTPxCallbackMock() public {_expanded(0);}
+    function testExpandedManagerAndDuplicateCallback() public {_expanded(1);}
+    function _expanded(uint8 adversarial) internal {
         delayed(abi.encodeCall(V.setFulfillment,(EUR,true)));
         vm.prank(address(g));v.setFulfillment(EUR,true);
         Token(EUR).mint(actor(7),100e6);
@@ -879,6 +933,18 @@ contract T1 is Signing {
         Token(EUR).mint(actor(9),o.gross);vm.expectRevert();vm.prank(actor(9));v.settleLiquidity(EUR,o.gross,ID);
         vm.prank(actor(5));ev.bindMessage(ID,o.circleNonce);
         bytes memory m=abi.encodePacked(uint32(1),uint32(0),uint32(26),o.circleNonce,word(SVC),word(SVC),word(address(v)),uint32(2000),uint32(2000),body);
+        if(adversarial!=0){
+            vm.expectRevert();settle(ID,m,hex"09");
+            vm.expectRevert();settle(ID,m,hex"0a");
+            MockService(SVC).changeManager(MT);
+            vm.expectRevert();settle(ID,m,hex"07");
+            MockService(SVC).changeManager(address(0));
+            bytes memory openCaller=abi.encodePacked(uint32(1),uint32(0),uint32(26),o.circleNonce,word(SVC),word(SVC),bytes32(0),uint32(2000),uint32(2000),body);
+            vm.expectRevert();settle(ID,openCaller,hex"07");
+            openCaller[139]=0x01;
+            vm.expectRevert();settle(ID,openCaller,hex"07");
+            require(!ev.usedNonce(o.circleNonce) && Messenger(MT).usedNonces(o.circleNonce)==0 && v.progress(ID).received==0);
+        }
         vm.expectRevert();settle(ID,bytes.concat(m,hex"01"),hex"07");
         vm.expectRevert();settle(ID,m,hex"08");
         settle(ID,m,hex"07");
@@ -1112,7 +1178,7 @@ contract Flow is Signing {
 }
 
 contract FundedTest is Signing {
-    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V4.6 Fixed");}
+    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V4.7 Fixed");}
     Vm constant vm=Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
     function actor(uint256 i) internal pure returns(address){if(i==5)return vm.addr(0xa11ce);return address(uint160(uint256(keccak256(abi.encodePacked("local test ",vm.toString(i))))));}
     function testExactPullAndZeroFee() public {
@@ -1159,7 +1225,7 @@ contract NativeTest is Signing {
     Vm constant vm=Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
     NativeVault vault;
     bool reject;
-    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V4.6 Fixed");}
+    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V4.7 Fixed");}
     receive() external payable {
         require(!reject);
         (bool ok,)=address(vault).call(abi.encodeCall(NativeVault.withdraw,(address(0),1)));

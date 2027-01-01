@@ -62,3 +62,7 @@ for(const [name,rate] of Object.entries(a.fees)){
   assert.equal((await reserveFee({...quote,operation:id('dust '+name),gross:'1'},unique)).fee,'0');
 }
 console.log('PASS 7 fee services, replay, finality, reattestation and RPC failures');
+const service={...o,maxFee:0,payloadHash:ethers.utils.keccak256(hexConcat(data))};
+const patch={route:{...route,type:'CCTPx'},prepared:prepare(service,5042,vault)};
+assert.equal((await run(patch)).received,BigInt(o.gross));
+await assert.rejects(run({...patch,message:hexConcat([...header.slice(0,6),b(0),...header.slice(7),...data])}),/Service payload/);

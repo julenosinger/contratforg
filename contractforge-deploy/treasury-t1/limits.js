@@ -175,16 +175,19 @@ ${c.unlimited?`            require(p.data.length==64);
         uint256 beforeVault=vault.accounted(token);
         uint256 beforeBalance=vault.getVaultBalance(token);
         uint256 beforeFrom=_read(a);
+        uint256 nativeBefore=dest.balance;
         if(a==address(0))vault.fundCapital{value:n}(token,credit);
         else{
             IERC20 t=IERC20(a);
             require(t.allowance(address(this),dest)==0);
             t.forceApprove(dest,n);
+            require(t.allowance(address(this),dest)==n);
             vault.fundCapital(token,n);
             t.forceApprove(dest,0);
             require(t.allowance(address(this),dest)==0);
         }
         require(_read(a)+n==beforeFrom && vault.getVaultBalance(token)==beforeBalance+credit);
+        if(a==address(0))require(dest.balance==nativeBefore+n);
         require(vault.accounted(token)==beforeVault+credit && dest.codehash==fundingVault[dest]);
         emit Funding(dest,a,n,credit);
     }`;

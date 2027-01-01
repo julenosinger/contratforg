@@ -133,7 +133,13 @@ export function handover({chain,vault,owner,next,codeHash,epoch,profile}){
 // Stable deduplication root independent of routing. Any change to immutable terms
 // under that root is a conflict, even if sent by a different authorized collector.
 export function journal(db){
-  db.exec(`CREATE TABLE IF NOT EXISTS obligations(
+  db.exec(`PRAGMA busy_timeout=5000;
+    CREATE TABLE IF NOT EXISTS dispatch(
+      root TEXT PRIMARY KEY, origin TEXT UNIQUE NOT NULL, payload TEXT NOT NULL,
+      state TEXT NOT NULL, proof TEXT UNIQUE, anchor TEXT);
+    CREATE TABLE IF NOT EXISTS delivery_log(
+      seq INTEGER PRIMARY KEY, root TEXT NOT NULL, state TEXT NOT NULL, evidence TEXT, created INTEGER DEFAULT(unixepoch()));
+    CREATE TABLE IF NOT EXISTS obligations(
     root TEXT PRIMARY KEY, identity TEXT UNIQUE NOT NULL, due TEXT NOT NULL, version TEXT NOT NULL,
     writer TEXT NOT NULL, asset TEXT NOT NULL, destination TEXT NOT NULL, received TEXT DEFAULT '0',
     refunded TEXT DEFAULT '0', withdrawn TEXT DEFAULT '0');
@@ -147,8 +153,37 @@ export function journal(db){
     catch(e){db.exec('ROLLBACK');throw e;}
   }
   const get=root=>db.prepare('SELECT * FROM obligations WHERE root=?').get(root);
+  const envelope=root=>db.prepare('SELECT * FROM dispatch WHERE root=?').get(word(root));
+  const log=(root,state,evidence=null)=>db.prepare('INSERT INTO delivery_log(root,state,evidence) VALUES(?,?,?)').run(root,state,evidence);
   const routing=()=>db.prepare('SELECT * FROM cutover WHERE id=1').get();
   return {
+    // Commit the lease before calling a collector. Lost responses require reconciliation.
+    claim(root,writer){
+      return write(()=>{
+        const job=envelope(root);
+        if(job?.state!=='pending'||get(root)?.writer!==writer)throw Error('No pending delivery');
+        db.prepare("UPDATE dispatch SET state='sending' WHERE root=?").run(root);
+        log(root,'sending');
+        return JSON.parse(job.payload);
+      });
+    },
+    observe(root,proof,anchor){
+      write(()=>{
+        if(envelope(root)?.state!=='sending')throw Error('Unknown submission');
+        db.prepare("UPDATE dispatch SET state='mined',proof=?,anchor=? WHERE root=?").run(word(proof),word(anchor),root);
+        log(root,'mined',JSON.stringify([proof,anchor]));
+      });
+    },
+    canonical(root,anchor){
+      return write(()=>{
+        const job=envelope(root);
+        if(!['mined','final'].includes(job?.state))throw Error('Not observed');
+        const state=job.anchor===word(anchor)?'final':'quarantined';
+        db.prepare('UPDATE dispatch SET state=? WHERE root=?').run(state,root);
+        log(root,state,anchor);
+        return state;
+      });
+    },
     reserve(event,terms,writer){
       const root=economicId(event);
       if(terms.operation!==root||!['vault','backend'].includes(writer))throw Error('Wrong identity or writer');
@@ -162,6 +197,14 @@ export function journal(db){
         if(prior&&prior.identity!==identity)throw Error('Conflicting charge');
         if(!prior)db.prepare('INSERT INTO obligations(root,identity,due,version,writer,asset,destination) VALUES(?,?,?,?,?,?,?)')
           .run(root,identity,fee.fee,fee.version,writer,u.getAddress(terms.asset),String(terms.destination));
+        if(!prior){
+          const origin=hash(['uint256','bytes32','uint256','uint256'],[event.origin,event.originalEvent,event.index,event.leg]);
+          const payload=JSON.stringify({root,identity,writer,amount:fee.fee,version:fee.version,
+            destination:String(terms.destination),asset:terms.asset,payer:terms.payer,application:terms.application,module:terms.module});
+          const state=fee.fee==='0'?'zero':'pending';
+          db.prepare('INSERT INTO dispatch(root,origin,payload,state) VALUES(?,?,?,?)').run(root,origin,payload,state);
+          log(root,state,identity);
+        }
         return {root,identity,submit:!prior&&fee.fee!=='0',...fee};
       });
     },
@@ -169,6 +212,15 @@ export function journal(db){
       return write(()=>{
         const row=get(root);
         if(!row||writer!==row.writer||!['received','refunded','withdrawn'].includes(kind)||!uint(n))throw Error('Invalid movement');
+        const job=envelope(root);
+        if(['sending','mined','quarantined'].includes(job?.state))throw Error('Unconfirmed or disputed delivery');
+        if(job?.state==='final'&&kind==='received'&&job.proof!==word(proof))throw Error('Mismatched delivery');
+        if(job?.state==='pending'){
+          if(kind!=='received')throw Error('Missing receipt');
+          // Legacy synchronous collectors provide an already finalized proof.
+          db.prepare("UPDATE dispatch SET state='direct',proof=? WHERE root=?").run(word(proof),root);
+          log(root,'direct',proof);
+        }
         row[kind]=String(uint(row[kind])+uint(n));
         if(uint(row.received)>uint(row.due)||uint(row.withdrawn)+uint(row.refunded)>uint(row.received))throw Error('Unfunded movement');
         db.prepare('INSERT INTO movements VALUES(?,?,?,?)').run(word(proof),row.identity,kind,String(n));

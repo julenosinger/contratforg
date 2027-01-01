@@ -56,3 +56,10 @@ export async function preflight(build,network,provider,from,data,read=publicRead
   if(gas<=0n||gas>cap)throw Error('Constructor exceeds available gas. Check block type and network limits.');
   return {fingerprint,gas:String(gas),blockBudget:String(cap)};
 }
+
+// Use only the selected provider. An estimate alone does not attest the runtime.
+export async function simulateRuntime(provider,from,data,gas,runtimeHash,utils=ethers.utils){
+  const runtime=await provider.call({from,data,gasLimit:gas});
+  if(!runtime||runtime==='0x'||utils.keccak256(runtime)!==runtimeHash)
+    throw Error('Simulated runtime differs from the reviewed build.');
+}

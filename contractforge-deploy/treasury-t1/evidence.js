@@ -124,7 +124,9 @@ ${c.cctp?`        address directory=IRouteAuthority(initialOwner).directory();
         ${c.cctp?`require(address(registry).codehash==registryCode);
         bytes32 key=registry.checkSuccessor(vault,next,accept);`:
         `bytes32 key;
-        if(next.codehash!=IReview(vault).owner().codehash)key=_approved(next,accept);`}
+        address old=IReview(vault).owner();
+        require(ICandidate(next).threshold()>=ICandidate(old).threshold() && !ICandidate(next).paused());
+        if(next.codehash!=old.codehash)key=_approved(next,accept);`}
         if(accept && key!=0)delete reviews[key];
     }`:''}
     function order(bytes32 id) external view returns(Order memory){
@@ -213,6 +215,9 @@ ${c.cctp?`        address directory=IRouteAuthority(initialOwner).directory();
         expected[id]=next;
         assigned[next]=id;
         emit Replaced(id,oldNonce,next);
+    }
+    function recheck(bytes32 id,bytes calldata m) external view onlyVault {
+        registry.validate(id,m,vault);
     }
     function verify(bytes32 id,bytes calldata m) external onlyVault returns(uint256 received,bytes32 nonce,bytes32 hook) {
         nonce=bytes32(m[12:44]);

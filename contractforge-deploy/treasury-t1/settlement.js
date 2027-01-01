@@ -106,6 +106,7 @@ ${c.cctp?`
         require(ITransmitter(TRANSMITTER).receiveMessage(m,attestation));
         require(ITransmitter(TRANSMITTER).usedNonces(nonce)==1);
         require(pendingHook==0 && dependencies==_dependencies() && _held(asset)==held+n);
+        if(hook!=0)evidence.recheck(id,m);
         _capital[asset]+=n;
         bytes32 proof=keccak256(m);
         _classify(id,asset,n,proof);

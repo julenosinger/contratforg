@@ -16,6 +16,9 @@ export function sources(directory,arc){
     mapping(bytes32=>uint256) public sourceExposure;
     mapping(bytes32=>bool) public suspended;
     mapping(bytes32=>uint32) private revisionOf;
+    ${directory?`// Sequence numbers order on-chain policies even within the same block.
+    uint256 private policySequence;
+    mapping(bytes32=>uint256) private sourceBirth;`:''}
     event SourcePolicy(bytes32 indexed key,uint32 indexed version,uint256 chain,address asset,bytes32 application,bytes32 commitment);
     event SourceStopped(bytes32 indexed key,uint32 indexed version,bytes32 reason);
 
@@ -39,6 +42,7 @@ export function sources(directory,arc){
         p.emitter=remote;p.token=token;p.service=service;p.review=review;p.cap=cap;
         p.commitment=keccak256(abi.encode(block.chainid,address(this),k,version,keccak256(msg.data)));
         revisionOf[p.commitment]=version;
+        ${directory?'sourceBirth[p.commitment]=++policySequence;':''}
         suspended[k]=false;
         emit SourcePolicy(k,version,chain,asset,app,p.commitment);
     }

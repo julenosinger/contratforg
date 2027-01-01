@@ -1,11 +1,11 @@
 import {deploymentDependencies} from './assurance.js';
-import {preflight,checkBuild,buildSettings} from './preflight.js';
+import {simulateRuntime,preflight,checkBuild,buildSettings} from './preflight.js';
 import {decide} from './dialog.js';
 // Bind previews and the final signing boundary to the same in-memory build.
 const get=id=>document.getElementById(id);
 const historyKey='cf:treasury:history:2';
 const hash=x=>ethers.utils.id(typeof x==='string'?x:JSON.stringify(x));
-const isTreasury=s=>s?.template==='treasury'||s?.template?.startsWith('treasury-')||/ContractForge T[1234](?:\.[123456])? \| maturity: experimental/.test(s?.code||'');
+const isTreasury=s=>s?.template==='treasury'||s?.template?.startsWith('treasury-')||/ContractForge T[1234](?:\.[1234567])? \| maturity: experimental/.test(s?.code||'');
 const advanced=s=>isTreasury(s)&&s.template!=='treasury';
 let selected, last, archive=[];
 try{const rows=JSON.parse(localStorage.getItem(historyKey)||'[]');if(Array.isArray(rows))archive=rows;}catch{}
@@ -75,7 +75,7 @@ export function recordBuild(s,result,display){
     compiler:result.compilerVersion,compilerSHA256:result.compilerSha256,...buildSettings,initBytes:(result.bytecode.length-2)/2,runtimeBytes:result.runtimeBytes};
   const initSize=b.initBytes+new ethers.utils.Interface(result.abi).deploy.inputs.length*32;
   if(initSize>49152||b.runtimeBytes>24576)throw Error('EVM size limit exceeded · '+initSize+'/49152 creation bytes with arguments · '+b.runtimeBytes+'/24576 runtime bytes. Review the number of assets, unique fee tables and initial roles.');
-  if(!b.runtimeBytes||!b.initBytes||!b.compilerSHA256)throw Error('Incomplete compiler result.');
+  if(!ethers.utils.isHexString(b.runtimeHash,32)||!b.runtimeBytes||!b.initBytes||!b.compilerSHA256)throw Error('Incomplete compiler result.');
   checkBuild(b,initSize-b.initBytes);
   const artifact=hash(b);
   if(s.roles)s.verifiedBuild={roles:s.roles,hash:b.runtimeHash,directory:b.directoryHash};
@@ -133,6 +133,9 @@ window.cfTreasury={onSelection,reason,publish,verify,bind:()=>advanced(pendingSo
     if(compiled.dependencyPin && compiled.dependencyPin!==dependencies)throw Error('Dependency changed during confirmation.');
     compiled.dependencyPin=dependencies;
     const result=await preflight(b,NETWORKS[key],signer.provider,await signer.getAddress(),data);
+    await simulateRuntime(signer.provider,await signer.getAddress(),data,result.gas,b.runtimeHash);
+    if(await deploymentDependencies(plan,values[0]||selected.s.initialOwner,signer.provider)!==dependencies)
+      throw Error('Dependency changed during simulation.');
     verify(compiled,key,values);
     return {...result,dependencies};
   },
