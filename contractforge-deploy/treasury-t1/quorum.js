@@ -53,7 +53,7 @@ ${c.unlimited?`        require(kind<3 && key!=0);
         limit[scope]=cap+1;
 `}    }
     function approveRecovery(bytes32 id,address from,uint256 amount,bytes32 provenance) external policy {
-        require(from!=address(0) && amount!=0 && provenance!=0 && orders[id].id!=0);
+        require(from!=address(0) && amount!=0 && provenance!=0 && orders[id][0]!=0);
         approval[id]=keccak256(abi.encode(from,amount,provenance));
         emit RecoveryApproved(id,from,amount,provenance);
     }
@@ -72,7 +72,7 @@ ${c.unlimited?`        require(kind<3 && key!=0);
         }
     }
     function release(bytes32 id,bool paid) external onlyVault {
-        Order memory o=orders[id];
+        Order memory o=_readOrder(id);
         _reserve(o,0,false);
         ${c.cctp?'registry.release(id);':'_source(o,false);'}
         if(paid){

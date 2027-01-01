@@ -74,10 +74,19 @@ ${c.unlimited?'    bool public constant UNLIMITED_STRUCTURAL_CAPACITY=true;\n':'
 
     ${c.arc?'address constant ARC_USDC=0x3600000000000000000000000000000000000000;':''}
     ${c.arc?'TreasuryRouteRegistry public directory;':''}
+    // Constructor has no paired Vault and cannot remove an existing member.
+    // Avoid embedding the entire live roster / removal path in initcode.
+    function _founder(address who) private {
+        require(who!=address(0) && who!=address(this) && who!=guardian && !signer[who]);
+        members.push(who);
+        signer[who]=true;
+        ++count;
+        emit Membership(who,true);
+    }
     constructor() {
         ${c.arc?'directory=new TreasuryRouteRegistry();':''}
         require(block.chainid == ${c.chain});
-${c.signers.map(a=>'        _member('+a+', true);').join('\n')}
+${c.signers.map(a=>'        _founder('+a+');').join('\n')}
         require(threshold >= 2 && threshold <= count);
         _asset(address(0), ${c.max}, ${c.daily},18${c.unlimited?'':','+c.hardMax+','+c.hardDaily});
 ${c.tokens.map(t=>'        _asset('+(c.unlimited?t.slice(0,4):t).join(', ')+');').join('\n')}

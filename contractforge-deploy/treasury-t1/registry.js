@@ -17,6 +17,7 @@ interface IRouteBook {
     function reserve(bytes32 id) external returns(bool historical);
     function release(bytes32 id) external;
     function validate(bytes32 id,bytes calldata m,address vault) external view returns(uint256,bytes32);
+    function historical(bytes32 id,bytes calldata m,address vault) external view returns(uint256,bytes32);
 }`;
 
 // Created by Governance on Arc. Each Evidence instance has a private namespace keyed by
@@ -43,7 +44,7 @@ export function successor(directory){
         bytes32 key=_subject(next);
         bytes32 report=${directory?'IEvidenceLink(IVaultLink(authorityVault).evidence()).reviews(key)':'reviews[key]'};
         require(report!=0);
-        return keccak256(abi.encode("ContractForge handover 4.7",address(this),key,report));
+        return keccak256(abi.encode("ContractForge handover 4.8",address(this),key,report));
     }
     function endorse(address next,bytes calldata signatures) external {
         bytes32 d=endorsement(next);
@@ -150,12 +151,12 @@ contract TreasuryRouteRegistry {
         require(msg.sender==governor() && block.chainid==destinationChain && review!=0);
         // Explicit unsupported families, USYC-only BNB, Arc destination and CCTP broadcast domain.
         require(domain!=4 && domain!=5 && domain!=8 && domain!=9 && domain!=17 && domain!=25 && domain!=26 && domain!=27 && domain!=type(uint32).max);
-        require(networks[domain].chain==0 && !chainUsed[chain] && chain!=0 && chain!=56 && chain!=97);
+        require(networks[domain].chain==0 && networks[domainOf[chain]].chain!=chain && !chainUsed[chain] && chain!=0 && chain!=56 && chain!=97);
         require(messenger==TM && transmitter==${check(usdc.transmitter)});
         require(uint160(token)>65535 && uint160(messenger)>65535 && uint160(transmitter)>65535);
         require(token!=messenger && messenger!=transmitter && transmitter!=token);
         networks[domain]=Network(chain,token,messenger,transmitter,false);
-        chainUsed[chain]=true;domainOf[chain]=domain;
+        domainOf[chain]=domain;
         controlReceipt=keccak256(abi.encode(controlReceipt,msg.sender,keccak256(msg.data)));
         emit NetworkAdded(domain,chain,review,token,messenger,transmitter);
     }
@@ -197,7 +198,7 @@ contract TreasuryRouteRegistry {
     constructor(){
         require(block.chainid==destinationChain);
         founder=msg.sender;
-        uint256[${routes(5042).length+routes(5042002).length+2}] memory known=[uint256(5042),5042002,${[...routes(5042),...routes(5042002)].map(x=>x.chain).join(',')}];
+        uint256[${routes(c.chain===5042?5042002:5042).length+2}] memory known=[uint256(5042),5042002,${routes(c.chain===5042?5042002:5042).map(x=>x.chain).join(',')}];
         for(uint256 i=0;i<known.length;++i)chainUsed[known[i]]=true;
 ${routes(c.chain).map(r=>check(r.messenger)===check(usdc.messenger)&&check(r.transmitter)===check(usdc.transmitter)?'        _standard('+[r.domain,r.chain,check(r.token),r.fast].join(',')+');':'        _network('+[r.domain,r.chain,check(r.token),check(r.messenger),check(r.transmitter),r.fast].join(',')+');').join('\n')}
 ${pairs(c.chain).map(p=>'        _pair('+[p.domain,check(p.token),check(p.source),p.tokenId,p.decimals].join(',')+');').join('\n')}
@@ -304,7 +305,7 @@ ${pairs(c.chain).map(p=>'        _pair('+[p.domain,check(p.token),check(p.source
             require(o.burnAmount>=o.gross && o.maxFee<o.burnAmount && o.maxFee<=o.gross/10 && o.burnAmount-o.gross<=o.maxFee);
         }else{
             Pair storage p=assets[o.source][o.asset];
-            require(l.managerPin[o.routeVersion]==_resolve(o.asset,p));
+            if(o.operator!=address(0))require(l.managerPin[o.routeVersion]==_resolve(o.asset,p));
             require(o.emitter==SERVICE && o.sourceToken==p.token && o.payloadHash!=0);
             require(o.burnAmount==o.gross && o.maxFee==0);
         }
@@ -316,6 +317,12 @@ ${pairs(c.chain).map(p=>'        _pair('+[p.domain,check(p.token),check(p.source
     }
     function _word(address a) private pure returns(bytes32){return bytes32(uint256(uint160(a)));}
     function validate(bytes32 id,bytes calldata m,address vault) external view returns(uint256,bytes32){
+        return _validate(id,m,vault,false);
+    }
+    function historical(bytes32 id,bytes calldata m,address vault) external view returns(uint256,bytes32){
+        return _validate(id,m,vault,true);
+    }
+    function _validate(bytes32 id,bytes calldata m,address vault,bool past) private view returns(uint256,bytes32){
         Order memory o=ISignedOrigin(msg.sender).order(id);
         Lane storage l=lanes[msg.sender][o.source][o.asset];
         require(block.chainid==destinationChain && !l.isolated && l.revisions[o.routeVersion].identity!=0);
@@ -323,12 +330,18 @@ ${pairs(c.chain).map(p=>'        _pair('+[p.domain,check(p.token),check(p.source
         require(bytes32(m[44:76])==_word(o.emitter) && uint32(bytes4(m[140:144]))==o.finality);
         uint32 executed=uint32(bytes4(m[144:148]));
         require(executed==2000 || (o.finality==1000 && executed==1000));
-        require(bytes32(m[108:140])==_word(vault));
+        // Only a settled external mint can carry the legacy unbound caller.
+        require(bytes32(m[108:140])==_word(vault) || (past && bytes32(m[108:140])==0));
+        bytes32 pin;
+        if(past)pin=keccak256(abi.encode(l.revisions[o.routeVersion].identity,l.version,l.state,
+            TM.codehash,SERVICE.codehash,address(${check(usdc.transmitter)}).codehash));
         if(o.asset!=USD){
-            require(l.managerPin[o.routeVersion]==_resolve(o.asset,assets[o.source][o.asset]));
+            bytes32 live=_resolve(o.asset,assets[o.source][o.asset]);
+            if(past)pin=keccak256(abi.encode(pin,l.managerPin[o.routeVersion],live));
+            else require(l.managerPin[o.routeVersion]==live);
             require(bytes32(m[76:108])==_word(SERVICE));
             require(m.length>148 && keccak256(m[148:])==o.payloadHash);
-            return (o.gross,_callback(o));
+            return (o.gross,past?pin:_callback(o));
         }
         require(m.length==408 && bytes32(m[76:108])==_word(TM));
         require(uint32(bytes4(m[148:152]))==1 && bytes32(m[152:184])==_word(o.sourceToken));
@@ -337,8 +350,8 @@ ${pairs(c.chain).map(p=>'        _pair('+[p.domain,check(p.token),check(p.source
         uint256 charged=uint256(bytes32(m[312:344]));
         require(charged<=o.maxFee && uint256(bytes32(m[280:312]))==o.maxFee && uint256(bytes32(m[216:248]))==o.burnAmount);
         uint256 expiry=uint256(bytes32(m[344:376]));
-        require(expiry==0 || expiry>block.number);
-        return (o.burnAmount-charged,0);
+        require(past || expiry==0 || expiry>block.number);
+        return (o.burnAmount-charged,pin);
     }
     function verifyQuorum(bytes32 d,bytes calldata sig) external view returns(address admin){
         return _verify(msg.sender,d,sig);

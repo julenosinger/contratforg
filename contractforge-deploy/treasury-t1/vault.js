@@ -14,7 +14,11 @@ export function vault(c) {
     if(!rates.has(key))rates.set(key,{index:rates.size,entries:a.fees});
     const limits=[5,6,7,10,11,12,8,8,9].map(i=>a.values[i]);
     if(c.unlimited)limits[7]=a.withdrawal;
-    return `        _register(${a.token},"${a.symbol}",Policy(${a.values.slice(0,4).join(',')},${c.unlimited?'true':a.structural},[uint256(${a.values[4]}),${limits.join(',')}]));
+    const flags=a.values.slice(0,4).reduce((n,x,i)=>n+(Number(x)*256**i),0);
+    const words=[a.values[4],...limits].map(n=>BigInt(n).toString(16));
+    const width=Math.ceil(Math.max(...words.map(x=>x.length))/2);
+    const bytes=words.map(x=>x.padStart(width*2,'0')).join('');
+    return `        _register(${a.token},"${a.symbol}",${flags},${c.unlimited?'':a.structural+','}hex"${bytes}");
         _fees${rates.get(key).index}(${a.token},${packed});`;
   });
   const native=c.assets.some(a=>a.native);
@@ -147,6 +151,15 @@ ${c.unlimited?'    bool public constant UNLIMITED_STRUCTURAL_CAPACITY=true;\n':'
         }
     }
     function intentState(bytes32 id) external view stable returns(State){return _statusOf(id);}
+    // Constructor admits distinct members only. Live rotation retains epoch invalidation.
+    function _initialRole(Role r,address a) private {
+        _eligible(a);
+        occupied[a]=1;
+        roles[r][a]=true;
+        ++permissionEpoch;
+        emit Permission(r,a,true);
+        if(r==Role.Operator)emit OperatorAdded(a);
+    }
     constructor(${c.linked?"address initialGovernance":""}) {
         require(block.chainid==${c.chain});
         ${c.linked?'require(initialGovernance!=address(0));':''}
@@ -155,7 +168,7 @@ ${c.unlimited?'    bool public constant UNLIMITED_STRUCTURAL_CAPACITY=true;\n':'
         ${c.linked||c.cctp||c.unlimited?'require(IAuthority(owner).treasuryAuthority()==keccak256("'+c.authority+'"));':''}
         require(!evidence.verifier(owner) && owner!=address(this) ${c.contractOwner?'&& owner.code.length>0':''});
         emit Ownership(owner,address(0));
-${c.roles.map(([k,v])=>'        _role(Role.'+k+','+v+',true);').join('\n')}
+${c.roles.map(([k,v])=>'        _initialRole(Role.'+k+','+v+');').join('\n')}
 ${c.destinations.map(v=>'        _destination('+v+',true);').join('\n')}
 ${init.join('\n')}
 ${c.cctp?'        require(TRANSMITTER.code.length>0 && MESSENGER.code.length>0);dependencies=_dependencies();':''}
@@ -163,13 +176,31 @@ ${c.cctp?'        require(TRANSMITTER.code.length>0 && MESSENGER.code.length>0);
 ${Array.from(rates.values(),({index,entries})=>`    function _fees${index}(address asset,uint256 table) private {
 ${entries.map(([k],i)=>'        _rate(asset,keccak256("'+k+'"),(table>>'+(12*i)+')&4095);').join('\n')}
     }`).join('\n')}
-    function _register(address a,string memory symbol,Policy memory p) private {
-        require(${c.unlimited?'!_policy(a).enrolled && p.enrolled':'_policy(a).single==0 && p.single>0'});
+    // Each of the ten limits occupies the same minimal width within this asset.
+    function _register(address a,string memory symbol,uint32 flags,${c.unlimited?'':'uint256 ceiling,'}bytes memory encoded) private {
+        Policy storage p=policies[a];
+        require(${c.unlimited?'!p.enrolled':'p.single==0 && ceiling>0'});
+        ${c.unlimited?'p.enrolled=true;':'p.single=ceiling;'}
+        p.decimals=uint8(flags);
+        p.deposit=uint8(flags>>8)!=0;
+        p.withdraw=uint8(flags>>16)!=0;
+        p.fulfill=uint8(flags>>24)!=0;
+        uint256 width=encoded.length/10;
+        require(width!=0 && width<=32 && width*10==encoded.length);
+        for(uint256 i=0;i<10;++i){
+            uint256 value;
+            // Load a word ending at the final byte of this element. The first
+            // load overlaps only the array length. No read past the payload.
+            assembly ("memory-safe") {
+                value:=and(mload(add(encoded,mul(add(i,1),width))),sub(shl(mul(8,width),1),1))
+            }
+            p.limits[i]=value;
+        }
         if(a!=address(0)) {
             require(a.code.length>0 && IMetadata(a).decimals()==p.decimals);
             _rawBalance(a,address(this));
         }
-        policies[a]=p;
+
         tokenHash[a]=a.codehash;
 
         emit Asset(a,symbol,p.decimals);

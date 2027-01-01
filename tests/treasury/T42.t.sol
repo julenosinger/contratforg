@@ -54,6 +54,46 @@ contract CapacityTests is Signing {
         require(v.dailyOut(USD,block.timestamp/1 hours)==ledger.spent());
         require(t.balanceOf(address(v))==ledger.capital()+ledger.extra());
     }
+
+    // No broadcast. The synthetic proof includes a canonical destination event,
+    // a finalized block and a report committing to independent receipt inspection.
+    function _certificate(bytes memory m,bytes32 eventTx,uint256 lifetime) internal returns(bytes memory){
+        R directory=g.directory();
+        vm.prank(address(e));
+        (,bytes32 pin)=directory.historical(ID,m,address(v));
+        bytes memory prefix=abi.encode(eventTx,uint256(3),keccak256("block"),ID,block.timestamp+lifetime);
+        bytes32 d=keccak256(abi.encode(e.separator(),address(e),v.permissionEpoch()+1,e.order(ID),keccak256(m),pin,keccak256(prefix)));
+        delay(abi.encodeCall(E.review,(d,ID)));
+        vm.prank(address(g));e.review(d,ID);
+        return bytes.concat(prefix,signature(d));
+    }
+    function _receipt(bytes memory m,bytes memory cert) internal {
+        vm.prank(actor(9));e.recoverMint(ID,m,cert);
+    }
+
+    function testOrphanConsumedBeforeRegistration() public {
+        Order memory o=orderFor(ID,100);
+        Messenger(MT).mark(ID,1);
+        bytes memory sig=signature(e.digest(o));
+        vm.expectRevert();e.authorize(o,sig);
+        o.operator=address(0);o.fee=0;o.net=100;
+        sig=signature(e.digest(o));
+        vm.expectRevert();e.recoverOrder(o,sig);
+        _reviewRecovery(o);
+        e.recoverOrder(o,signature(e.digest(o)));
+        require(v.intentState(ID)==B.State.Failed);
+        lane(0,USD,1,0,4);
+        bytes memory header=abi.encodePacked(uint32(1),uint32(0),uint32(26),ID,word(TM),word(TM),bytes32(0),uint32(2000),uint32(2000));
+        bytes memory m=bytes.concat(header,abi.encodePacked(uint32(1),word(BURN),word(address(v)),uint256(100),word(TO)),abi.encode(uint256(0),uint256(0),uint256(1),ID));
+        bytes memory cert=_certificate(m,ID,3 days);
+        t.mint(address(v),100);
+        _receipt(m,cert);
+        require(v.getAvailableLiquidity(USD)==0 && v.refundable(ID)==100);
+        vm.expectRevert();_receipt(m,cert);
+        v.claimCancelled(ID,100);
+        require(t.balanceOf(TO)==100);
+        vm.expectRevert();v.claimCancelled(ID,1);
+    }
     function testRotationAndNetworkGrowth() public {
         uint256 id=propose(A.Action.Configure,address(0),address(0),BIG,abi.encode(BIG));
         vm.prank(actor(2));g.approve(id);

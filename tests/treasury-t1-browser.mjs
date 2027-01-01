@@ -57,9 +57,9 @@ try{
    await click('Copy complete source');
    const copied=await page.evaluate(()=>navigator.clipboard.readText());
    if(wide){
-     assert.match(copied,/^\/\/ SPDX-License-Identifier: MIT\n\/\/ ContractForge T4\.7 .*\npragma solidity/);
+     assert.match(copied,/^\/\/ SPDX-License-Identifier: MIT\n\/\/ ContractForge T4\.8 .*\npragma solidity/);
      assert.match(copied,/UNLIMITED_STRUCTURAL_CAPACITY=true/);
-   }else assert.match(copied,/^\/\/ SPDX-License-Identifier: MIT\n\/\/ ContractForge T4\.7 .*\npragma solidity/);
+   }else assert.match(copied,/^\/\/ SPDX-License-Identifier: MIT\n\/\/ ContractForge T4\.8 .*\npragma solidity/);
    assert.equal(copied,await page.evaluate(()=>pendingSource.code));
    for(const type of ['source','ABI','bytecode','review',...(name.includes('Vault')?['Evidence ABI']:['Registry ABI'])]){
 
@@ -74,6 +74,14 @@ try{
        assert.equal(review.configuration.capacity,wide?'unlimited':'fixed');
        assert.equal(review.status.deploymentReady,false);
        assert.equal(review.configuration.chain,5042);
+       const plan=review.deploymentPlan;
+       assert.equal(review.schemaVersion,'4.8');
+       assert.equal(plan.version,5);
+       assert.equal(plan.chain,5042);
+       assert.equal(plan.capacity,review.configuration.capacity);
+       assert.deepEqual(plan.children,name.includes('Vault')?['TreasuryEvidence']:['TreasuryRouteRegistry']);
+       assert.equal(plan.initWithArguments,review.initBytes+(name.includes('Vault')?32:0));
+       assert(plan.requiresIndependentReview && plan.sequence.length>=3);
        assert.equal(review.target,name);
        if(name.includes('Vault'))assert.equal(review.authorization.domain.version,'4');
        assert.equal(review.artifact,await page.evaluate(()=>window.cfTreasury.bind().artifact));

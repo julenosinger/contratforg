@@ -52,7 +52,7 @@ export function ledger(c){
         _bill(key,Receipt(a,module,application,operation,payer,v.feeVersion(),due,0,0,0));
     }
     function charge(bytes32 id) external onlyVault {
-        Order storage o=orders[id];
+        Order memory o=_readOrder(id);
         ${c.cctp?`if(o.routeVersion!=0){
             (,uint8 state)=registry.status(o.source,o.asset);
             require(state!=3 && address(registry).codehash==registryCode);

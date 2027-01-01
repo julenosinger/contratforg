@@ -15,7 +15,7 @@ export function settlement(c) {
             return(out,128)
         }
     }
-    function _credit(bytes32 id,bytes32 proof,uint256 n) private {
+    function _classify(bytes32 id,uint256 n,bytes32 proof) private {
         Intent storage i=_intent(id);
         Reconciliation storage r=_resolution(id);
         require(n>0 && proof!=0 && !usedProof[proof]);
@@ -27,6 +27,12 @@ export function settlement(c) {
         r.excess+=n-credited;
         surplus[i.asset]+=n-credited;
         escrowed[i.asset]+=credited;
+        if(_statusOf(id)==State.Failed){
+            _active(256);
+            refundable[id]+=credited;
+            emit UserEscrow(id,i.beneficiary,refundable[id]);
+            return;
+        }
         if(credited>0)r.status=r.received==i.gross?Resolution.Funded:Resolution.Partial;
         emit Credit(id,proof,n,r.received,r.excess);
         if(r.status==Resolution.Funded && (stops&64)==0)_settle(id);
@@ -75,7 +81,7 @@ ${c.assets.some(a=>a.native)?`    function settleNative(bytes32 id) external pay
         if(prior!=0)require((stops&256)==0);
         require(n<=i.gross-prior);
         _pull(a,n);
-        _classify(id,a,n,keccak256(abi.encode("funded",address(this),block.chainid,id,a,n,msg.sender,prior)));
+        _classify(id,n,keccak256(abi.encode("funded",address(this),block.chainid,id,a,n,msg.sender,prior)));
     }
 ${c.cctp?`
     function _isCircle(bytes32 id) private view returns(bool){return evidence.circleOrder(id);}
@@ -91,6 +97,14 @@ ${c.cctp?`
         require(msg.sender==SERVICE && pendingHook!=0 && pendingHook==keccak256(input));
         delete pendingHook;
         return abi.encode(keccak256("circle-cctpx-execute-success"));
+    }
+    function bookMint(bytes32 id,uint256 n,bytes32 key) external open(384) nonReentrant {
+        _onlyEvidence();
+        require(_statusOf(id)>=State.Fulfilled);
+        address a=_intent(id).asset;
+        _capital[a]+=n;
+        require(_held(a)>=_capital[a]);
+        _classify(id,n,key);
     }
     event Mint(bytes32 indexed id,bytes32 indexed nonce,bytes32 indexed messageHash);
     function _dependencies() private view returns(bytes32){
@@ -109,21 +123,9 @@ ${c.cctp?`
         if(hook!=0)evidence.recheck(id,m);
         _capital[asset]+=n;
         bytes32 proof=keccak256(m);
-        _classify(id,asset,n,proof);
+        _classify(id,n,proof);
         emit Mint(id,nonce,proof);
     }`:''}
-    function _classify(bytes32 id,address asset,uint256 n,bytes32 proof) private {
-        if(_statusOf(id)==State.Failed){
-            _active(256);
-            require(!usedProof[proof] && n!=0);
-            usedProof[proof]=true;
-            _intent(id).proof=proof;
-            escrowed[asset]+=n;
-            _resolution(id).received+=n;
-            refundable[id]+=n;
-            emit UserEscrow(id,_intent(id).beneficiary,refundable[id]);
-        }else _credit(id,proof,n);
-    }
     mapping(bytes32=>uint256) public refundable;
     event UserEscrow(bytes32 indexed id,address indexed beneficiary,uint256 remaining);
     // Anyone may relay. The verified beneficiary is immutable and cannot be redirected.

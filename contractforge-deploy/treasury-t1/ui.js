@@ -134,7 +134,7 @@ function render(){
         const info=kind+' · T'+version+' · '+net.label+' ('+chain+') · '+next.capacity+
           '\nFile validated locally. Identity and financial readiness remain unverified.'+
           '\nThis replaces the local draft and saves addresses in this browser. Review permissions, fees and limits again.';
-        const detail='File (UTF-8) · '+ethers.utils.id(text)+'\nOriginal source · '+original+'\nT4.7 source · '+hash+'\n\n'+(diff||'No configuration differences.');
+        const detail='File (UTF-8) · '+ethers.utils.id(text)+'\nOriginal source · '+original+'\nT4.8 source · '+hash+'\n\n'+(diff||'No configuration differences.');
         if(!await decide(title,info,'Confirm Import',detail)||checkpoint!==revision||current!==c)return;
         if(gov)governanceBuilds.clear();
         Object.assign(c,next);
@@ -274,7 +274,7 @@ function render(){
     render();
   };
   if(wide)note(identity,'A compromised quorum can raise budgets up to technical limits. Separate signing keys from operational roles. No permanent commercial amount ceiling. Every payment still needs positive amounts, a governed budget and available capital. Zero reserve means no floor. Zero exposure blocks exposure. Use permissions to disable operations. Fee ceilings remain fixed. Amounts and cumulative totals must fit uint256. Network, token and Circle limits still apply.');
-  note(identity,'Import T4–T4.7 reviews, T4.7 Solidity or a recognized legacy reference source. Use the same chain and contract type. Exports include public addresses. Keep backups private.');
+  note(identity,'Import T4–T4.8 reviews, T4.8 Solidity or a recognized legacy reference source. Use the same chain and contract type. Exports include public addresses. Keep backups private.');
   note(identity,'Deployment mode · '+(gov?'Governed signer changes · fixed chain':c.linked?'Governance address at construction':'Fixed owner and chain'));
   if(arc[chain]&&!gov)note(identity,'Use the verified asset buttons below. Limits are entered in whole tokens or fractions. The Vault never adds native USDC to the ERC-20 balance.');
   const roles=group(2,'Governance & Signers',true);
@@ -404,7 +404,7 @@ function render(){
     }
   }
   const review=group(10,'Review & Generate',true);
-  note(review,'T4.7 · Experimental. Compile A first for linked deployment. Review dependency implementations and administrators independently. A runtime hash alone cannot identify a proxy upgrade.');
+  note(review,'T4.8 · Experimental. Compile A first for linked deployment. Review dependency implementations and administrators independently. A runtime hash alone cannot identify a proxy upgrade.');
   if(!gov){
     const panel=add(review,'details');add(panel,'summary','','Route pricing and recovery');
     note(panel,'Use the signed origin chain ID, domain, route version and emitter. For funded orders use version 0. Apply the resulting module with setAppFee for this asset and application through delayed governance. An explicit zero waives the fee.');
@@ -451,7 +451,7 @@ function render(){
       exportRow.replaceChildren();
       note(exportRow,'Workspace: choose Import current builder. Save any existing edits first.');
       const valid=()=>serial===revision && pendingSource===src;
-      if(!src.code.startsWith('// SPDX-License-Identifier: MIT\n// ContractForge '+'T4.7') ||
+      if(!src.code.startsWith('// SPDX-License-Identifier: MIT\n// ContractForge '+'T4.8') ||
         !src.code.includes('pragma solidity ^0.8.24;') || !src.code.includes('contract '+src.name+' is ReentrancyGuard') ||
         !src.code.trimEnd().endsWith('}'))throw Error('Incomplete Treasury source. Regenerate before export.');
       const digest=ethers.utils.id(src.code);
@@ -474,8 +474,15 @@ function render(){
           button(exportRow,'Export review',()=>{
             if(!valid()||window.cfTreasury.reason(src))return;
             const args=ctorSummary();
-            const report={schemaVersion:'4.7',...manifest,configuration,
+            const report={schemaVersion:'4.8',...manifest,configuration,
               qualification:{financial:false,reviewed:false,monitored:false},
+              deploymentPlan:{version:5,creation:'atomic children',chain,capacity:configuration.capacity,
+                children:gov?(result.registryAbi?['TreasuryRouteRegistry']:[]):['TreasuryEvidence'],
+                dependencies:{tokens:src.labTokens,endpoints:src.labEndpoints,parent:src.labGovernance?.verifiedBuild?.hash},
+                sequence:gov?['simulate','verify governance and directory','check owner before pairing']:
+                  ['simulate','verify owner, Evidence and pause mask','bind by quorum','reconcile before selective activation'],
+                initWithArguments:manifest.initBytes+32*new ethers.utils.Interface(result.abi).deploy.inputs.length,
+                initialExposure:gov?'review signer limits':'paused',requiresIndependentReview:true},
               constructorFields:args,constructorStatus:args.length?'Pending on-chain governance verification':'No parameters'};
             if(!gov)report.authorization={schema,domain:{name:'ContractForge Treasury',version:'4',chainId:chain,verifyingContract:'Requires deployed Vault address'}};
             if(c.cctp)report.destination={domain:26,transmitter:arc[chain][2],messenger:arc[chain][3],standardFinality:2000};
@@ -517,6 +524,8 @@ function showGuide(){
     '8. Verify finality, A runtime and roles before binding initialGovernance in B.',
     '9. Verify A directory, B owner, evidence(), registry() and paused domains. Approve exact selectors on each target and a separate funding route.',
     '10. On Arc with Circle, approve bindVault(B) on the original directory through A and verify governor(), authorityVault() and matching Evidence. Outside Arc, approve PairVault (action 18) through A before funding. Test quorum, recognized capital, payment, reimbursement, late recovery and withdrawal.',
+    'V5 · Children are created atomically. If interrupted, check the original receipt and child pointers before proceeding. Never initialize a replacement from an unverified address.',
+    'Historical mint recovery requires an independent finalized receipt, a delayed review and financial signatures. An unexplained deposit remains unclassified.',
     'Check constructor gas and exact runtime on the connected provider before Publish. Verify initial pause masks, exposure, registered assets and authorized roles before funding.',
     'Circle routes require a Vault-only destination caller. Verify the service and Token Manager, reconcile the billing journal and review governance proposals before opening any lane.',
     '11. Verify guardian and signer separation. Simulate funding, selective pauses, escrow claims, source changes, emergency isolation and recovery. Require separate financial qualification.',

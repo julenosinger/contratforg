@@ -69,6 +69,8 @@ try{
  console.log('PASS both creation simulations and mismatched runtime rejection');
  const v=await deploy(B['<stdin>:'+b.name],g.address);
  const e=new ethers.Contract(await v.evidence(),B['<stdin>:TreasuryEvidence'].abi,rpc.getSigner(1));
+ assert.equal(await e.vault(),v.address); assert.equal(await v.owner(),g.address);
+ assert.equal(String(await v.stops()),"63"); await assert.rejects(v.connect(rpc.getSigner(2)).estimateGas.unpause());
  const wait=async tx=>(await tx).wait();
  const k=v.interface.getSighash('unpause');
  for(const [id,action,value] of [[1,6,1],[2,1,0]]){
@@ -101,6 +103,21 @@ try{
  assert.equal(j.reserve(event,terms,'vault').submit,false);
  db.close();
  console.log('PASS compiled governance identity, two proposals, service ledger to actual local Vault and duplicate rejection',row.fee,receipt.gasUsed.toString());
+ // Independently compare all ten packed policy fields, including the EVM
+ // 256-bit shift case and single-byte values beside 32-byte boundaries.
+ for(const bytes of [1,2,15,16,17,31,32]){
+   const top=(1n<<BigInt(8*bytes))-1n,fmt=x=>u.formatUnits(x,18);
+   const limits=[3n,8n,1n,top-1n,top-2n,11n,top-3n,17n,31n,top];
+   const fields=['minimum','target','emergency','exposure','maxPending','maxPayment','dailyPayments','single','withdrawal','daily'];
+   const asset={...b.assets[0],...Object.fromEntries(fields.map((k,i)=>[k,fmt(limits[i])]))};
+   const sample=compile({...b,assets:[asset]});
+   const probe=await deploy(sample['<stdin>:'+b.name],g.address);
+   const policy=await probe.policy(ethers.constants.AddressZero);
+   assert.equal(policy.decimals,18);
+   assert(policy.enrolled&&policy.deposit&&policy.withdraw&&policy.fulfill);
+   assert.deepEqual(policy.limits.map(String),limits.map(String));
+ }
+ console.log('PASS deployed policy vectors with 1, 2, 15, 16, 17, 31 and 32 byte unsigned fields');
 }finally{child.kill()}
 
 const {watch,approval}=await import('./operations47.mjs');
@@ -119,3 +136,42 @@ for(const row of obsDB.prepare('SELECT * FROM observations ORDER BY seq').all())
 }
 assert.equal(obsDB.prepare('SELECT COUNT(*) n FROM observations WHERE accepted=0').get().n,3);
 console.log('PASS versioned manifest, durable incident chain, stale observation, recovery and finalized divergence');
+
+const {gate,observationTip}=await import('./coordinator48.mjs');
+let anchored=ethers.constants.HashZero;
+const witness={read:async()=>anchored,compareAndSwap:async(_,before,next)=>{
+  if(anchored!==before)return false;
+  anchored=next;return true;
+}};
+const db48=new DatabaseSync(':memory:');
+for(const who of ['relayer','verifier','fee','coordinator','settlement','recovery']){
+ const decision=await gate(db48,watcher,who,witness);
+ assert.equal(decision.disposition,['settlement','recovery'].includes(who)?'verify-existing-proof':'admit');
+}
+for(const d of [{now:1300},{secondary:{...provider,getBlock:async()=>{throw Error('outage');}}},
+ {report:{...report,signatures:[]}}, {secondary:{...provider,getCode:async()=>'0x6001'}},
+ {secondary:{...provider,getStorageAt:async()=>u.hexZeroPad(addr(18),32)}}]){
+ assert.equal((await gate(db48,{...watcher,...d},'relayer',witness)).allowNew,false);
+ assert.equal(anchored,observationTip(db48,watcher));
+}
+assert((await gate(db48,watcher,'relayer',witness)).allowNew);
+db48.exec('DELETE FROM observations WHERE seq=(SELECT MAX(seq) FROM observations)');
+assert.equal((await gate(db48,watcher,'fee',witness)).allowNew,false);
+db48.exec('UPDATE observations SET accepted=0 WHERE seq=1');
+assert.throws(()=>observationTip(db48,watcher),/Corrupt/);
+db48.close();
+assert.equal((await gate(db48,watcher,'coordinator',witness)).allowNew,false);
+anchored=ethers.constants.HashZero;
+const lost=new DatabaseSync(':memory:');
+assert(!(await gate(lost,watcher,'fee',{...witness,compareAndSwap:async()=>false})).allowNew);
+assert(!(await gate(lost,watcher,'fee',witness)).allowNew);
+lost.close();
+console.log('PASS six consumer gates, outage, signatures, external tip rollback, storage and CAS failure');
+
+const competing=new DatabaseSync(':memory:');
+anchored=ethers.constants.HashZero;
+const incident={...watcher,audit:async()=>{await watch(competing,{...watcher,now:1300});}};
+assert(!(await gate(competing,incident,'coordinator',witness)).allowNew);
+assert.equal(anchored,ethers.constants.HashZero);
+competing.close();
+console.log('PASS concurrent incident cannot take the place of the checked observation');

@@ -89,7 +89,7 @@ try{
       await p.goto(url+kind+'&preset=elligentt');
       await p.locator('#treAdvanced input[type=file]').setInputFiles(file);
       await button('Confirm Import').click();
-      await p.getByText(/Imported T4\.[56]/).first().waitFor();
+      await p.getByText(/Imported T4\.[567]/).first().waitFor();
       await p.check('#t1-confirmed');
       await button('Generate contract').click();
       await p.waitForFunction(()=>document.querySelector('#treAdvanced [role=status]').textContent.includes('Generated'));

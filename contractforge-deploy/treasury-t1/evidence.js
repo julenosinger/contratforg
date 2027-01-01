@@ -15,6 +15,7 @@ interface ICandidate {
     function paused() external view returns(bool);
 }
 interface IReview {
+    ${c.cctp?'function bookMint(bytes32 id,uint256 amount,bytes32 logKey) external;':''}
     function closed(address a) external view returns(bool);
     function applyRisk(address a,uint256[10] calldata x) external;
     function owner() external view returns(address);
@@ -41,7 +42,21 @@ contract TreasuryEvidence {
     bytes32 public constant TYPEHASH=keccak256("${schema}");
     mapping(bytes32=>bool) public consumed;
     mapping(bytes32=>bool) public nonces;
-    mapping(bytes32=>Order) private orders;
+    // Canonical Order ABI columns, independent of Solidity struct packing.
+    mapping(bytes32=>bytes32[24]) private orders;
+    function _readOrder(bytes32 id) private view returns(Order memory o){
+        bytes32[24] memory columns=orders[id];
+        assembly ("memory-safe") {o:=columns}
+    }
+    function _store(Order calldata o) private {
+        // Solidity validates each narrow field during digest calculation.
+        bytes32[24] storage columns=orders[o.id];
+        assembly ("memory-safe") {
+            for {let j:=0} lt(j,24) {j:=add(j,1)} {
+                sstore(add(columns.slot,j),calldataload(add(o,mul(j,32))))
+            }
+        }
+    }
     ${c.cctp?'IRouteBook public registry; bytes32 private registryCode;':''}
     mapping(bytes32=>bytes32) public expected;
     mapping(bytes32=>bytes32) public assigned;
@@ -70,7 +85,7 @@ ${c.cctp?`        address directory=IRouteAuthority(initialOwner).directory();
         registry.seed(${c.mask},${c.fastMask},${c.routeCap});`:''}
     }
     ${c.cctp?`
-    function circleOrder(bytes32 id) external view returns(bool){return orders[id].routeVersion!=0;}
+    function circleOrder(bytes32 id) external view returns(bool){return uint256(orders[id][21])!=0;}
     function routes(uint32 d) external view returns(uint256,address,address,bool){return registry.legacy(d);}
     function setRoute(uint32 d,bool enabled) external {
         (uint32 version,)=registry.status(d,0x3600000000000000000000000000000000000000);
@@ -130,8 +145,8 @@ ${c.cctp?`        address directory=IRouteAuthority(initialOwner).directory();
         if(accept && key!=0)delete reviews[key];
     }`:''}
     function order(bytes32 id) external view returns(Order memory){
-        // 24 static fields. Copy with Solidity packing rules before returning ABI words.
-        Order memory o=orders[id];
+        // 24 static fields. Return ABI words in schema order.
+        Order memory o=_readOrder(id);
         assembly ("memory-safe") {return(o,768)}
     }
     function digest(Order calldata o) public view returns(bytes32){
@@ -158,7 +173,7 @@ ${c.cctp?`        address directory=IRouteAuthority(initialOwner).directory();
         ${c.cctp?'':`require(o.sourceChain!=0 && o.sourceChain!=block.chainid && o.sourceTx!=0);
         require(o.application!=0 && o.emitter!=address(0));
         require(o.sourceSender!=address(0) && o.sourceToken!=address(0) && o.nonce!=0);`}
-        require(o.net+o.fee==o.gross && o.net>0 && orders[o.id].id==0);
+        require(o.net+o.fee==o.gross && o.net>0 && orders[o.id][0]==0);
         bytes32 op=keccak256(abi.encode(o.sourceChain,o.sourceTx,o.logIndex));
         require(!consumed[op] && !nonces[o.nonce] && (o.operator==address(0) || !invoiced[op]));
         bytes32 d=digest(o);
@@ -167,14 +182,17 @@ ${c.cctp?`        address directory=IRouteAuthority(initialOwner).directory();
         bool historical;
         consumed[op]=true;
         nonces[o.nonce]=true;
-        orders[o.id]=o;
+        _store(o);
         ${c.cctp?`require(address(registry).codehash==registryCode);
         if(o.routeVersion!=0){
-            _unused(o.circleNonce);
+            if(o.operator!=address(0))_unused(o.circleNonce);
+            else require(o.circleNonce!=0 && !usedNonce[o.circleNonce]);
             require(reservedNonce[o.circleNonce]==0);
             reservedNonce[o.circleNonce]=o.id;
         }
-        historical=registry.reserve(o.id);`:`
+        historical=registry.reserve(o.id);
+        if(o.operator==address(0) && o.routeVersion!=0 && ITransmitter(${c.transmitter}).usedNonces(o.circleNonce)!=0)
+            historical=true;`:`
         require(o.routeVersion==0 && o.finality==0 && o.circleNonce==0 && o.maxFee==0 && o.burnAmount==0);
         historical=_source(o,true);`}
         if(o.operator==address(0)){
@@ -200,7 +218,7 @@ ${c.cctp?`        address directory=IRouteAuthority(initialOwner).directory();
         IReview v=IReview(vault);
         require(_role(0,msg.sender) && (_stops()&256)==0 && v.intentState(id)>=2);
         _unused(nonce);
-        require(reservedNonce[nonce]==id && assigned[nonce]==0 && expected[id]==0 && orders[id].burnAmount!=0);
+        require(reservedNonce[nonce]==id && assigned[nonce]==0 && expected[id]==0 && uint256(orders[id][15])!=0);
         assigned[nonce]=id;
         expected[id]=nonce;
         emit MessageBound(id,nonce);
@@ -215,6 +233,28 @@ ${c.cctp?`        address directory=IRouteAuthority(initialOwner).directory();
         expected[id]=next;
         assigned[next]=id;
         emit Replaced(id,oldNonce,next);
+    }
+    // No mint, delegation or external issuer call. Order and receipt have distinct approvals.
+    // Proof prefix: destination tx, log index, finalized block hash, evidence root, expiry.
+    event HistoricalMint(bytes32 indexed id,bytes32 indexed key,bytes32 indexed nonce,bytes32 digest,uint256 amount);
+    function recoverMint(bytes32 id,bytes calldata m,bytes calldata proof) external {
+        require(_role(4,msg.sender) && address(registry).codehash==registryCode);
+        bytes32 nonce=bytes32(m[12:44]);
+        require(id!=0 && nonce!=0 && reservedNonce[nonce]==id && !usedNonce[nonce]);
+        require(expected[id]==0 || expected[id]==nonce);
+        require(ITransmitter(${c.transmitter}).usedNonces(nonce)==1);
+        (uint256 n,bytes32 pin)=registry.historical(id,m,vault);
+        bytes32 key=keccak256(abi.encode(block.chainid,proof[:64]));
+        require(bytes32(proof[:32])!=0 && bytes32(proof[64:96])!=0 && bytes32(proof[96:128])!=0);
+        require(uint256(bytes32(proof[128:160]))>=block.timestamp);
+        bytes32 d=keccak256(abi.encode(separator,address(this),IReview(vault).permissionEpoch(),orders[id],keccak256(m),pin,keccak256(proof[:160])));
+        require(reviews[d]==bytes32(proof[96:128]) && _role(0,registry.verifyQuorum(d,proof[160:])));
+        delete reviews[d];
+        usedNonce[nonce]=true;
+        assigned[nonce]=id;
+        expected[id]=nonce;
+        IReview(vault).bookMint(id,n,key);
+        emit HistoricalMint(id,key,nonce,d,n);
     }
     function recheck(bytes32 id,bytes calldata m) external view onlyVault {
         registry.validate(id,m,vault);

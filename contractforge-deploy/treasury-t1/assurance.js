@@ -58,7 +58,7 @@ export function observationDigest(report,u=ethers.utils){
      ![manifest,anchor].every(x=>u.isHexString(x,32)&&BigInt(x))||!BigInt(vault))throw Error('Invalid checkpoint');
   return u.keccak256(u.defaultAbiCoder.encode(
     ['string','uint256','address','uint256','bytes32','bytes32','uint256'],
-    ['ContractForge dependencies 4.7',chain,vault,height,anchor,manifest,validUntil]));
+    ['ContractForge dependencies 4.8',chain,vault,height,anchor,manifest,validUntil]));
 }
 export function verifyObservation(report,{chain,vault,verifiers,quorum,now},u=ethers.utils){
   const digest=observationDigest(report,u);
