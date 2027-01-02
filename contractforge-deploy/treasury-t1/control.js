@@ -23,6 +23,7 @@ export function controls(c){
     event Risk(address indexed asset,uint256 indexed version,uint256[10] beforePolicy,uint256[10] afterPolicy);
     event Closed(address indexed asset);
     event GlobalPolicy(uint256 version,uint256 oldFee,uint256 newFee,uint256 oldLife,uint256 newLife);
+    function _advance() private {++permissionEpoch;++policyVersion;}
     function _active(uint256 mask) private view {require(stops & mask==0);}
     modifier open(uint256 mask){_active(mask);_;}
     function _stable() private view {require(!_reentrancyGuardEntered());}
@@ -32,7 +33,7 @@ export function controls(c){
     function _stop(uint256 next,bool restrictive) private {
         emit Breaker(stops,next,msg.sender);
         if(restrictive){
-            ++permissionEpoch;++policyVersion;
+            _advance();
             if(pendingOwner!=address(0))_clearPending();
         }
         stops=next;
@@ -138,14 +139,16 @@ export function controls(c){
     }
     function closeAsset(address a) external governance {
         _delay();
-        require(!_closed(a) && ${c.unlimited?'_policy(a).enrolled':'_policy(a).single>0'} && outstanding[a]==0 && _book(a).locked==0 && _book(a).pending==0);
-        require(_policy(a).limits[7]>0 && _policy(a).limits[8]>0);
+        Policy storage p=_policy(a);
+        Book storage b=_book(a);
+        require(!_closed(a) && ${c.unlimited?'p.enrolled':'p.single>0'} && outstanding[a]==0 && b.locked==0 && b.pending==0);
+        require(p.limits[7]>0 && p.limits[8]>0);
         closed[a]=true;
-        _policy(a).limits[0]=0;
-        _policy(a).limits[2]=0;
-        _policy(a).deposit=false;
-        _policy(a).fulfill=false;
-        _policy(a).withdraw=true;
+        p.limits[0]=0;
+        p.limits[2]=0;
+        p.deposit=false;
+        p.fulfill=false;
+        p.withdraw=true;
         emit Closed(a);
     }
 `;

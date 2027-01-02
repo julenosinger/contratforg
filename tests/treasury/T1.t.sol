@@ -6,7 +6,7 @@ import {ElligenttTreasuryVaultV2 as V,TreasuryEvidence as E,Order} from "./Vault
 import {FundedVault,Order as FOrder} from "./Funded.sol";
 
 import {NativeGov} from "./NativeGov.sol";
-import {NativeVault,Order as NOrder} from "./Native.sol";
+import {NativeVault,TreasuryEvidence as NE,Order as NOrder} from "./Native.sol";
 import {RollingVault as RV} from "./RV.sol";
 interface Vm {
     function addr(uint256) external pure returns(address);
@@ -162,6 +162,7 @@ contract T1 is Signing {
         require(locked==flow.reserved() && pending==flow.owed());
         require(free+locked+pending==90e6 && locked+pending<=80e6);
         require(t.balanceOf(address(v))>=locked+10e6);
+        require(t.balanceOf(address(v))==v.accounted(USD)+v.quarantine(USD));
     }
     function proposal(G.Action k,address a,address b,uint256 n,bytes memory data) internal returns(uint256 id){
         vm.prank(actor(1));id=g.propose(k,a,b,n,data);
@@ -786,9 +787,88 @@ contract T1 is Signing {
         vm.expectRevert();vm.prank(actor(6));v.pause();
         require(v.stops()==191 && g.paused());
     }
+    // Destination coordinates must not change with accounting purpose.
+    function _permit(address asset,uint256 amount,bytes32 txRef) internal returns(bytes memory proof) {
+        bytes memory prefix=abi.encode(txRef,uint256(3),keccak256("block"),ID,block.timestamp+5 days);
+        bytes32 subject=keccak256(abi.encode(ev.separator(),address(ev),v.permissionEpoch()+1,
+            E.attestCredit.selector,asset,amount,keccak256(prefix)));
+        delayed(abi.encodeCall(E.review,(subject,ID)));
+        vm.prank(address(g));ev.review(subject,ID);
+        proof=bytes.concat(prefix,signature(subject));
+    }
+    function _certify(address asset,uint256 n,bytes32 txRef) internal {
+        bytes memory proof=_permit(asset,n,txRef);
+        vm.prank(actor(9));ev.attestCredit(asset,n,proof);
+    }
+    function testCommonRecognitionCannotFrontRunHistoricalCredit() public {
+        bytes memory m=prep(0,0);
+        Messenger(MT).mark(bytes32(uint256(99)),1);
+        t.mint(address(v),10e6);
+        bytes memory cert=_certificate(m,ID,6 days);
+        delayed(abi.encodeCall(V.reconcile,(USD,10e6,false)));
+        vm.prank(address(g));vm.expectRevert();v.reconcile(USD,10e6,false);
+        require(v.quarantine(USD)==10e6 && v.books(USD).pending==10e6);
+        _receipt(m,cert);
+        require(v.quarantine(USD)==0 && v.books(USD).pending==0);
+        // Even an unrelated top-up and a second approved classification cannot
+        // create capital using the same destination tx/log.
+        t.mint(address(v),10e6);
+        _certify(USD,10e6,ID);
+        delayed(abi.encodeCall(V.reconcile,(USD,10e6,false)));
+        vm.prank(address(g));vm.expectRevert();v.reconcile(USD,10e6,false);
+        require(v.quarantine(USD)==10e6 && v.books(USD).earned==100000);
+    }
+    function testConflictingReceiptCannotClearDebt() public {
+        bytes memory m=prep(0,0);
+        Messenger(MT).mark(bytes32(uint256(99)),1);
+        t.mint(address(v),10e6);
+        _certify(USD,10e6,ID);
+        delayed(abi.encodeCall(V.reconcile,(USD,10e6,false)));
+        vm.prank(address(g));v.reconcile(USD,10e6,false);
+        t.mint(address(v),10e6);
+        bytes memory cert=_certificate(m,ID,4 days);
+        vm.expectRevert();_receipt(m,cert);
+        require(v.quarantine(USD)==10e6 && v.books(USD).pending==10e6 && v.books(USD).earned==0);
+        require(!ev.usedNonce(bytes32(uint256(99))));
+    }
+    function testCreditAuthorizationSeparation() public {
+        t.mint(address(v),500);
+        bytes memory proof=_permit(USD,200,ID);
+        vm.expectRevert();ev.attestCredit(USD,200,proof);
+        vm.expectRevert();vm.prank(actor(9));ev.attestCredit(USD,201,proof);
+        vm.expectRevert();vm.prank(actor(9));ev.attestCredit(EUR,200,proof);
+        proof[0]^=0x01;
+        vm.expectRevert();vm.prank(actor(9));ev.attestCredit(USD,200,proof);
+        proof[0]^=0x01;
+        vm.prank(actor(9));ev.attestCredit(USD,200,proof);
+        vm.expectRevert();vm.prank(actor(9));ev.attestCredit(USD,200,proof);
+        vm.expectRevert();ev.takeCredit(USD,200);
+        vm.prank(address(g));v.removeOperator(actor(8));
+        delayed(abi.encodeCall(V.reconcile,(USD,200,false)));
+        vm.prank(address(g));vm.expectRevert();v.reconcile(USD,200,false);
+        require(v.quarantine(USD)==500 && v.getAvailableLiquidity(USD)==90e6);
+    }
+    function testExpiredOrInsufficientCreditIsAtomic() public {
+        bytes memory proof=_permit(USD,200,ID);
+        t.mint(address(v),199);
+        vm.prank(actor(9));vm.expectRevert();ev.attestCredit(USD,200,proof);
+        t.mint(address(v),1);
+        vm.prank(actor(9));ev.attestCredit(USD,200,proof);
+        delayed(abi.encodeCall(V.reconcile,(USD,200,false)));
+        vm.prank(address(v));t.transfer(address(123),1);
+        vm.prank(address(g));vm.expectRevert();v.reconcile(USD,200,false);
+        t.mint(address(v),1);
+        vm.warp(block.timestamp+4 days);
+        vm.prank(address(g));vm.expectRevert();v.reconcile(USD,200,false);
+        _certify(USD,200,ID);
+        delayed(abi.encodeCall(V.reconcile,(USD,200,false)));
+        vm.prank(address(g));v.reconcile(USD,200,false);
+        require(v.quarantine(USD)==0 && v.books(USD).earned==0);
+    }
     function testDirectDonationAndGovernedReconciliation() external {
         t.mint(address(v),200);
         require(v.getAvailableLiquidity(USD)==90e6);
+        _certify(USD,200,ID);
         delayed(abi.encodeCall(V.reconcile,(USD,201,false)));
         vm.prank(address(g));vm.expectRevert();v.reconcile(USD,201,false);
         delayed(abi.encodeCall(V.reconcile,(USD,200,false)));
@@ -1349,7 +1429,7 @@ contract Flow is Signing {
 }
 
 contract FundedTest is Signing {
-    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V4.8 Fixed");}
+    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V4.9 Fixed");}
     Vm constant vm=Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
     function actor(uint256 i) internal pure returns(address){if(i==5)return vm.addr(0xa11ce);return address(uint160(uint256(keccak256(abi.encodePacked("local test ",vm.toString(i))))));}
     function testExactPullAndZeroFee() public {
@@ -1396,7 +1476,7 @@ contract NativeTest is Signing {
     Vm constant vm=Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
     NativeVault vault;
     bool reject;
-    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V4.8 Fixed");}
+    function treasuryAuthority() external pure returns(bytes32){return keccak256("ContractForge Governance V4.9 Fixed");}
     receive() external payable {
         require(!reject);
         (bool ok,)=address(vault).call(abi.encodeCall(NativeVault.withdraw,(address(0),1)));
@@ -1443,6 +1523,35 @@ contract NativeTest is Signing {
         vm.expectRevert();vm.prank(payer);vault.settleNative{value:1}(id);
         vault.unpause();vault.claimCancelled(id,1);
         require(address(421).balance==1 && vault.accounted(address(0))==0);
+    }
+    function testNativeQuarantineBindsTopLevelPayment() public {
+        vm.chainId(1);
+        vault=new NativeVault(address(this));
+        vault.unpause();
+        vm.deal(address(vault),11 ether);
+        require(vault.quarantine(address(0))==11 ether && vault.getAvailableLiquidity(address(0))==0);
+        bytes memory recognition=abi.encodeCall(NativeVault.reconcile,(address(0),11 ether,false));
+        vault.schedule(keccak256(recognition));
+        vm.warp(block.timestamp+86401);
+        vm.expectRevert();vault.reconcile(address(0),11 ether,false);
+        bytes32 transaction=keccak256("top-level transfer");
+        bytes32 root=keccak256("approved finality report");
+        bytes memory prefix=abi.encode(transaction,type(uint256).max,keccak256("block"),root,block.timestamp+3 days);
+        bytes32 d=keccak256(abi.encode(vault.evidence().separator(),address(vault.evidence()),
+            vault.permissionEpoch()+1,E.attestCredit.selector,address(0),11 ether,keccak256(prefix)));
+        vault.schedule(keccak256(abi.encodeWithSignature("review(bytes32,bytes32)",d,root)));
+        vm.warp(block.timestamp+86401);
+        vault.evidence().review(d,root);
+        bytes memory proof=bytes.concat(prefix,signature(d));
+        address settlement=address(uint160(uint256(keccak256("local test 9"))));
+        NE witness=vault.evidence();
+        vm.prank(settlement);witness.attestCredit(address(0),11 ether,proof);
+        vault.schedule(keccak256(recognition));
+        vm.warp(block.timestamp+86401);
+        vault.reconcile(address(0),11 ether,false);
+        bytes32 key=keccak256(abi.encode(block.chainid,abi.encode(transaction,type(uint256).max)));
+        require(vault.usedProof(key) && vault.getAvailableLiquidity(address(0))==1 ether);
+        require(vault.quarantine(address(0))==0 && vault.accounted(address(0))==11 ether);
     }
     function testNativeReentryAndRollback() external {
         vm.chainId(1);

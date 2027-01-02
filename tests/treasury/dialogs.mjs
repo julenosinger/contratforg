@@ -89,7 +89,7 @@ try{
       await p.goto(url+kind+'&preset=elligentt');
       await p.locator('#treAdvanced input[type=file]').setInputFiles(file);
       await button('Confirm Import').click();
-      await p.getByText(/Imported T4\.[567]/).first().waitFor();
+      await p.getByText(/Imported T4\.[5678]/).first().waitFor();
       await p.check('#t1-confirmed');
       await button('Generate contract').click();
       await p.waitForFunction(()=>document.querySelector('#treAdvanced [role=status]').textContent.includes('Generated'));
@@ -100,7 +100,23 @@ try{
       const download=p.waitForEvent('download');
       await button('Export source').click();
       assert(fs.readFileSync(await (await download).path(),'utf8')===expected);
-      console.log('PASS offline private migration, compilation and export',kind);
+      const backup=p.waitForEvent('download');
+      await button('Export review').click();
+      const buffer=fs.readFileSync(await (await backup).path());
+      const review=JSON.parse(buffer.toString('utf8'));
+      assert.equal(review.schemaVersion,'4.9');
+      assert.equal(review.deploymentPlan.integrity.unidentified,'quarantined');
+      assert.equal(review.qualification.financial,false);
+      const restored=await migrate(buffer.toString('utf8'),kind,5042,oz);
+      assert(source({...restored.draft,confirmed:true})===expected,'Review failed exact regeneration');
+      await p.locator('#treAdvanced input[type=file]').setInputFiles({name:'local.json',mimeType:'application/json',buffer});
+      await button('Confirm Import').click();
+      await p.getByText(/Imported T4\.9/).first().waitFor();
+      await p.check('#t1-confirmed');
+      await button('Generate contract').click();
+      await p.waitForFunction(()=>document.querySelector('#treAdvanced [role=status]').textContent.includes('Generated'));
+      assert(await p.evaluate(x=>pendingSource.code===x,expected),'Round-trip mismatch');
+      console.log('PASS offline private migration, compilation and export with T4.9 review round trip',kind);
     }
   }
   await p.goto(url+'vault&chain=4663');

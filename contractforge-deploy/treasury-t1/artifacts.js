@@ -5,7 +5,7 @@ import {decide} from './dialog.js';
 const get=id=>document.getElementById(id);
 const historyKey='cf:treasury:history:2';
 const hash=x=>ethers.utils.id(typeof x==='string'?x:JSON.stringify(x));
-const isTreasury=s=>s?.template==='treasury'||s?.template?.startsWith('treasury-')||/ContractForge T[1234](?:\.[1234567])? \| maturity: experimental/.test(s?.code||'');
+const isTreasury=s=>s?.template==='treasury'||s?.template?.startsWith('treasury-')||/ContractForge T[1234](?:\.[123456789])? \| maturity: experimental/.test(s?.code||'');
 const advanced=s=>isTreasury(s)&&s.template!=='treasury';
 let selected, last, archive=[];
 try{const rows=JSON.parse(localStorage.getItem(historyKey)||'[]');if(Array.isArray(rows))archive=rows;}catch{}
@@ -93,8 +93,33 @@ export function reason(s){
   if(typeof multichainMode!=='undefined' && multichainMode!=='single')return 'Use a single network for this Treasury build.';
   if(!selected||selected.s!==s||selected.b.source!==hash(s.code)||selected.b.target!==s.name||selected.version!==get('solcVersion').value)
     return 'Generate and compile this Treasury configuration locally before publishing.';
-  if(selected.b.chain!==NETWORKS[activeNetwork].chainIdDec)return 'Treasury chain changed.';
+  const {b,plan,abi,artifact,code}=selected;
+  if(b.chain!==NETWORKS[activeNetwork].chainIdDec||s.chain!==b.chain)return 'Treasury chain changed.';
+  if(hash(b)!==artifact||hash(abi)!==b.abi||ethers.utils.keccak256(code)!==b.bytecode||
+    b.template!==s.template||b.dependencyPlan!==hash(plan)||
+    hash({chain:s.chain,parent:s.labGovernance?.verifiedBuild,operations:s.operations,tokens:s.labTokens,endpoints:s.labEndpoints})!==b.dependencyPlan)
+    return 'Treasury artifact or dependency plan changed. Regenerate and recompile.';
   return '';
+}
+// Read-only view of this local build. Online identity and constructor simulation
+// remain mandatory and are repeated against the selected provider at submission.
+export function wizardChecks(){
+  if(!advanced(pendingSource))return ['No advanced Treasury selected. Generate and compile the intended contract first.'];
+  const blocker=reason(pendingSource);
+  if(blocker)return [blocker];
+  const {b,plan,artifact,abi,s}=selected;
+  const args=new ethers.utils.Interface(abi).deploy.inputs;
+  const rows=[
+    b.target+' · chain '+b.chain+' · '+b.compiler+' · '+s.capacity,
+    'Source '+b.source+' · artifact '+artifact,
+    'Runtime '+b.runtimeBytes+' B · creation '+(b.initBytes+args.length*32)+' B including '+(args.length?args.map(x=>x.type+' '+x.name).join(', '):'no constructor arguments'),
+    'Dependency plan '+b.dependencyPlan+' · '+plan.tokens.length+' token checks · '+plan.endpoints.length+' service checks'
+  ];
+  if(b.chain===46623)rows.push('Blocked pending network identity review.');
+  if(args.length||s.initialOwner)rows.push(plan.parent?.hash?
+    'Required Governance runtime '+plan.parent.hash:'Missing Governance build. Compile A and regenerate B before publishing.');
+  rows.push('Pending provider checks · chain identity, gas, constructor data, child identity and runtime. Local compilation grants no financial authorization.');
+  return rows;
 }
 export function publish(){
   if(!advanced(pendingSource))return true;

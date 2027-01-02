@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const b=config();
 let count=0;
-for(const [version,build] of Object.entries({...archived,'4.8':generate})){
+for(const [version,build] of Object.entries({...archived,'4.9':generate})){
   for(const capacity of ['fixed','unlimited']){
     if(capacity==='unlimited'&&Number(version)<4.2)continue;
     for(const input of [{...gov,name:'OtherGovernance',tokens:addr(37)+' 8 0.01 1',routes:addr(40)+' 0x8456cb59'},
@@ -34,7 +34,7 @@ for(const [version,build] of Object.entries({...archived,'4.8':generate})){
 if(process.env.FIXTURES)for(const [file,kind] of [['A','governance'],['B','vault']]){
   const code=fs.readFileSync(process.env.FIXTURES+'/'+file+'.sol','utf8');
   const result=await migrate(code,kind,5042,oz);
-  assert(['4.3','4.4','4.5','4.6','4.7'].includes(result.version));
+  assert(['4.3','4.4','4.5','4.6','4.7','4.8'].includes(result.version));
   assert.equal(result.draft.capacity,'unlimited');
   const original=archived[result.version]({...result.draft,confirmed:true},oz).code;
   assert(original.trim()===code.trim());

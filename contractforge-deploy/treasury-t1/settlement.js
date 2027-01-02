@@ -15,11 +15,15 @@ export function settlement(c) {
             return(out,128)
         }
     }
+    function _use(bytes32 proof) private {
+        require(proof!=0 && !usedProof[proof]);
+        usedProof[proof]=true;
+    }
     function _classify(bytes32 id,uint256 n,bytes32 proof) private {
         Intent storage i=_intent(id);
         Reconciliation storage r=_resolution(id);
-        require(n>0 && proof!=0 && !usedProof[proof]);
-        usedProof[proof]=true;
+        require(n>0);
+        _use(proof);
         if(i.proof==0)i.proof=proof;
         uint256 due=i.gross-r.received;
         uint256 credited=n>due?due:n;

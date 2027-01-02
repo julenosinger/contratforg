@@ -1,4 +1,4 @@
-// Private fixture runner. No network calls or private keys. Role impersonation only in Forge.
+// Private fixture runner. No network calls or private keys. Role impersonation and synthetic signers only in Forge.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -91,6 +91,26 @@ contract ReferenceTest {
         require(g.recognized(address(0))==99);
         roundTrip(EUR,1e6);roundTrip(BTC_ADDR,100000);
     }
+    ${extract('    function signOne','    function submit(V')}
+    function policy(bytes memory callData) private {
+        admin(address(v),abi.encodeCall(V.schedule,(keccak256(callData))));
+        admin(address(v.evidence()),callData);
+    }
+    function approveDirectReceipt() private {
+        // Original config has been asserted. Simulate a governed rotation on this
+        // ephemeral instance only. Never sign with the owner's real wallets.
+        admin(address(v),abi.encodeCall(V.setRole,(V.Role.Admin,vm.addr(0xa11ce),true)));
+        policy(abi.encodeCall(E.rotate,(${verifiers[0]},vm.addr(0xb001),2)));
+        policy(abi.encodeCall(E.rotate,(${verifiers[1]},vm.addr(0xb002),2)));
+        E ev=v.evidence();
+        bytes32 report=keccak256("local only");
+        bytes memory prefix=abi.encode(keccak256("transfer"),uint256(7),keccak256("header"),report,block.timestamp+8 days);
+        bytes32 d=keccak256(abi.encode(ev.separator(),address(ev),v.permissionEpoch()+1,
+            E.attestCredit.selector,EUR,uint256(12),keccak256(prefix)));
+        policy(abi.encodeCall(E.review,(d,report)));
+        bytes memory proof=bytes.concat(prefix,signature(d));
+        vm.prank(${b.Settlement});ev.attestCredit(EUR,12,proof);
+    }
     function testReferencePolicies() public {
         require(v.MAX_FEE()==500&&v.turboFeeBps()==100);
         admin(address(v),abi.encodeCall(V.setTurboFeeBps,(99)));
@@ -102,7 +122,13 @@ contract ReferenceTest {
         Token(EUR).mint(address(v),12);
         bytes memory repair=abi.encodeCall(V.reconcile,(EUR,12,false));
         admin(address(v),abi.encodeCall(V.schedule,(keccak256(repair))));
+        vm.warp(block.timestamp+86401);
+        vm.expectRevert();vm.prank(address(g));v.reconcile(EUR,12,false);
+        require(v.quarantine(EUR)==12 && v.getAvailableLiquidity(EUR)==0);
+        approveDirectReceipt();
+        admin(address(v),abi.encodeCall(V.schedule,(keccak256(repair))));
         admin(address(v),repair);
+        require(v.quarantine(EUR)==0);
         vm.prank(rebalancer);v.rebalance(EUR,address(g),12);
         require(g.unreconciled(EUR)==12);
         address extra=address(new Token());

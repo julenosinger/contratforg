@@ -105,7 +105,7 @@ try{
  console.log('PASS compiled governance identity, two proposals, service ledger to actual local Vault and duplicate rejection',row.fee,receipt.gasUsed.toString());
  // Independently compare all ten packed policy fields, including the EVM
  // 256-bit shift case and single-byte values beside 32-byte boundaries.
- for(const bytes of [1,2,15,16,17,31,32]){
+ for(let bytes=1;bytes<=32;bytes++){
    const top=(1n<<BigInt(8*bytes))-1n,fmt=x=>u.formatUnits(x,18);
    const limits=[3n,8n,1n,top-1n,top-2n,11n,top-3n,17n,31n,top];
    const fields=['minimum','target','emergency','exposure','maxPending','maxPayment','dailyPayments','single','withdrawal','daily'];
@@ -117,7 +117,7 @@ try{
    assert(policy.enrolled&&policy.deposit&&policy.withdraw&&policy.fulfill);
    assert.deepEqual(policy.limits.map(String),limits.map(String));
  }
- console.log('PASS deployed policy vectors with 1, 2, 15, 16, 17, 31 and 32 byte unsigned fields');
+ console.log('PASS deployed policy vectors with all 1 to 32 byte unsigned fields');
 }finally{child.kill()}
 
 const {watch,approval}=await import('./operations47.mjs');

@@ -54,12 +54,19 @@ try{
    assert.match(await status.textContent(),/Compiled/);
    assert(await page.evaluate(()=>!reqBlockReason() && window.cfTreasury.bind()?.b.runtimeBytes>0));
    assert.match(await page.locator('#treAdvanced aside').innerText(),/Artifact 0x[0-9a-f]{64}/);
+   assert(await page.evaluate(()=>{
+     const binding=window.cfTreasury.bind();
+     const old=binding.plan.chain;
+     binding.plan.chain=old+1;
+     try{return reqBlockReason().includes('dependency plan');}
+     finally{binding.plan.chain=old;}
+   }));
    await click('Copy complete source');
    const copied=await page.evaluate(()=>navigator.clipboard.readText());
    if(wide){
-     assert.match(copied,/^\/\/ SPDX-License-Identifier: MIT\n\/\/ ContractForge T4\.8 .*\npragma solidity/);
+     assert.match(copied,/^\/\/ SPDX-License-Identifier: MIT\n\/\/ ContractForge T4\.9 .*\npragma solidity/);
      assert.match(copied,/UNLIMITED_STRUCTURAL_CAPACITY=true/);
-   }else assert.match(copied,/^\/\/ SPDX-License-Identifier: MIT\n\/\/ ContractForge T4\.8 .*\npragma solidity/);
+   }else assert.match(copied,/^\/\/ SPDX-License-Identifier: MIT\n\/\/ ContractForge T4\.9 .*\npragma solidity/);
    assert.equal(copied,await page.evaluate(()=>pendingSource.code));
    for(const type of ['source','ABI','bytecode','review',...(name.includes('Vault')?['Evidence ABI']:['Registry ABI'])]){
 
@@ -75,8 +82,11 @@ try{
        assert.equal(review.status.deploymentReady,false);
        assert.equal(review.configuration.chain,5042);
        const plan=review.deploymentPlan;
-       assert.equal(review.schemaVersion,'4.8');
+       assert.equal(review.schemaVersion,'4.9');
        assert.equal(plan.version,5);
+       assert.equal(plan.integrity.unidentified,'quarantined');
+       assert.equal(plan.integrity.historicalReceipt,name.includes('Vault'));
+       assert(plan.releaseChecks.length>=4);
        assert.equal(plan.chain,5042);
        assert.equal(plan.capacity,review.configuration.capacity);
        assert.deepEqual(plan.children,name.includes('Vault')?['TreasuryEvidence']:['TreasuryRouteRegistry']);

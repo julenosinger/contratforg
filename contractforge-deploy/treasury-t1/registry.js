@@ -44,7 +44,7 @@ export function successor(directory){
         bytes32 key=_subject(next);
         bytes32 report=${directory?'IEvidenceLink(IVaultLink(authorityVault).evidence()).reviews(key)':'reviews[key]'};
         require(report!=0);
-        return keccak256(abi.encode("ContractForge handover 4.8",address(this),key,report));
+        return keccak256(abi.encode("ContractForge handover 4.9",address(this),key,report));
     }
     function endorse(address next,bytes calldata signatures) external {
         bytes32 d=endorsement(next);

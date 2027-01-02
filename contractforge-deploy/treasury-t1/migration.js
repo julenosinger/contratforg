@@ -14,7 +14,7 @@ function parse(s){
   });
 }
 async function reproduce(version,config,oz){
-  const build=version==='4.8'?generate:(await import('./archived.js')).archived[version];
+  const build=version==='4.9'?generate:(await import('./archived.js')).archived[version];
   return build({...config,confirmed:true},oz).code;
 }
 export async function migrate(text,kind,chain,oz){
@@ -26,7 +26,7 @@ export async function migrate(text,kind,chain,oz){
     requireValid(c&&c.kind===kind&&c.chain===chain&&(!report.target||report.target===c.name)&&
       (!report.chain||report.chain===chain)&&(!report.template||report.template==='treasury-'+kind));
     original=source;
-    if(schemaVersion==='4.4'||schemaVersion==='4.5'||schemaVersion==='4.6'||schemaVersion==='4.7'||schemaVersion==='4.8'){
+    if(schemaVersion==='4.4'||schemaVersion==='4.5'||schemaVersion==='4.6'||schemaVersion==='4.7'||schemaVersion==='4.8'||schemaVersion==='4.9'){
       requireValid(checksum===seal(report));
       version=schemaVersion;
       requireValid(ethers.utils.id(await reproduce(version,c,oz))===source);
@@ -49,9 +49,9 @@ export async function migrate(text,kind,chain,oz){
   }else{
     const code=normalize(text);
     original=ethers.utils.id(code+'\n');
-    version=code.match(/^\/\/ ContractForge T(4(?:\.[1-8])?) \|/m)?.[1];
+    version=code.match(/^\/\/ ContractForge T(4(?:\.[1-9])?) \|/m)?.[1];
     if(Number(version)>=4.4){
-      const encoded=code.match(/^\/\/ CF-Treasury-4\.[45678] ([A-Za-z0-9+/=]+)$/m)?.[1];
+      const encoded=code.match(/^\/\/ CF-Treasury-4\.[456789] ([A-Za-z0-9+/=]+)$/m)?.[1];
       requireValid(encoded);
       config=parse(ethers.utils.toUtf8String(ethers.utils.base64.decode(encoded)));
       requireValid(normalize(await reproduce(version,config,oz))===code);
@@ -75,6 +75,6 @@ export async function migrate(text,kind,chain,oz){
   }
   const next=generate({...draft,confirmed:true},oz);
   const hash=ethers.utils.id(next.code);
-  if(version==='4.8'&&text.trimStart().startsWith('{'))requireValid(original===hash);
+  if(version==='4.9'&&text.trimStart().startsWith('{'))requireValid(original===hash);
   return {version,original,hash,draft};
 }

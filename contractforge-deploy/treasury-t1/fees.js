@@ -82,7 +82,7 @@ export function ledger(c){
 export function fees(native){
  return `
     function collectFee(address a,bytes32 module,bytes32 key,uint256 amount) external ${native?'payable ':''}open(8) nonReentrant {
-        require(_policy(a).deposit && amount<=_policy(a).limits[7]);
+        _checkDeposit(a,amount);
         evidence.collect(a,module,key,amount,msg.sender);
         _pull(a,amount);
         _earn(a,module,key,amount);

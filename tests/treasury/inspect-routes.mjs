@@ -47,7 +47,7 @@ async function inspect(env,row){
   console.log(JSON.stringify({env,chain:row.chain,domain:row.domain,block:Number(result.get(block)),assets:['USDC',...extra.map(a=>a.symbol)],hashes}));
 }
 import {readFileSync} from 'node:fs';
-const records=JSON.parse(readFileSync(new URL('./t48-results.json',import.meta.url))).official;
+const records=JSON.parse(readFileSync(new URL('./t49-results.json',import.meta.url))).official;
 const pending=[5042,5042002].flatMap(env=>[destination(env),...routes(env)].map(row=>[env,row]));
 async function worker(){
   while(pending.length){

@@ -57,6 +57,14 @@ export async function snapshot(provider,chain,block,dependencies){
       const data=iface.encodeFunctionData(check.method,check.args);
       const reply=await provider.call({to:address,data},block);
       if(!u.isHexString(reply,32)||reply.toLowerCase()!==check.expected.toLowerCase())throw Error('Dependency changed: '+entry.role+' '+check.method);
+      if(['paused()','isBlacklisted(address)'].includes(check.method)&&BigInt(reply)!==0n)
+        throw Error('Issuer restriction');
+      if(['resolveTokenManager(bytes32)','resolveTokenAddress(bytes32)'].includes(check.method)){
+        const target=account(pointer(reply));
+        // Pin the resolved contract's own shell and implementation in this snapshot.
+        if(target===address||!dependencies.some(dep=>account(dep.address)===target))
+          throw Error('Unmonitored dependency');
+      }
       readings.push([data,reply.toLowerCase()]);
     }
     items.push([entry.role,address,shell,kind,admin,beacon,beacon===zero?null:await code(beacon),

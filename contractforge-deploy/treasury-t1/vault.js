@@ -181,6 +181,7 @@ ${entries.map(([k],i)=>'        _rate(asset,keccak256("'+k+'"),(table>>'+(12*i)+
         Policy storage p=policies[a];
         require(${c.unlimited?'!p.enrolled':'p.single==0 && ceiling>0'});
         ${c.unlimited?'p.enrolled=true;':'p.single=ceiling;'}
+        // Only generated canonical booleans. Keep enrollment above byte 3.
         p.decimals=uint8(flags);
         p.deposit=uint8(flags>>8)!=0;
         p.withdraw=uint8(flags>>16)!=0;
@@ -188,13 +189,11 @@ ${entries.map(([k],i)=>'        _rate(asset,keccak256("'+k+'"),(table>>'+(12*i)+
         uint256 width=encoded.length/10;
         require(width!=0 && width<=32 && width*10==encoded.length);
         for(uint256 i=0;i<10;++i){
-            uint256 value;
-            // Load a word ending at the final byte of this element. The first
-            // load overlaps only the array length. No read past the payload.
-            assembly ("memory-safe") {
-                value:=and(mload(add(encoded,mul(add(i,1),width))),sub(shl(mul(8,width),1),1))
-            }
-            p.limits[i]=value;
+            // Load a word ending at the last byte of this element, overlapping
+            // only the length or earlier bytes. Width 32 keeps every bit.
+            uint256 word;
+            assembly ("memory-safe") {word:=mload(add(encoded,mul(add(i,1),width)))}
+            p.limits[i]=word & (type(uint256).max >> ((32-width)*8));
         }
         if(a!=address(0)) {
             require(a.code.length>0 && IMetadata(a).decimals()==p.decimals);
@@ -237,7 +236,7 @@ ${c.unlimited?`            // Five packed bytes including enrollment, followed b
         require(msg.sender==pendingOwner && msg.sender.codehash==successorHash && !_verifier(msg.sender));
         ${c.cctp||c.linked||c.unlimited?'_successor(msg.sender,true);':''}
         owner=msg.sender;
-        ++permissionEpoch;++policyVersion;_receipt();
+        _advance();_receipt();
         _clearPending();
     }
     function _clearPending() private {
@@ -289,8 +288,9 @@ ${c.unlimited?`            // Five packed bytes including enrollment, followed b
     function turboFeeBps() external view returns(uint256){return feeBps[PRIMARY][TURBO];}
     function _earn(address a,bytes32 module,bytes32 id,uint256 fee) private {
         if(fee==0) return;
-        _book(a).earned+=fee;${c.unlimited?'\n        require(_book(a).retained<=type(uint256).max-_book(a).earned);':''}
-        _book(a).revenue+=fee;
+        Book storage ledger=_book(a);
+        ledger.earned+=fee;${c.unlimited?'\n        require(ledger.retained<=type(uint256).max-ledger.earned);':''}
+        ledger.revenue+=fee;
 
         emit Revenue(a,module,id,fee);
         emit FeesCollected(a,fee);
@@ -364,9 +364,10 @@ ${c.unlimited?`        uint256 committed=b.locked+b.retained+b.revenue+escrowed[
         t.safeTransfer(to,n);
         require(_rawBalance(a,to)==beforeTo+n && _rawBalance(a,address(this))+n==beforeFrom);
     }
+    function _checkDeposit(address a,uint256 n) private view {Policy storage p=_policy(a);require(p.deposit && n<=p.limits[7]);}
     function _deposit(address a,uint256 n) private open(8) nonReentrant {
         if(msg.sender!=owner)_checkRole(Role.Depositor);
-        require(_policy(a).deposit && n<=_policy(a).limits[7]);
+        _checkDeposit(a,n);
         ${c.arc?`if(msg.sender==owner && a==0x3600000000000000000000000000000000000000){
             require(n!=0 && msg.value==n*1e12);
             _capital[a]+=n;
@@ -376,10 +377,23 @@ ${c.unlimited?`        uint256 committed=b.locked+b.retained+b.revenue+escrowed[
     }
     function deposit(address a,uint256 n) external ${native?"payable ":""}{_deposit(a,n);}
     event Reconciled(address indexed asset,uint256 amount,bool fromSurplus);
+    // Unsolicited inflows never enter free capital, even before observation.
+    function quarantine(address a) external view stable returns(uint256){
+        uint256 held=_held(a);
+        return held>_capital[a]?held-_capital[a]:0;
+    }
+    event Attributed(address indexed asset,bytes32 indexed key,uint256 amount);
     function reconcile(address a,uint256 n,bool excess) external governance open(264) {
         _delay();
-        require((_policy(a).deposit || _closed(a)) && n>0 && n<=_policy(a).limits[7]);
-        if(excess)surplus[a]-=n;else _capital[a]+=n;
+        Policy storage p=_policy(a);
+        require((p.deposit || _closed(a)) && n>0 && n<=p.limits[7]);
+        if(excess)surplus[a]-=n;
+        else {
+            bytes32 key=evidence.takeCredit(a,n);
+            _use(key);
+            _capital[a]+=n;
+            emit Attributed(a,key,n);
+        }
         require(_held(a)>=_capital[a]);
         emit Reconciled(a,n,excess);
     }

@@ -53,6 +53,7 @@ contract CapacityTests is Signing {
         require(v.getAvailableLiquidity(USD)==ledger.capital());
         require(v.dailyOut(USD,block.timestamp/1 hours)==ledger.spent());
         require(t.balanceOf(address(v))==ledger.capital()+ledger.extra());
+        require(v.quarantine(USD)==ledger.extra());
     }
 
     // No broadcast. The synthetic proof includes a canonical destination event,
@@ -305,6 +306,32 @@ contract CapacityTests is Signing {
         require(v.intentState(ID)==B.State.Failed && t.balanceOf(TO)==100 && v.escrowed(USD)==0 && v.accounted(USD)==100);
         vm.expectRevert();v.claimCancelled(ID,1);
     }
+    // Destination coordinates must not change with accounting purpose.
+    function _permit(address asset,uint256 amount,bytes32 txRef) internal returns(bytes memory proof) {
+        bytes memory prefix=abi.encode(txRef,uint256(3),keccak256("block"),ID,block.timestamp+5 days);
+        bytes32 subject=keccak256(abi.encode(e.separator(),address(e),v.permissionEpoch()+1,
+            E.attestCredit.selector,asset,amount,keccak256(prefix)));
+        delay(abi.encodeCall(E.review,(subject,ID)));
+        vm.prank(address(g));e.review(subject,ID);
+        proof=bytes.concat(prefix,signature(subject));
+    }
+    function _certify(address asset,uint256 n,bytes32 txRef) internal {
+        bytes memory proof=_permit(asset,n,txRef);
+        vm.prank(actor(9));e.attestCredit(asset,n,proof);
+    }
+    function testCreditQuarantineDuringRecoveryStop() public {
+        t.mint(address(v),5);
+        _certify(USD,5,ID);
+        vm.prank(actor(6));v.setStop(8,true);
+        vm.prank(address(g));v.setStop(8,false);
+        delay(abi.encodeCall(B.reconcile,(USD,5,false)));
+        vm.prank(address(g));vm.expectRevert();v.reconcile(USD,5,false);
+        require(v.getAvailableLiquidity(USD)==0 && v.quarantine(USD)==5);
+        _certify(USD,5,ID);
+        delay(abi.encodeCall(B.reconcile,(USD,5,false)));
+        vm.prank(address(g));v.reconcile(USD,5,false);
+        require(v.getAvailableLiquidity(USD)==5 && v.books(USD).earned==0);
+    }
     function testClosedAssetSurplusRecovery() public {
         deposit(USD,100);lock(ID,100);pay(ID,100);
         vm.prank(actor(5));e.bindMessage(ID,ID);
@@ -320,6 +347,7 @@ contract CapacityTests is Signing {
         vm.prank(address(g));v.reconcile(USD,100,true);
         require(v.surplus(USD)==0 && v.books(USD).pending==0 && v.books(USD).earned==1);
         t.mint(address(v),3);
+        _certify(USD,3,keccak256("direct"));
         delay(abi.encodeCall(B.reconcile,(USD,3,false)));
         vm.prank(address(g));v.reconcile(USD,3,false);
         vm.prank(address(g));v.withdrawUSDC(103);
@@ -717,6 +745,7 @@ contract CapacityTests is Signing {
         x[7]=BIG;x[8]=BIG;x[9]=BIG;
         delay(abi.encodeCall(E.updateRisk,(USD,x)));vm.prank(address(g));e.updateRisk(USD,x);
         t.mint(address(v),BIG);
+        _certify(USD,BIG,keccak256("direct"));
         delay(abi.encodeCall(B.reconcile,(USD,BIG,false)));
         vm.prank(address(g));v.reconcile(USD,BIG,false);
         vm.prank(address(g));v.withdraw(USD,BIG);
